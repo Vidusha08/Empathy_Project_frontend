@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronDown, MessageCircle } from "lucide-react";
-import { getLearningHistory } from "../api/chatApi";
+import { useNavigate } from "react-router-dom";
+import { ArrowUpRight, CalendarDays, ChevronDown, MessageCircle } from "lucide-react";
+import { getLearningHistory, listConversations } from "../api/chatApi";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import "./ChatHistoryPage.css";
 
@@ -55,18 +56,32 @@ function formatTime(timestamp) {
 }
 
 export default function ChatHistoryPage() {
+  const navigate = useNavigate();
+  const [conversations, setConversations] = useState([]);
   const [interactions, setInteractions] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getLearningHistory()
-      .then(setInteractions)
+    Promise.all([
+      listConversations().catch(() => []),
+      getLearningHistory().catch(() => []),
+    ])
+      .then(([convList, histList]) => {
+        setConversations(Array.isArray(convList) ? convList : []);
+        setInteractions(Array.isArray(histList) ? histList : []);
+      })
       .catch((loadError) => setError(loadError.message || "Unable to load chat history."))
       .finally(() => setLoading(false));
   }, []);
 
+  const handleReopenConversation = (convId) => {
+    if (!convId) return;
+    navigate(`/chat?conversationId=${encodeURIComponent(convId)}`);
+  };
+
   const dateGroups = Object.values(groupByDate(interactions));
+  const totalCount = conversations.length > 0 ? conversations.length : interactions.length;
 
   return (
     <main className="history-page">
@@ -76,14 +91,49 @@ export default function ChatHistoryPage() {
           <h1>Chat History</h1>
           <p>Pick up where your learning conversations left off.</p>
         </div>
-        {!loading && !error && <span className="history-count">{interactions.length} {interactions.length === 1 ? "conversation" : "conversations"}</span>}
+        {!loading && !error && <span className="history-count">{totalCount} {totalCount === 1 ? "conversation" : "conversations"}</span>}
       </header>
 
       {error && <p className="history-state history-state--error">{error}</p>}
       {loading && <p className="history-state"><LoadingSpinner label="Loading saved conversations" /></p>}
-      {!loading && !error && interactions.length === 0 && <p className="history-state">No saved conversations yet.</p>}
+      {!loading && !error && conversations.length === 0 && interactions.length === 0 && <p className="history-state">No saved conversations yet.</p>}
 
-      {!loading && !error && dateGroups.length > 0 && (
+      {!loading && !error && conversations.length > 0 && (
+        <section className="history-groups" aria-label="Saved conversations">
+          <div className="history-list">
+            {conversations.map((conv) => (
+              <div
+                className="history-entry flex items-center justify-between gap-3 p-4"
+                key={conv.conversation_id}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="history-question__icon"><MessageCircle size={17} /></span>
+                    <strong className="truncate">{conv.title || "New Chat"}</strong>
+                  </div>
+                  {conv.last_message && (
+                    <p className="mt-1 truncate text-xs text-gray-500">{conv.last_message}</p>
+                  )}
+                  <small className="text-xs text-gray-400">
+                    {formatTime(conv.updated_at || conv.created_at)} · {conv.message_count || 0} {conv.message_count === 1 ? "message" : "messages"}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleReopenConversation(conv.conversation_id)}
+                  data-testid={`reopen-conversation-${conv.conversation_id}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-700 shrink-0 cursor-pointer"
+                >
+                  <span>Reopen</span>
+                  <ArrowUpRight size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && !error && conversations.length === 0 && dateGroups.length > 0 && (
         <div className="history-groups">
           {dateGroups.map((group) => (
             <section className="history-group" key={group.key}>

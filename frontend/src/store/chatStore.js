@@ -2,6 +2,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
  
+const generateConversationId = () => {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return `conv-${uuid}`;
+  return `conv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
 const defaultGreeting = (name) =>
   `Hi ${name} 👋 I'm your Empathy Guide. How are you feeling today?`;
 
@@ -18,16 +24,48 @@ const getInitialMessages = (name = "there") => [
 const useChatStore = create(
   persist(
     (set) => ({
+      conversationId: generateConversationId(),
       messages: getInitialMessages(),
       studentId: null,
       isLoading: false,
       setStudentId: (studentId) =>
         set((state) => {
           if (state.studentId && studentId && state.studentId !== studentId) {
-            return { studentId, messages: getInitialMessages() };
+            return {
+              studentId,
+              conversationId: generateConversationId(),
+              messages: getInitialMessages(),
+            };
           }
           return { studentId };
         }),
+      startNewChat: (name = "there", nextConversationId = null) => {
+        const convId =
+          typeof nextConversationId === "string" && nextConversationId.trim()
+            ? nextConversationId.trim()
+            : generateConversationId();
+        set({
+          conversationId: convId,
+          messages: getInitialMessages(name || "there"),
+          isLoading: false,
+        });
+        return convId;
+      },
+      loadConversation: (conversationId, restoredMessages = [], name = "there") => {
+        const convId =
+          typeof conversationId === "string" && conversationId.trim()
+            ? conversationId.trim()
+            : generateConversationId();
+        set({
+          conversationId: convId,
+          messages:
+            Array.isArray(restoredMessages) && restoredMessages.length > 0
+              ? restoredMessages
+              : getInitialMessages(name || "there"),
+          isLoading: false,
+        });
+        return convId;
+      },
       addMessage: (msg) => set((state) => ({ messages: [...state.messages, msg] })),
       markMessageHandled: (messageId) =>
         set((state) => ({
@@ -36,7 +74,12 @@ const useChatStore = create(
           ),
         })),
       setLoading: (val) => set({ isLoading: val }),
-      clearMessages: () => set({ messages: getInitialMessages(), studentId: null }),
+      clearMessages: () =>
+        set({
+          conversationId: generateConversationId(),
+          messages: getInitialMessages(),
+          studentId: null,
+        }),
  
       // Swaps the placeholder greeting for a personalized one once the logged-in
       // user's name is available. Only touches message id 1 (the seeded greeting),
@@ -53,6 +96,7 @@ const useChatStore = create(
     {
       name: "chat-storage",
       partialize: (state) => ({
+        conversationId: state.conversationId,
         messages: state.messages,
         studentId: state.studentId,
       }),
@@ -61,4 +105,4 @@ const useChatStore = create(
 );
  
 export default useChatStore;
-export { useChatStore };
+export { useChatStore, generateConversationId, getInitialMessages };

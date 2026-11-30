@@ -25,17 +25,23 @@ export function parseGeneralEmpathyResponse(data) {
     safety: false,
     response: data.response.trim(),
     message: data.response.trim(),
+    conversationId: data.conversation_id ?? null,
   };
 }
 
-export async function sendGeneralEmpathyMessage(message, history = []) {
+export async function sendGeneralEmpathyMessage(message, history = [], conversationId = "default") {
   const requestId =
     globalThis.crypto?.randomUUID?.() ||
     `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   const { data } = await api.post(
     "/api/general-empathy-chat",
-    { message, history, request_id: requestId },
+    {
+      message,
+      history,
+      conversation_id: conversationId || "default",
+      request_id: requestId,
+    },
     { skipAuthRedirect: true }
   );
 
@@ -67,14 +73,18 @@ export function parseRecommendationResponse(data) {
   };
 }
 
-export async function getLearningRecommendations(history = []) {
+export async function getLearningRecommendations(history = [], conversationId = "default") {
   const requestId =
     globalThis.crypto?.randomUUID?.() ||
     `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   const { data } = await api.post(
     "/api/general-empathy-chat/recommendations",
-    { history, request_id: requestId },
+    {
+      history,
+      conversation_id: conversationId || "default",
+      request_id: requestId,
+    },
     { skipAuthRedirect: true }
   );
 

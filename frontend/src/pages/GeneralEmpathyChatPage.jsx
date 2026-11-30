@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Heart, LoaderCircle, LogOut, Send, Sparkles, X } from "lucide-react";
+import { AlertCircle, Heart, LoaderCircle, LogOut, MessageSquarePlus, Send, Sparkles, X } from "lucide-react";
 import { sendGeneralEmpathyMessage, getLearningRecommendations } from "../api/generalEmpathyApi";
-import { getSafetyStatus, submitSafetyScreening } from "../api/chatApi";
+import { createConversation, getSafetyStatus, submitSafetyScreening } from "../api/chatApi";
+import { generateConversationId } from "../store/chatStore";
 import SafetyGate from "../components/chat/SafetyGate";
 import "./ChatPages.css";
 
@@ -41,6 +42,7 @@ function getErrorMessage(error) {
 }
 
 export default function GeneralEmpathyChatPage() {
+  const [conversationId, setConversationId] = useState(() => generateConversationId());
   const [messages, setMessages] = useState([welcomeMessage]);
   const [history, setHistory] = useState([]);
   const [draft, setDraft] = useState("");
@@ -73,6 +75,8 @@ export default function GeneralEmpathyChatPage() {
   };
 
   const handleRestartConversation = () => {
+    const nextConvId = generateConversationId();
+    setConversationId(nextConvId);
     setMessages([welcomeMessage]);
     setHistory([]);
     setDraft("");
@@ -81,13 +85,14 @@ export default function GeneralEmpathyChatPage() {
     setRecommendations(null);
     setRecommendationError("");
     setConversationFinished(false);
+    createConversation({ conversationId: nextConvId, title: "New Chat", mode: "general_empathy" }).catch(() => {});
   };
 
   const handleExploreRecommendations = async () => {
     setIsRecommending(true);
     setRecommendationError("");
     try {
-      const result = await getLearningRecommendations(history);
+      const result = await getLearningRecommendations(history, conversationId);
       if (result?.safety) {
         setCompletionModalOpen(false);
         setRecommendations(null);
@@ -187,7 +192,7 @@ export default function GeneralEmpathyChatPage() {
     setMessages((currentMessages) => [...currentMessages, userMessage]);
 
     try {
-      const result = await sendGeneralEmpathyMessage(message, history);
+      const result = await sendGeneralEmpathyMessage(message, history, conversationId);
 
       if (result?.safety) {
         const assistantText = [result.message, result.urgentGuidance]
@@ -289,17 +294,28 @@ export default function GeneralEmpathyChatPage() {
               <p className="text-xs text-gray-500">Here to listen, without judgment</p>
             </div>
           </div>
-          {hasUserMessages && !conversationFinished && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleOpenCompletion}
-              data-testid="end-conversation-button"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              onClick={handleRestartConversation}
+              data-testid="general-new-chat-button"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
-              <LogOut size={13} className="text-gray-500" />
-              <span>End Conversation</span>
+              <MessageSquarePlus size={13} />
+              <span>New Chat</span>
             </button>
-          )}
+            {hasUserMessages && !conversationFinished && (
+              <button
+                type="button"
+                onClick={handleOpenCompletion}
+                data-testid="end-conversation-button"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              >
+                <LogOut size={13} className="text-gray-500" />
+                <span>End Conversation</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div
