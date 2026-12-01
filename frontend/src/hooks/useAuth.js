@@ -90,10 +90,12 @@ export function useAuth() {
     try {
       await logoutUser();
     } catch (_) {}
-    localStorage.removeItem("token");
-    localStorage.removeItem("chat-storage");
     useChatStore.getState().clearMessages();
     clearAuth();
+    localStorage.removeItem("token");
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("auth-storage");
+    localStorage.removeItem("chat-storage");
     navigate("/");
   };
 

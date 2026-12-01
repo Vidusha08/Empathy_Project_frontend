@@ -1,9 +1,10 @@
 //src/pages/ChatPage.jsx
 import { useState, useRef, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import ChatWindow from "../components/chat/ChatWindow";
 import useAuthStore from "../store/authStore";
 import useChatStore from "../store/chatStore";
-import { getSafetyStatus, sendMessage, submitSafetyScreening } from "../api/chatApi";
+import { createConversation, getConversation, getSafetyStatus, sendMessage, submitSafetyScreening } from "../api/chatApi";
 import { completeItem, completeObjective, getProgress } from "../api/progressApi";
 import { getSkill, getSkills } from "../api/contentApi";
 import { findNextObjective, idOf, titleOf } from "../utils/nextObjective";
@@ -15,6 +16,7 @@ import {
   ChevronUp,
   Maximize2,
   MessageSquare,
+  MessageSquarePlus,
   Mic,
   Minimize2,
   Paperclip,
@@ -183,17 +185,95 @@ export default function ChatPage() {
   const recommendationKeys = useRef(new Set());
   const activityCompletionInFlight = useRef(new Set());
   const requestInFlight = useRef(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const {
+    conversationId,
     messages,
     addMessage,
     markMessageHandled,
     isLoading,
     setLoading,
     setGreetingName,
+    setStudentId,
+    startNewChat,
+    loadConversation,
   } = useChatStore();
 
   const firstName = getFirstName(user);
+
+  useEffect(() => {
+    const sid = user?.student_id || user?.id || null;
+    if (sid) setStudentId(sid);
+  }, [user, setStudentId]);
+
+  useEffect(() => {
+    const requestedConvId = searchParams.get("conversationId");
+    if (!requestedConvId || !requestedConvId.trim()) return;
+    let active = true;
+    getConversation(requestedConvId.trim())
+      .then((data) => {
+        if (!active || !data) return;
+        const savedInteractions = Array.isArray(data.messages) ? data.messages : [];
+        const restoredMessages = [];
+        savedInteractions.forEach((item, index) => {
+          const itemTime = item.timestamp
+            ? new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : ts();
+          if (item.question) {
+            restoredMessages.push({
+              id: `restored-user-${index}-${Date.now()}`,
+              role: "user",
+              content: item.question,
+              timestamp: itemTime,
+            });
+          }
+          if (item.response) {
+            const steps = Array.isArray(item.learning_steps) ? item.learning_steps : [];
+            const hasFlow = steps.length > 0 && Boolean(item.selected_skill?.id);
+            restoredMessages.push({
+              id: `restored-assistant-${index}-${Date.now()}`,
+              role: "assistant",
+              content: typeof item.response === "string"
+                ? item.response
+                : steps[0]?.content || JSON.stringify(item.response),
+              timestamp: itemTime,
+              emotion: item.detected_emotion || "calm",
+              status: item.status,
+              skill: item.selected_skill || null,
+              learningObjective: item.learning_objective || null,
+              recommendedActivity: item.recommended_activity || null,
+              flowAction: hasFlow ? "learn" : undefined,
+              flowIndex: hasFlow ? 0 : undefined,
+              learningSteps: hasFlow ? steps : undefined,
+            });
+          }
+        });
+        loadConversation(requestedConvId.trim(), restoredMessages, firstName || "there");
+        setSelectedAnswers({});
+        setSuggestedQuestions([]);
+        recommendationKeys.current.clear();
+      })
+      .catch((err) => {
+        console.warn("[chat-reopen] could not load conversation", err);
+      });
+    return () => { active = false; };
+  }, [searchParams, loadConversation, firstName]);
+
+  const handleNewChat = () => {
+    const nextConvId = startNewChat(firstName || "there");
+    setSelectedAnswers({});
+    setSuggestedQuestions([]);
+    recommendationKeys.current.clear();
+    activityCompletionInFlight.current.clear();
+    requestInFlight.current = false;
+    if (searchParams.has("conversationId")) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("conversationId");
+      setSearchParams(nextParams, { replace: true });
+    }
+    createConversation({ conversationId: nextConvId, title: "New Chat", mode: "unified" }).catch(() => {});
+  };
 
   // Personalize the seeded greeting once the user's name is known
   // (it's created generically at store-init time, before login happens).
@@ -444,9 +524,17 @@ export default function ChatPage() {
       const targetObjectiveId = idOf(targetObjective);
 
       try {
+        const historyPayload = messages
+          .filter((m) => m && m.id !== 1 && typeof m.content === "string" && m.content.trim() && (m.role === "user" || m.role === "assistant"))
+          .map((m) => ({
+            role: m.role,
+            content: m.content.trim(),
+          }));
         const response = await sendMessage(
           `I'd like to learn about ${targetTitle}.`,
           answerStyle,
+          historyPayload,
+          conversationId,
         );
         const responseContext = response.learning_context || response;
         const responseObjective = responseContext.learning_objective
@@ -503,13 +591,13 @@ export default function ChatPage() {
 
     try {
       const historyPayload = messages
-        .filter((m) => m && typeof m.content === "string" && m.content.trim() && (m.role === "user" || m.role === "assistant"))
+        .filter((m) => m && m.id !== 1 && typeof m.content === "string" && m.content.trim() && (m.role === "user" || m.role === "assistant"))
         .map((m) => ({
           role: m.role,
           content: m.content.trim(),
         }));
 
-      const res = await sendMessage(question, style, historyPayload, "default");
+      const res = await sendMessage(question, style, historyPayload, conversationId);
       if (res.safety) {
         addMessage({
           id: createId(),
@@ -930,6 +1018,17 @@ export default function ChatPage() {
             )}
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleNewChat}
+                data-testid="new-chat-button"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--app-accent-subtle)] text-[var(--app-accent)] hover:opacity-90 border border-[var(--app-border)] transition-all cursor-pointer"
+                title="Start a new conversation"
+                aria-label="New Chat"
+              >
+                <MessageSquarePlus size={14} />
+                <span>New Chat</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setHeaderExpanded((prev) => !prev)}

@@ -2,18 +2,33 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, X } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
+import { updateProfile } from "../../api/authApi";
 
 const MAX_IMAGE_SIZE = 1024 * 1024;
-const GENDERS = ["Female", "Male", "Non-binary", "Prefer not to say"];
+const GENDERS = ["Female", "Male", "Prefer not to say"];
+const AGE_GROUPS = [
+  "Below 16 years",
+  "16-18 years",
+  "19-21 years",
+  "22-25 years",
+  "26+ years",
+];
 
 export default function EditProfileModal({ user, onClose }) {
   const updateUser = useAuthStore((state) => state.updateUser);
   const fileInputRef = useRef(null);
-  const [username, setUsername] = useState(user?.username ?? "");
-  const [gender, setGender] = useState(user?.gender ?? "Prefer not to say");
+  const isStudent = (user?.role || "student") === "student";
+  const username = user?.username ?? "";
+  const [name, setName] = useState(user?.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [gender, setGender] = useState(
+    GENDERS.includes(user?.gender) ? user.gender : "Prefer not to say"
+  );
+  const [ageGroup, setAgeGroup] = useState(
+    AGE_GROUPS.includes(user?.age_group) ? user.age_group : ""
+  );
   const [profileImage, setProfileImage] = useState(user?.profileImage ?? "");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -52,25 +67,43 @@ export default function EditProfileModal({ user, onClose }) {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    const cleanUsername = username.trim();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanUsername) {
-      setError("Username is required.");
-      return;
-    }
-    if ((newPassword || confirmPassword) && newPassword !== confirmPassword) {
-      setError("The new password and confirmation do not match.");
+    if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setError("Please provide a valid email address.");
       return;
     }
 
-    updateUser({ username: cleanUsername, gender, profileImage });
-    setUsername(cleanUsername);
-    setNewPassword("");
-    setConfirmPassword("");
+    setSaving(true);
     setError("");
-    setSaved(true);
+    setSaved(false);
+    try {
+      const payload = { email: cleanEmail };
+      if (cleanName) {
+        payload.name = cleanName;
+      }
+      if (isStudent) {
+        payload.gender = gender;
+        if (ageGroup) {
+          payload.age_group = ageGroup;
+        }
+      }
+      const data = await updateProfile(payload);
+      const serverUser = data?.user || {};
+      updateUser({ ...serverUser, profileImage });
+      setName(serverUser.name ?? cleanName);
+      setEmail(serverUser.email ?? cleanEmail);
+      if (serverUser.gender) setGender(serverUser.gender);
+      if (serverUser.age_group) setAgeGroup(serverUser.age_group);
+      setSaved(true);
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || "Could not save profile changes.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return createPortal(
@@ -89,7 +122,7 @@ export default function EditProfileModal({ user, onClose }) {
         <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
           <div>
             <h2 id="edit-profile-title" className="text-xl font-bold text-gray-900">Edit profile</h2>
-            <p className="mt-1 text-sm text-gray-500">Update your profile details on this device.</p>
+            <p className="mt-1 text-sm text-gray-500">Update your account details. Profile photo is stored locally on this device.</p>
           </div>
           <button
             type="button"
@@ -124,7 +157,7 @@ export default function EditProfileModal({ user, onClose }) {
               >
                 <Camera size={16} /> Change photo
               </button>
-              <p className="mt-1.5 text-xs text-gray-500">Image files up to 1 MB</p>
+              <p className="mt-1.5 text-xs text-gray-500">Local-only on this device (images up to 1 MB)</p>
             </div>
           </div>
 
@@ -133,57 +166,69 @@ export default function EditProfileModal({ user, onClose }) {
             <input
               type="text"
               value={username}
-              onChange={(event) => { setUsername(event.target.value); setSaved(false); }}
+              readOnly
+              disabled
               autoComplete="username"
-              required
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-500 outline-none cursor-not-allowed"
+            />
+            <span className="mt-1 block text-xs text-gray-400">Username cannot be changed.</span>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">Name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(event) => { setName(event.target.value); setSaved(false); }}
+              placeholder="Your display name"
+              autoComplete="name"
               className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-gray-700">Gender</span>
-            <select
-              value={gender}
-              onChange={(event) => { setGender(event.target.value); setSaved(false); }}
-              className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            >
-              {GENDERS.map((option) => <option key={option}>{option}</option>)}
-            </select>
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => { setEmail(event.target.value); setSaved(false); }}
+              required
+              autoComplete="email"
+              className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            />
           </label>
 
-          <div className="border-t border-gray-100 pt-4">
-            <h3 className="text-sm font-semibold text-gray-800">Change password</h3>
-            <p className="mt-1 text-xs text-gray-500">
-              Password changes aren’t connected yet and won’t be saved.
-            </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label>
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">New password</span>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(event) => { setNewPassword(event.target.value); setSaved(false); }}
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                />
+          {isStudent && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">Gender</span>
+                <select
+                  value={gender}
+                  onChange={(event) => { setGender(event.target.value); setSaved(false); }}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                >
+                  {GENDERS.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
               </label>
-              <label>
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">Confirm password</span>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(event) => { setConfirmPassword(event.target.value); setSaved(false); }}
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                />
+
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">Age group</span>
+                <select
+                  value={ageGroup}
+                  onChange={(event) => { setAgeGroup(event.target.value); setSaved(false); }}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                >
+                  <option value="">Select age group</option>
+                  {AGE_GROUPS.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
               </label>
             </div>
-          </div>
+          )}
 
           {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
           {saved && (
             <p role="status" className="text-sm font-medium text-green-700">
-              Profile saved on this device. Password changes are not saved.
+              Profile updated.
             </p>
           )}
 
@@ -197,9 +242,10 @@ export default function EditProfileModal({ user, onClose }) {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+              disabled={saving}
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
             >
-              Save profile
+              {saving ? "Saving..." : "Save profile"}
             </button>
           </div>
         </form>

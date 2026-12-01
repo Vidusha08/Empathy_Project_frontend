@@ -1,5 +1,5 @@
 // src/api/chatApi.js
-import api from "../utils/axiosInstance";
+import api from "../utils/axiosInstance.js";
 
 export async function sendMessage(
   question,
@@ -66,6 +66,7 @@ export async function sendMessage(
         .map((q) => q.trim())
       : [],
     interactionId: data.interaction_id ?? null,
+    conversationId: data.conversation_id ?? conversationId,
     safety: data.safety === true,
     riskLevel: data.risk_level ?? null,
     qualifyingEventCount: data.qualifying_event_count ?? null,
@@ -87,7 +88,27 @@ export async function submitSafetyScreening(answers) {
   return data;
 }
 
-export async function getLearningHistory() {
-  const { data } = await api.get("/api/learning-history");
+export async function getLearningHistory(conversationId = null) {
+  const params = conversationId ? { conversation_id: conversationId } : undefined;
+  const { data } = await api.get("/api/learning-history", params ? { params } : undefined);
   return Array.isArray(data.interactions) ? data.interactions : [];
+}
+
+export async function createConversation({ conversationId = null, title = "New Chat", mode = "unified" } = {}) {
+  const payload = { title, mode };
+  if (conversationId) {
+    payload.conversation_id = conversationId;
+  }
+  const { data } = await api.post("/api/conversations", payload);
+  return data.conversation || { conversation_id: data.conversation_id };
+}
+
+export async function listConversations() {
+  const { data } = await api.get("/api/conversations");
+  return Array.isArray(data.conversations) ? data.conversations : [];
+}
+
+export async function getConversation(conversationId) {
+  const { data } = await api.get(`/api/conversations/${encodeURIComponent(conversationId)}`);
+  return data;
 }
