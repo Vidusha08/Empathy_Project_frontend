@@ -42,8 +42,7 @@ api.interceptors.request.use((config) => {
 // Requests where a 401 means "these credentials were wrong" rather than
 // "your session expired" — these should NOT trigger the global redirect,
 // or the login/register page never gets a chance to show its own error.
-const AUTH_ENTRY_ROUTES = ["/auth/login", "/auth/register"];
-//const AUTH_ENTRY_ROUTES = ["/auth/login", "/auth/register", "/auth/logout"];
+const AUTH_ENTRY_ROUTES = ["/auth/login", "/auth/register", "/auth/logout"];
 
 // Response interceptor: handle 401
 api.interceptors.response.use(
@@ -59,9 +58,11 @@ api.interceptors.response.use(
       !isAuthEntryRequest &&
       !error.config?.skipAuthRedirect
     ) {
-      // Clear both possible storage locations
+      // Clear all auth and chat storage locations
       localStorage.removeItem("auth-storage");
       localStorage.removeItem("token");
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("chat-storage");
       //window.location.href = "/login";
       window.location.href = "/";
     }

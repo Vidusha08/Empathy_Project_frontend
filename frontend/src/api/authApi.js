@@ -56,15 +56,20 @@ export const getCurrentUser = async () => {
   // response.data = { student: { id, name, username, email } }
   return response.data;
 };
+
+// UPDATE PROFILE
+export const updateProfile = async (payload) => {
+  const response = await api.put("/api/profile", payload);
+  return response.data;
+};
  
 // Logout
 export const logoutUser = async () => {
   try {
-    await api.post(ENDPOINTS.LOGOUT);
+    await api.post(ENDPOINTS.LOGOUT, {}, { skipAuthRedirect: true });
   } catch {
-    // The backend has no /api/auth/logout route right now, so this will
-    // 404 — swallowed on purpose. Local logout (clearing the token) always
-    // proceeds regardless.
+    // Local logout (clearing tokens and state) always proceeds even if the
+    // network request fails or the token was already expired.
   }
 };
 
@@ -101,15 +106,20 @@ export const getCurrentUser = async () => {
   // response.data = { student: { id, name, username, email } }
   return response.data;
 };
+
+// UPDATE PROFILE
+export const updateProfile = async (payload) => {
+  const response = await api.put("/api/profile", payload);
+  return response.data;
+};
  
 // Logout
 export const logoutUser = async () => {
   try {
-    await api.post(ENDPOINTS.LOGOUT);
+    await api.post(ENDPOINTS.LOGOUT, {}, { skipAuthRedirect: true });
   } catch {
-    // The backend has no /api/auth/logout route right now, so this will
-    // 404 — swallowed on purpose. Local logout (clearing the token) always
-    // proceeds regardless.
+    // Local logout (clearing tokens and state) always proceeds even if the
+    // network request fails or the token was already expired.
   }
 };
 */

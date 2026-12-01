@@ -35,9 +35,8 @@ export default function App() {
             <Route path="/history" element={<ChatHistoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
+          <Route path="/assessment" element={<AssessmentPage />} />
         </Route>
- 
-        <Route path="/assessment" element={<AssessmentPage />} />
  
         {/* Unknown URLs go to the landing page */}
         <Route path="*" element={<Navigate to="/" replace />} />

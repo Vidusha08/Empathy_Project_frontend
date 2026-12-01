@@ -56,9 +56,11 @@ function QuizPage() {
 
   const questions = useMemo(() => listOf(quiz?.questions), [quiz]);
   const quizId = itemIdOf(quiz) || itemId;
-  const passingScore = Number.isFinite(quiz?.passing_score)
-    ? quiz.passing_score
-    : 80;
+  const passingScore = Number.isFinite(result?.passingScore)
+    ? result.passingScore
+    : Number.isFinite(quiz?.passing_score)
+      ? quiz.passing_score
+      : 90;
   const missingActivity = result?.missingCompletionItems?.find(
     (item) => ["activity", "practice"].includes(item.type),
   );
@@ -71,15 +73,20 @@ function QuizPage() {
     event.preventDefault();
     if (!questions.length || submitting) return;
 
-    const correct = questions.reduce((count, question, index) =>
-      count + (answers[index] === answerOf(question) ? 1 : 0), 0);
-    const score = Math.round((correct / questions.length) * 100);
     setError("");
 
     if (!skillId || !quizId) {
       setError("This quiz is missing a stable skill or item ID.");
       return;
     }
+
+    const submissionAnswers = questions.reduce((acc, question, index) => {
+      const key = question?.question_id || String(index);
+      if (answers[index] !== undefined) {
+        acc[key] = answers[index];
+      }
+      return acc;
+    }, {});
 
     try {
       setSubmitting(true);
@@ -88,12 +95,16 @@ function QuizPage() {
         quizId,
         "quiz",
         "skills_page",
-        score,
+        { answers: submissionAnswers },
       );
+      const serverScore = saved.quiz_score ?? saved.score ?? 0;
+      const serverCorrect = saved.quiz_correct ?? 0;
+      const serverTotal = saved.quiz_total ?? questions.length;
       setResult({
-        correct,
-        total: questions.length,
-        score,
+        correct: serverCorrect,
+        total: serverTotal,
+        score: serverScore,
+        passingScore: saved.passing_score ?? passingScore,
         completed: saved.quiz_passed === true,
         objectiveCompleted: saved.objective_completed === true,
         completedObjective: saved.completed_objective,

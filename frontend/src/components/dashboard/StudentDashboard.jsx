@@ -10,27 +10,20 @@ import {
   MessageSquare, BookOpen, ArrowRight, Trophy, Flame,
 } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
+import { getOverallProgress } from "../../api/progressApi";
 import RabbitIdle from "../chat/RabbitIdle";
 import "./Dashboard.css";
 
-// NOTE: ids here should match whatever skill_id values your backend's
-// knowledge_base.json / keyword_skill_map.json actually use.
 const SKILLS = [
-  { id: "calming_body_mind", title: "Calming the Body and Mind", icon: Wind, color: "#7C9885" },
-  { id: "ethical_mindfulness", title: "Ethical Mindfulness", icon: Scale, color: "#B08968" },
-  { id: "emotional_awareness", title: "Emotional Awareness", icon: Eye, color: "#7B9EA8" },
-  { id: "self_compassion", title: "Self-Compassion", icon: Heart, color: "#C97D7D" },
-  { id: "impartiality_common_humanity", title: "Impartiality & Common Humanity", icon: Users, color: "#9B8EA9" },
-  { id: "forgiveness_gratitude", title: "Forgiveness and Gratitude", icon: Sunrise, color: "#D9A85E" },
-  { id: "empathic_concern", title: "Empathic Concern", icon: HeartHandshake, color: "#6E9887" },
-  { id: "compassion", title: "Compassion", icon: HandHeart, color: "#C17F59" },
+  { id: "skill_01", title: "Calming the Body and Mind", icon: Wind, color: "#7C9885" },
+  { id: "skill_02", title: "Ethical Mindfulness", icon: Scale, color: "#B08968" },
+  { id: "skill_03", title: "Emotional Awareness", icon: Eye, color: "#7B9EA8" },
+  { id: "skill_04", title: "Self-Compassion", icon: Heart, color: "#C97D7D" },
+  { id: "skill_05", title: "Impartiality & Common Humanity", icon: Users, color: "#9B8EA9" },
+  { id: "skill_06", title: "Forgiveness and Gratitude", icon: Sunrise, color: "#D9A85E" },
+  { id: "skill_07", title: "Empathic Concern", icon: HeartHandshake, color: "#6E9887" },
+  { id: "skill_08", title: "Compassion", icon: HandHeart, color: "#C17F59" },
 ];
-
-const MOCK_PERCENTAGES = [80, 45, 100, 20, 60, 35, 90, 10];
-const MOCK_PROGRESS = SKILLS.reduce((acc, skill, i) => {
-  acc[skill.id] = { percent_complete: MOCK_PERCENTAGES[i] };
-  return acc;
-}, {});
 
 function StatCard({ icon: Icon, label, value, accent }) {
   return (
@@ -52,9 +45,10 @@ function StatCard({ icon: Icon, label, value, accent }) {
 export default function StudentDashboard() {
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
-  const [progress, setProgress] = useState(MOCK_PROGRESS);
+  const [progress, setProgress] = useState({});
+  const [overallProgress, setOverallProgress] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const username = useMemo(
     () => user?.username || "there",
@@ -66,22 +60,26 @@ export default function StudentDashboard() {
 
     async function loadProgress() {
       try {
-        const mod = await import("../../api/progressApi");
-        if (!mod?.getSkillProgress) throw new Error("progressApi not ready");
-
-        const results = await Promise.all(
-          SKILLS.map((skill) => mod.getSkillProgress(skill.id))
-        );
+        setLoadError("");
+        const data = await getOverallProgress();
         if (cancelled) return;
 
         const next = {};
-        SKILLS.forEach((skill, i) => {
-          next[skill.id] = results[i] ?? MOCK_PROGRESS[skill.id];
-        });
+        for (const skill of Array.isArray(data?.skills) ? data.skills : []) {
+          if (skill?.skill_id) {
+            next[skill.skill_id] = {
+              percent_complete: Math.round(skill.progress ?? skill.percent_complete ?? 0),
+            };
+          }
+        }
         setProgress(next);
-        setUsingMock(false);
-      } catch {
-        if (!cancelled) setUsingMock(true);
+        if (typeof data?.overall_progress === "number") {
+          setOverallProgress(Math.round(data.overall_progress));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err?.message || "Unable to load your live progress right now.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -108,9 +106,11 @@ export default function StudentDashboard() {
     { name: "Not Started", value: notStartedCount, color: "#E4DDD0" },
   ].filter((d) => d.value > 0);
 
-  const overallPercent = Math.round(
-    barData.reduce((sum, s) => sum + s.progress, 0) / barData.length
-  );
+  const overallPercent = overallProgress !== null
+    ? overallProgress
+    : Math.round(
+        barData.reduce((sum, s) => sum + s.progress, 0) / barData.length
+      );
 
   return (
     // flex-1 + min-h-0 lets this size to whatever Layout.jsx gives it;
@@ -271,9 +271,9 @@ export default function StudentDashboard() {
           </div>
         </div> */}
 
-        {usingMock && !loading && (
-          <p className="text-[11px] text-[#9B8E7E] mt-3 text-center">
-            Showing sample progress data — connect progressApi to see live numbers.
+        {loadError && !loading && (
+          <p className="text-[11px] text-red-700 mt-3 text-center" role="alert">
+            {loadError}
           </p>
         )}
       </div>
