@@ -182,7 +182,7 @@ export default function ChatMessage({
       <div className="flex justify-end px-3 sm:px-4 py-2">
         <div className="chat-bubble-user max-w-[85%] sm:max-w-[70%] rounded-2xl rounded-br-xs px-4 py-3 text-white shadow-sm">
           <p className="whitespace-pre-line text-sm leading-relaxed">{content}</p>
-          {timestamp && <p className="mt-1.5 text-[10px] text-indigo-100/90 text-right">{timestamp}</p>}
+          {timestamp && <p className="mt-1.5 text-[10px] text-right opacity-80">{timestamp}</p>}
         </div>
       </div>
     );

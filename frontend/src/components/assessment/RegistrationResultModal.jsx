@@ -5,7 +5,7 @@ import { ModalShell, primaryBtn } from "./TestParts";
 
 const COPY = {
   green: {
-    title: "You're all set",
+    title: "Registration complete",
     body: "Your registration is complete and this program looks like a good fit for you. Let's start learning.",
   },
   amber: {
@@ -33,6 +33,7 @@ export default function RegistrationResultModal({ result }) {
   return (
     <ModalShell
       title={copy.title}
+      titleClassName="text-center"
       scrollKey="result"
       footer={
         <button type="button" className={`${primaryBtn} w-full`} onClick={handleContinue}>

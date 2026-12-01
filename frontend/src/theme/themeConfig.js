@@ -5,9 +5,9 @@
  * All 11 themes with their exact specified accent colours and assets.
  * When `default` is selected:
  * - backgroundImage is null (restores original background)
- * - accentColor is #4F46E5
+ * - accentColor is #9333EA
  * - ambientSound uses `/sounds/default.mp3.mp3`
- * - sidebarBg uses original default `#1a237e`
+ * - sidebarBg uses the primary purple from the default navigation gradient
  * For each custom theme:
  * - sidebarBg uses the theme's exact accent colour so the sidebar prominently reflects the chosen theme!
  */
@@ -15,11 +15,11 @@ export const THEME_CONFIGS = [
   {
     themeId: "default",
     themeName: "Default",
-    accentColor: "#4F46E5",
+    accentColor: "#9333EA",
     soundLabel: "Original Ambience",
     backgroundImage: null,
     ambientSound: "/sounds/default.mp3.mp3",
-    sidebarBg: "#1a237e",
+    sidebarBg: "#9333EA",
     isDefault: true,
   },
   {
@@ -43,11 +43,11 @@ export const THEME_CONFIGS = [
   {
     themeId: "dreamy_night",
     themeName: "Dreamy Night",
-    accentColor: "#DBB1E1",
+    accentColor: "#8B5C9B",
     soundLabel: "Night Ambience",
     backgroundImage: "/themes/dreamy-night.jpg.jpg",
     ambientSound: "/sounds/dreamy-night.mp3.mp3",
-    sidebarBg: "#DBB1E1",
+    sidebarBg: "#8B5C9B",
   },
   {
     themeId: "forest",
@@ -97,11 +97,11 @@ export const THEME_CONFIGS = [
   {
     themeId: "winter",
     themeName: "Winter",
-    accentColor: "#C7C9CC",
+    accentColor: "#60748A",
     soundLabel: "Gentle Wind",
     backgroundImage: "/themes/winter.jpg.jpg",
     ambientSound: "/sounds/winter.mp3.mp3",
-    sidebarBg: "#C7C9CC",
+    sidebarBg: "#60748A",
   },
   {
     themeId: "zen_garden",

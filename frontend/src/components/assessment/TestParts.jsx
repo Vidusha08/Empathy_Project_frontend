@@ -58,7 +58,7 @@ export const CrisisPanel = () => (
  * Popup frame: gradient header, scrollable body, fixed footer.
  * `scrollKey` changes -> body scrolls back to the top (step / page change).
  */
-export function ModalShell({ title, subtitle, progress, scrollKey, children, footer }) {
+export function ModalShell({ title, titleClassName = "", subtitle, progress, scrollKey, children, footer }) {
   const bodyRef = useRef(null);
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function ModalShell({ title, subtitle, progress, scrollKey, children, foo
     <div className="assessment-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="assessment-modal w-full max-w-2xl max-h-[92vh] flex flex-col bg-white rounded-3xl shadow-2xl overflow-hidden">
         <div className="px-6 md:px-10 pt-6 pb-5 bg-linear-to-r from-indigo-600 via-purple-600 to-pink-500 text-white shrink-0">
-          <h2 className="text-xl md:text-2xl font-bold">{title}</h2>
+          <h2 className={`text-xl md:text-2xl font-bold ${titleClassName}`}>{title}</h2>
           {subtitle && <p className="text-indigo-100 text-sm mt-1">{subtitle}</p>}
           {progress != null && (
             <div
