@@ -79,7 +79,7 @@ const getAllSkillProgress = async (skillIds = []) => {
   }, {});
 };
 
-const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizScore) => {
+const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizPayload) => {
   const normalizedSkillId = typeof skillId === 'object'
     ? skillId?.skill_id || skillId?.chapter_id || skillId?.id
     : skillId;
@@ -88,12 +88,21 @@ const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizSco
     : itemId;
   if (!normalizedSkillId) throw new Error('skillId is required.');
   if (!normalizedItemId) throw new Error('itemId is required.');
+  const extra = {};
+  if (quizPayload !== undefined && quizPayload !== null) {
+    if (typeof quizPayload === 'object') {
+      if (quizPayload.answers !== undefined) extra.answers = quizPayload.answers;
+      else if (quizPayload.quiz_answers !== undefined) extra.answers = quizPayload.quiz_answers;
+    } else {
+      extra.quiz_score = quizPayload;
+    }
+  }
   const body = {
     skill_id: String(normalizedSkillId).trim(),
     item_id: String(normalizedItemId).trim(),
     source,
     ...(itemType ? { item_type: String(itemType).trim().toLowerCase() } : {}),
-    ...(quizScore !== undefined ? { quiz_score: quizScore } : {}),
+    ...extra,
   };
   console.info('[progressApi.completeItem] request', body);
   return apiRequest('/progress/item-complete', {
