@@ -121,7 +121,7 @@ export default function StudentDashboard() {
         {/* Header style={{ fontFamily: "'Work Sans', sans-serif" }}*/}
         <div className="student-dashboard__header dashboard-header flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs text-[#9B8E7E] font-medium mb-0.5">Welcome back</p>
+            {/*<p className="text-xs text-[#9B8E7E] font-medium mb-0.5">Welcome back</p>*/}
             <h1 className="text-2xl md:text-3xl font-bold text-[#3A342B]">
               Hi, {username} 👋
             </h1>

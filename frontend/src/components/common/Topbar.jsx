@@ -57,7 +57,7 @@ function ContentMenu() {
         ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
         title="Content"
-        className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
+        className={`app-topbar__action flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
           open
             ? "bg-[var(--app-accent-subtle)] text-[var(--app-accent)]"
             : "text-[var(--app-text-muted)] hover:bg-[var(--app-surface-soft)]"
@@ -136,7 +136,7 @@ function SoundToggle() {
       aria-label={title}
       aria-pressed={!isMuted}
       title={title}
-      className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
+      className={`app-topbar__action flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
         !isMuted
           ? "bg-[var(--app-accent-subtle)] text-[var(--app-accent)]"
           : "text-[var(--app-text-muted)] hover:bg-[var(--app-surface-soft)]"
@@ -176,7 +176,7 @@ function ProfileMenu({ displayName, user }) {
         ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
         title={displayName}
-        className={`flex items-center justify-center w-9 h-9 rounded-full transition-all ${
+        className={`app-topbar__action flex items-center justify-center w-9 h-9 rounded-full transition-all ${
           open ? "ring-2 ring-[var(--app-accent)]" : ""
         }`}
       >

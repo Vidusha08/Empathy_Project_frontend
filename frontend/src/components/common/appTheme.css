@@ -5,9 +5,9 @@
    ========================================================================== */
 :root {
   /* Central Theme Tokens */
-  --theme-color: #4F46E5;
-  --theme-sidebar-bg: #1a237e;
-  --theme-topbar-bg: #ffffff;
+  --theme-color: #9333EA;
+  --theme-sidebar-bg: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
+  --theme-topbar-bg: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
 
   /* Frosted White Glass Content Surfaces (Consistent across all custom themes) */
   --content-surface-bg: rgba(255, 255, 255, 0.82);
@@ -25,8 +25,8 @@
   /* Aliases for legacy component consumption */
   --app-theme: default;
   --app-accent: var(--theme-color);
-  --app-accent-hover: #4338ca;
-  --app-accent-subtle: rgba(79, 70, 229, 0.12);
+  --app-accent-hover: #7e22ce;
+  --app-accent-subtle: rgba(147, 51, 234, 0.14);
   --app-focus-ring: color-mix(in srgb, var(--app-accent) 32%, transparent);
 
   --app-surface: var(--content-card-bg);
@@ -82,18 +82,18 @@
 /* 1. Default (Restores original Default UI) */
 [data-theme="default"],
 .app-shell[data-theme="default"] {
-  --theme-color: #4F46E5;
-  --theme-sidebar-bg: #1a237e;
-  --theme-topbar-bg: #ffffff;
+  --theme-color: #9333EA;
+  --theme-sidebar-bg: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
+  --theme-topbar-bg: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
   --content-surface-bg: #ffffff;
   --content-card-bg: #ffffff;
   --content-header-bg: #ffffff;
   --content-card-border: #e5e7eb;
   --app-theme: default;
-  --app-accent: #4F46E5;
-  --app-accent-hover: #4338ca;
-  --app-accent-subtle: rgba(79, 70, 229, 0.12);
-  --app-sidebar-bg: #1a237e;
+  --app-accent: #9333EA;
+  --app-accent-hover: #7e22ce;
+  --app-accent-subtle: rgba(147, 51, 234, 0.14);
+  --app-sidebar-bg: var(--theme-sidebar-bg);
   --app-sidebar-logo-bg: linear-gradient(135deg, #f472b6, #a855f7);
   --app-surface-card: #ffffff;
   --app-surface: #ffffff;
@@ -128,18 +128,19 @@
   --app-sidebar-bg: var(--theme-sidebar-bg);
 }
 
-/* 4. Dreamy Night (#DBB1E1) */
+/* 4. Dreamy Night (#8B5C9B) */
 [data-theme="dreamy_night"],
 .app-shell[data-theme="dreamy_night"],
 [data-theme="lavender"],
 .app-shell[data-theme="lavender"] {
-  --theme-color: #DBB1E1;
-  --theme-sidebar-bg: color-mix(in srgb, #DBB1E1 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #DBB1E1 75%, transparent);
+  --theme-color: #8B5C9B;
+  --theme-sidebar-bg: color-mix(in srgb, #8B5C9B 75%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #8B5C9B 75%, transparent);
   --app-theme: dreamy_night;
-  --app-accent: #DBB1E1;
-  --app-accent-hover: #c496cb;
-  --app-accent-subtle: rgba(219, 177, 225, 0.22);
+  --app-accent: #8B5C9B;
+  --app-accent-hover: #71437f;
+  --app-accent-subtle: rgba(139, 92, 155, 0.22);
+  --chat-user-bg: var(--app-accent);
   --app-sidebar-bg: var(--theme-sidebar-bg);
 }
 
@@ -210,16 +211,16 @@
   --app-sidebar-bg: var(--theme-sidebar-bg);
 }
 
-/* 10. Winter (#C7C9CC) */
+/* 10. Winter (#60748A) */
 [data-theme="winter"],
 .app-shell[data-theme="winter"] {
-  --theme-color: #C7C9CC;
-  --theme-sidebar-bg: color-mix(in srgb, #C7C9CC 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #C7C9CC 75%, transparent);
+  --theme-color: #60748A;
+  --theme-sidebar-bg: color-mix(in srgb, #60748A 75%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #60748A 75%, transparent);
   --app-theme: winter;
-  --app-accent: #C7C9CC;
-  --app-accent-hover: #adb0b5;
-  --app-accent-subtle: rgba(199, 201, 204, 0.24);
+  --app-accent: #60748A;
+  --app-accent-hover: #4F6176;
+  --app-accent-subtle: rgba(96, 116, 138, 0.24);
   --app-sidebar-bg: var(--theme-sidebar-bg);
 }
 
@@ -273,23 +274,27 @@
    ========================================================================== */
 .app-topbar {
   min-height: 72px;
-  background-color: var(--theme-topbar-bg) !important;
+  background: var(--theme-topbar-bg) !important;
   border-bottom: 1px solid var(--app-border) !important;
   color: #ffffff !important;
   box-shadow: 0 1px 12px rgba(0, 0, 0, 0.06);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: background-color 200ms ease, border-color 200ms ease;
+  transition: background 200ms ease, border-color 200ms ease;
 }
 
 .app-shell[data-theme="default"] .app-topbar {
-  color: var(--text-primary) !important;
+  color: #ffffff !important;
 }
 
 .app-topbar p,
 .app-topbar span,
 .app-topbar button {
   color: inherit;
+}
+
+.app-topbar__action:hover {
+  background-color: rgba(255, 255, 255, 0.18) !important;
 }
 
 .app-topbar [class~="text-gray-800"],
@@ -299,7 +304,7 @@
 
 .app-shell[data-theme="default"] .app-topbar [class~="text-gray-800"],
 .app-shell[data-theme="default"] .app-topbar [class~="text-gray-900"] {
-  color: var(--text-primary) !important;
+  color: #ffffff !important;
 }
 
 .app-topbar [class~="text-gray-500"],
@@ -311,7 +316,7 @@
 .app-shell[data-theme="default"] .app-topbar [class~="text-gray-500"],
 .app-shell[data-theme="default"] .app-topbar [class~="text-gray-600"],
 .app-shell[data-theme="default"] .app-topbar [class~="text-gray-700"] {
-  color: var(--text-muted) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
 }
 
 /* Menu popovers from Topbar */
@@ -344,7 +349,7 @@
    5. Sidebar Component (75% Theme Tint + High Contrast Text)
    ========================================================================== */
 .app-sidebar {
-  background-color: var(--theme-sidebar-bg) !important;
+  background: var(--theme-sidebar-bg) !important;
   border-right: 1px solid var(--app-border) !important;
   color: #ffffff !important;
   box-shadow: 2px 0 18px rgba(0, 0, 0, 0.08);
@@ -382,7 +387,7 @@
 }
 
 .app-sidebar__collapse-btn {
-  background-color: var(--theme-sidebar-bg) !important;
+  background: var(--theme-sidebar-bg) !important;
   border-color: rgba(255, 255, 255, 0.3) !important;
   color: #ffffff !important;
   backdrop-filter: blur(14px);
