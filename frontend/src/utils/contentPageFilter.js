@@ -1,0 +1,208 @@
+const HIDDEN_CONTENT_ITEM_IDS = new Set([
+  // Skill 2
+  "reflection_02_01",
+
+  // Skill 3
+  "content_03_01",
+  "content_03_02",
+  "content_03_03",
+  "content_03_04",
+  "content_03_05",
+  "content_03_06",
+  "video_03_01",
+  "video_03_02",
+  "video_03_03",
+  "video_03_04",
+  "video_03_05",
+  "video_03_06",
+  "reflection_03_01",
+  "reflection_03_02",
+  "reflection_03_05",
+  "quiz_03_01",
+  "quiz_03_02",
+  "quiz_03_03",
+
+  // Skill 4
+  "content_04_01",
+  "content_04_02",
+  "content_04_03",
+  "content_04_04",
+  "content_04_05",
+  "content_04_06",
+  "content_04_07",
+  "video_04_01",
+  "video_04_02",
+  "video_04_03",
+  "video_04_04",
+  "video_04_05",
+  "video_04_06",
+  "video_04_07",
+  "reflection_04_01",
+  "reflection_04_02",
+  "reflection_04_05",
+
+  // Skill 5
+  "content_05_01",
+  "content_05_02",
+  "content_05_03",
+  "content_05_04",
+  "content_05_05",
+  "video_05_01",
+  "video_05_02",
+  "video_05_03",
+  "video_05_04",
+  "video_05_05",
+  "reflection_05_01",
+  "reflection_05_02",
+  "reflection_05_03",
+  "reflection_05_04",
+
+  // Skill 6
+  "content_06_01",
+  "content_06_02",
+  "content_06_03",
+  "content_06_04",
+  "content_06_05",
+  "content_06_06",
+  "video_06_01",
+  "video_06_02",
+  "video_06_03",
+  "video_06_04",
+  "video_06_05",
+  "video_06_06",
+  "reflection_06_01",
+  "reflection_06_02",
+  "reflection_06_05",
+
+  // Skill 7
+  "content_07_01",
+  "content_07_02",
+  "content_07_03",
+  "content_07_04",
+  "content_07_05",
+  "content_07_06",
+  "video_07_01",
+  "video_07_02",
+  "video_07_03",
+  "video_07_04",
+  "video_07_05",
+  "video_07_06",
+  "reflection_07_01",
+  "reflection_07_02",
+  "reflection_07_03",
+]);
+
+const HIDDEN_QUIZ_QUESTION_IDS = new Set([
+  // Skill 5
+  "q_05_01_01",
+
+  // Skill 6
+  "q_06_01_01",
+  "q_06_02_01",
+
+  // Skill 7
+  "q_07_01_01",
+  "q_07_02_01",
+
+  // Skill 8
+  "q_08_01_01",
+  "q_08_02_01",
+]);
+
+const itemIdOf = (item) =>
+  typeof item === "string"
+    ? item
+    : item?.item_id ||
+      item?.activity_id ||
+      item?.video_id ||
+      item?.quiz_id ||
+      item?.id ||
+      item?.activityId ||
+      item?.videoId ||
+      item?.quizId ||
+      "";
+
+const questionIdOf = (question) =>
+  question?.question_id || question?.questionId || question?.id || "";
+
+export function isHiddenContentItem(item) {
+  const id = itemIdOf(item);
+  return Boolean(id && HIDDEN_CONTENT_ITEM_IDS.has(id));
+}
+
+export function isHiddenQuizQuestion(question) {
+  const id = questionIdOf(question);
+  return Boolean(id && HIDDEN_QUIZ_QUESTION_IDS.has(id));
+}
+
+export function filterQuizItem(item) {
+  if (!item || typeof item !== "object") return item;
+  if (isHiddenContentItem(item)) return null;
+  if (!Array.isArray(item.questions)) return item;
+
+  const filteredQuestions = item.questions.filter((q) => !isHiddenQuizQuestion(q));
+  if (filteredQuestions.length === 0) {
+    return null;
+  }
+  return {
+    ...item,
+    questions: filteredQuestions,
+  };
+}
+
+function filterObjectiveItems(list) {
+  if (!Array.isArray(list)) return list;
+  const result = [];
+  for (const item of list) {
+    if (isHiddenContentItem(item)) continue;
+    if (Array.isArray(item?.questions)) {
+      const filteredQuiz = filterQuizItem(item);
+      if (filteredQuiz) result.push(filteredQuiz);
+      continue;
+    }
+    result.push(item);
+  }
+  return result;
+}
+
+function filterObjective(objective) {
+  if (!objective || typeof objective !== "object") return objective;
+  const next = { ...objective };
+
+  for (const key of ["items", "learning_items", "learning_content", "activities", "videos"]) {
+    if (Array.isArray(next[key])) {
+      next[key] = filterObjectiveItems(next[key]);
+    }
+  }
+
+  if (next.quiz && typeof next.quiz === "object") {
+    next.quiz = filterQuizItem(next.quiz);
+  }
+
+  if (next.reflection && typeof next.reflection === "object" && isHiddenContentItem(next.reflection)) {
+    next.reflection = null;
+  }
+
+  return next;
+}
+
+export function filterContentPageSkill(detail) {
+  if (!detail || typeof detail !== "object") return detail;
+
+  const filterTarget = (obj) => {
+    if (!obj || typeof obj !== "object") return obj;
+    const next = { ...obj };
+    for (const key of ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]) {
+      if (Array.isArray(next[key])) {
+        next[key] = next[key].map(filterObjective);
+      }
+    }
+    return next;
+  };
+
+  const filtered = filterTarget(detail);
+  if (filtered.skill && typeof filtered.skill === "object") {
+    filtered.skill = filterTarget(filtered.skill);
+  }
+  return filtered;
+}

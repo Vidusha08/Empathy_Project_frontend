@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getSkill } from "../api/contentApi";
 import progressApi from "../api/progressApi";
 import LoadingSpinner from "../components/common/LoadingSpinner";
+import { filterQuizItem } from "../utils/contentPageFilter";
 import "./QuizPage.css";
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
@@ -25,7 +26,7 @@ function QuizPage() {
   const [searchParams] = useSearchParams();
   const skillId = searchParams.get("skill") || location.state?.skillId;
   const itemId = searchParams.get("item") || itemIdOf(location.state?.quiz);
-  const [quiz, setQuiz] = useState(location.state?.quiz || null);
+  const [quiz, setQuiz] = useState(() => filterQuizItem(location.state?.quiz || null));
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(!quiz && Boolean(skillId));
@@ -39,7 +40,7 @@ function QuizPage() {
     async function loadQuiz() {
       try {
         const skill = await getSkill(skillId);
-        const item = findQuiz(skill, itemId);
+        const item = filterQuizItem(findQuiz(skill, itemId));
         if (!item) throw new Error("The requested quiz could not be found.");
         if (!cancelled) setQuiz(item);
       } catch (loadError) {

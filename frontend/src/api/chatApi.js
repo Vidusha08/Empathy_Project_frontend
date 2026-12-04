@@ -70,8 +70,11 @@ export async function sendMessage(
     safety: data.safety === true,
     riskLevel: data.risk_level ?? null,
     qualifyingEventCount: data.qualifying_event_count ?? null,
+    accessRestricted: data.access_restricted === true,
     restrictionActive: data.restriction_active === true,
     screeningRequired: data.screening_required === true,
+    screeningCompleted: data.screening_completed === true,
+    authorisationStatus: data.authorisation_status ?? "none",
     restrictionExpiresAt: data.restriction_expires_at ?? null,
     counsellorContacts: data.counsellor_contacts ?? [],
     urgentGuidance: data.urgent_guidance ?? null,
@@ -85,6 +88,20 @@ export async function getSafetyStatus() {
 
 export async function submitSafetyScreening(answers) {
   const { data } = await api.post("/api/safety/screening", answers);
+  return data;
+}
+
+export async function getSafetyCases(includeResolved = false) {
+  const { data } = await api.get("/api/safety/cases", {
+    params: includeResolved ? { include_resolved: "true" } : undefined,
+  });
+  return data;
+}
+
+export async function resolveSafetyRestriction(studentId, notes = "") {
+  const { data } = await api.post(`/api/safety/resolve/${encodeURIComponent(studentId)}`, {
+    notes: notes.trim() || undefined,
+  });
   return data;
 }
 

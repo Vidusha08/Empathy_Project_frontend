@@ -5,6 +5,7 @@ import { sendGeneralEmpathyMessage, getLearningRecommendations } from "../api/ge
 import { createConversation, getSafetyStatus, submitSafetyScreening } from "../api/chatApi";
 import { generateConversationId } from "../store/chatStore";
 import SafetyGate from "../components/chat/SafetyGate";
+import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus";
 import "./ChatPages.css";
 
 const welcomeMessage = {
@@ -144,7 +145,7 @@ export default function GeneralEmpathyChatPage() {
     let active = true;
     getSafetyStatus()
       .then((status) => {
-        if (active && (status?.restriction_active || status?.screening_required)) {
+        if (active && isSafetyBlocked(status)) {
           setSafetyStatus(status);
         }
       })
@@ -153,6 +154,25 @@ export default function GeneralEmpathyChatPage() {
       active = false;
     };
   }, []);
+
+  const handleRefreshSafetyStatus = async () => {
+    setScreeningLoading(true);
+    setScreeningError("");
+    try {
+      const status = await getSafetyStatus();
+      if (isSafetyBlocked(status)) {
+        setSafetyStatus(status);
+      } else {
+        setSafetyStatus(null);
+      }
+    } catch (error) {
+      setScreeningError(
+        error?.response?.data?.error || "Could not refresh safety status. Please try again."
+      );
+    } finally {
+      setScreeningLoading(false);
+    }
+  };
 
   const handleSafetyScreening = async (answers) => {
     setScreeningLoading(true);
@@ -182,7 +202,7 @@ export default function GeneralEmpathyChatPage() {
       return;
     }
     if (requestInFlight.current) return;
-    if (safetyStatus?.restriction_active) return;
+    if (isSafetyBlocked(safetyStatus)) return;
 
     requestInFlight.current = true;
     setIsLoading(true);
@@ -404,12 +424,12 @@ export default function GeneralEmpathyChatPage() {
                   }}
                   placeholder="Share what’s on your mind…"
                   rows={2}
-                  disabled={isLoading || Boolean(safetyStatus?.restriction_active)}
+                  disabled={isLoading || isSafetyBlocked(safetyStatus)}
                   className="max-h-36 min-h-12 flex-1 resize-y rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-gray-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-gray-50"
                 />
                 <button
                   type="submit"
-                  disabled={isLoading || !draft.trim() || Boolean(safetyStatus?.restriction_active)}
+                  disabled={isLoading || !draft.trim() || isSafetyBlocked(safetyStatus)}
                   aria-label={isLoading ? "Sending message" : "Send message"}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-300"
                 >
@@ -557,11 +577,12 @@ export default function GeneralEmpathyChatPage() {
         </div>
       )}
 
-      {safetyStatus && (
+      {safetyStatus && getSafetyGateMode(safetyStatus) && (
         <SafetyGate
-          mode={safetyStatus.restriction_active ? "restricted" : "screening"}
+          mode={getSafetyGateMode(safetyStatus)}
           status={safetyStatus}
           onSubmit={handleSafetyScreening}
+          onRefreshStatus={handleRefreshSafetyStatus}
           loading={screeningLoading}
           error={screeningError}
         />
