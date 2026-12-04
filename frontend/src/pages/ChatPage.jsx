@@ -7,8 +7,18 @@ import useChatStore from "../store/chatStore";
 import { createConversation, getConversation, getSafetyStatus, sendMessage, submitSafetyScreening } from "../api/chatApi";
 import { completeItem, completeObjective, getProgress } from "../api/progressApi";
 import { getSkill, getSkills } from "../api/contentApi";
-import { findNextObjective, idOf, titleOf } from "../utils/nextObjective";
-import { verifyQuickCheckAnswer } from "../utils/quickCheck";
+import {
+  buildIncompleteObjectiveGuidance,
+  findNextObjective,
+  idOf,
+  titleOf,
+  validateNextObjectiveResponse,
+} from "../utils/nextObjective";
+import {
+  findActiveQuickCheckMessage,
+  isQuickCheckResponse,
+  verifyQuickCheckAnswer,
+} from "../utils/quickCheck";
 import {
   AlignJustify,
   AlignLeft,
@@ -23,7 +33,10 @@ import {
   Send,
 } from "lucide-react";
 import "./ChatPages.css";
+import ActivityPopupModal from "../components/chat/ActivityPopupModal";
 import SafetyGate from "../components/chat/SafetyGate";
+import { isActivityDataComplete, resolveModalActivity } from "../utils/embeddedActivityMeta";
+import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus";
 
 // Backend returns the student's full name at user.name (e.g. "Jane Doe").
 // This pulls just the first token for the greeting store, falling back
@@ -182,6 +195,10 @@ export default function ChatPage() {
   const [safetyStatus, setSafetyStatus] = useState(null);
   const [screeningLoading, setScreeningLoading] = useState(false);
   const [screeningError, setScreeningError] = useState("");
+  const [activeActivityMessage, setActiveActivityMessage] = useState(null);
+  const [activityModalSubmitting, setActivityModalSubmitting] = useState(false);
+  const [activityModalError, setActivityModalError] = useState("");
+  const [startedActivityIds, setStartedActivityIds] = useState(() => new Set());
   const recommendationKeys = useRef(new Set());
   const activityCompletionInFlight = useRef(new Set());
   const requestInFlight = useRef(false);
@@ -285,13 +302,32 @@ export default function ChatPage() {
     let active = true;
     getSafetyStatus()
       .then((status) => {
-        if (active && (status.restriction_active || status.screening_required)) {
+        if (active && isSafetyBlocked(status)) {
           setSafetyStatus(status);
         }
       })
       .catch(() => {});
     return () => { active = false; };
   }, []);
+
+  const handleRefreshSafetyStatus = async () => {
+    setScreeningLoading(true);
+    setScreeningError("");
+    try {
+      const status = await getSafetyStatus();
+      if (isSafetyBlocked(status)) {
+        setSafetyStatus(status);
+      } else {
+        setSafetyStatus(null);
+      }
+    } catch (error) {
+      setScreeningError(
+        error?.response?.data?.error || "Could not refresh safety status. Please try again.",
+      );
+    } finally {
+      setScreeningLoading(false);
+    }
+  };
 
   const handleSafetyScreening = async (answers) => {
     setScreeningLoading(true);
@@ -464,43 +500,26 @@ export default function ChatPage() {
       if (!recommendation?.objectiveCompleted) {
         const objective = recommendation?.objective
           || sourceMessage.learningObjective;
-        const objectiveTitle = titleOf(objective)
-          || titleOf(sourceMessage.learningObjective)
-          || "This learning objective";
-        const objectiveItems = Array.isArray(objective?.items) ? objective.items : [];
-        const activityMissing = recommendation?.objectiveProgress?.activity_completed !== true;
-        const activity = activityMissing && objectiveItems.find(
-          (item) => ["activity", "practice"].includes(item.type),
-        );
-        const itemTitle = activity?.title
-          || activity?.item_id
-          || "the remaining required learning item";
-        const nextStepText = activity
-          ? `Next, complete the approved activity "${itemTitle}".`
-          : "Saved progress still shows this objective as incomplete. Continue with its remaining learning items.";
-        const requiredActivity = activity
-          ? {
-            ...activity,
-            progress_item_id: activity.item_id,
-            progress_item_type: activity.type,
-            progress_objective_id: idOf(objective),
-          }
-          : null;
+        const guidance = buildIncompleteObjectiveGuidance({
+          objective,
+          objectiveProgress: recommendation?.objectiveProgress,
+          feedback,
+        });
         addMessage({
           id: createId(),
           role: "assistant",
-          content: `${feedback} "${objectiveTitle}" is not complete yet. ${nextStepText}${activity?.content ? `\n\n${activity.content}` : ""}`,
+          content: guidance.content,
           timestamp: ts(),
           skill: recommendation.skill || sourceMessage.skill,
           learningObjective: objective,
           objectiveProgress: recommendation.objectiveProgress,
-          ...(activity
+          ...(guidance.activity
             ? {
               requiredObjectiveItem: true,
-              recommendedActivity: requiredActivity,
-              progressItemId: activity.item_id,
+              recommendedActivity: guidance.requiredActivity,
+              progressItemId: guidance.activity.item_id,
               progressObjectiveId: idOf(objective),
-              progressItemType: activity.type,
+              progressItemType: guidance.activity.type,
               flowAction: "complete",
             }
             : {}),
@@ -536,12 +555,7 @@ export default function ChatPage() {
           historyPayload,
           conversationId,
         );
-        const responseContext = response.learning_context || response;
-        const responseObjective = responseContext.learning_objective
-          || responseContext.learningObjective;
-        if (idOf(responseObjective) !== targetObjectiveId) {
-          throw new Error("The learning response did not match the next incomplete objective.");
-        }
+        validateNextObjectiveResponse(response, targetObjectiveId);
 
         const responseQuestions = Array.isArray(response.suggested_questions)
           ? response.suggested_questions
@@ -582,7 +596,25 @@ export default function ChatPage() {
 
   const handleSend = async (text, style = answerStyle) => {
     const question = text?.trim();
-    if (!question || requestInFlight.current || isLoading) return;
+    if (!question || requestInFlight.current || isLoading || isSafetyBlocked(safetyStatus)) return;
+
+    const activeQuickCheck = findActiveQuickCheckMessage(messages);
+    if (activeQuickCheck) {
+      if (isQuickCheckResponse(activeQuickCheck.step, question)) {
+        await handleFlowMessage(question, "practice", activeQuickCheck);
+        return;
+      }
+      setSuggestedQuestions([]);
+      addUserMessage(question);
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: "Please answer the Quick Check above before we move on. You can select an option or type True or False.",
+        timestamp: ts(),
+        emotion: "calm",
+      });
+      return;
+    }
 
     requestInFlight.current = true;
     setSuggestedQuestions([]);
@@ -606,11 +638,14 @@ export default function ChatPage() {
           timestamp: ts(),
           emotion: "concerned",
         });
-        if (res.restrictionActive || res.screeningRequired) {
+        if (res.restrictionActive || res.screeningRequired || res.accessRestricted) {
           setSafetyStatus({
             message: res.message,
+            access_restricted: res.accessRestricted,
             restriction_active: res.restrictionActive,
             screening_required: res.screeningRequired,
+            screening_completed: res.screeningCompleted,
+            authorisation_status: res.authorisationStatus,
             restriction_expires_at: res.restrictionExpiresAt,
             counsellor_contacts: res.counsellorContacts,
             urgent_guidance: res.urgentGuidance,
@@ -633,13 +668,16 @@ export default function ChatPage() {
       setSuggestedQuestions([]);
       const isUnauth = err?.response?.status === 401;
       const status = err?.response?.status;
-      if (status === 423) {
+        if (status === 423) {
         const safetyPayload = err?.response?.data || {};
         setSafetyStatus({
           message: safetyPayload.message,
           error: safetyPayload.error,
+          access_restricted: Boolean(safetyPayload.access_restricted),
           restriction_active: Boolean(safetyPayload.restriction_active),
           screening_required: Boolean(safetyPayload.screening_required),
+          screening_completed: Boolean(safetyPayload.screening_completed),
+          authorisation_status: safetyPayload.authorisation_status || "none",
           restriction_expires_at: safetyPayload.restriction_expires_at,
           counsellor_contacts: safetyPayload.counsellor_contacts,
           urgent_guidance: safetyPayload.urgent_guidance,
@@ -701,13 +739,7 @@ export default function ChatPage() {
       markMessageHandled(sourceMessage.id);
       setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: text }));
     }
-    if (action === "practice") {
-      setSuggestedQuestions((current) => current.length
-        ? current
-        : fallbackObjectiveQuestions(sourceMessage.learningObjective));
-    } else {
-      setSuggestedQuestions([]);
-    }
+    setSuggestedQuestions([]);
     if (action === "objective") {
       const objectiveTitle = titleOf(sourceMessage.nextObjective);
       await handleSend(
@@ -778,10 +810,11 @@ export default function ChatPage() {
           timestamp: ts(),
         });
         if (isActivitySubmission) {
+          setActivityModalError("I could not identify the recommended curriculum item to save your progress.");
           activityCompletionInFlight.current.delete(sourceMessage.id);
           setLoading(false);
         }
-        return;
+        return false;
       }
       try {
         const completionPayload = {
@@ -803,9 +836,13 @@ export default function ChatPage() {
         if (isActivitySubmission) {
           markMessageHandled(sourceMessage.id);
           setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: text }));
-          addUserMessage(hasActivityResponse
-            ? `Reflection: ${options.activityResponse.trim()}`
-            : text);
+          addUserMessage(
+            options.selectedOption
+              ? text
+              : hasActivityResponse
+                ? `Reflection: ${options.activityResponse.trim()}`
+                : text,
+          );
           activityCompletionInFlight.current.delete(sourceMessage.id);
           setLoading(false);
         }
@@ -833,6 +870,7 @@ export default function ChatPage() {
         }
       } catch (error) {
         if (isActivitySubmission) {
+          setActivityModalError(error.message || "I could not save your learning progress yet.");
           activityCompletionInFlight.current.delete(sourceMessage.id);
           setLoading(false);
         }
@@ -847,13 +885,15 @@ export default function ChatPage() {
           response: error?.data,
           message: error?.message,
         });
-        addMessage({
-          id: createId(),
-          role: "assistant",
-          content: error.message || "I could not save your learning progress yet.",
-          timestamp: ts(),
-        });
-        return;
+        if (!isActivitySubmission) {
+          addMessage({
+            id: createId(),
+            role: "assistant",
+            content: error.message || "I could not save your learning progress yet.",
+            timestamp: ts(),
+          });
+        }
+        return false;
       }
     }
 
@@ -973,6 +1013,7 @@ export default function ChatPage() {
       progressObjectiveId: sourceMessage.progressObjectiveId,
       progressItemType: sourceMessage.progressItemType,
     });
+    return true;
   };
 
   return (
@@ -1048,7 +1089,52 @@ export default function ChatPage() {
             messages={messages}
             isLoading={isLoading}
             onFlowMessage={handleFlowMessage}
+            onOpenActivity={async (msg) => {
+              setActivityModalError("");
+              if (msg?.id && !msg?.flowHandled) {
+                setStartedActivityIds((prev) => {
+                  const next = new Set(prev);
+                  next.add(msg.id);
+                  return next;
+                });
+              }
+              setActiveActivityMessage(msg);
+              const baseActivity = resolveModalActivity(msg);
+              const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
+              const activityId = baseActivity?.progress_item_id || baseActivity?.id;
+              if (!isActivityDataComplete(baseActivity) && skillId && activityId) {
+                try {
+                  const skillDetail = await getSkill(skillId);
+                  const matchedItem = (skillDetail?.objectives || [])
+                    .flatMap((obj) => obj?.items || [])
+                    .find((item) => item?.item_id === activityId || item?.id === activityId);
+                  if (matchedItem) {
+                    const { best_answer: _ignored, ...safeItem } = matchedItem;
+                    const enriched = {
+                      ...baseActivity,
+                      ...safeItem,
+                      id: activityId,
+                      progress_item_id: baseActivity?.progress_item_id || activityId,
+                      progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
+                      progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id,
+                    };
+                    setActiveActivityMessage((current) => (
+                      current?.id === msg.id
+                        ? {
+                          ...current,
+                          recommendedActivity: enriched,
+                          step: current.step ? { ...current.step, activity: enriched } : current.step,
+                        }
+                        : current
+                    ));
+                  }
+                } catch (err) {
+                  console.warn("[activity-modal] could not enrich activity from skill content", err);
+                }
+              }
+            }}
             selectedAnswers={selectedAnswers}
+            startedActivityIds={startedActivityIds}
             suggestedQuestions={suggestedQuestions}
             onSuggestedQuestionSelect={(question) => handleSend(question)}
           />
@@ -1059,17 +1145,49 @@ export default function ChatPage() {
           <ChatInputArea
             onSend={handleSend}
             isLoading={isLoading}
+            disabled={isSafetyBlocked(safetyStatus)}
             answerStyle={answerStyle}
             onAnswerStyleChange={setAnswerStyle}
           />
         </div>
       </div>
 
-      {safetyStatus && (
+      <ActivityPopupModal
+        isOpen={Boolean(activeActivityMessage)}
+        activity={resolveModalActivity(activeActivityMessage)}
+        isCompleted={Boolean(activeActivityMessage?.flowHandled)}
+        isSubmitting={activityModalSubmitting}
+        submitError={activityModalError}
+        onSubmit={async (submissionText, submissionOptions) => {
+          if (!activeActivityMessage || activityModalSubmitting) return false;
+          if (activeActivityMessage.flowHandled) return true;
+          setActivityModalSubmitting(true);
+          setActivityModalError("");
+          try {
+            const completed = await handleFlowMessage(
+              submissionText,
+              "activity",
+              activeActivityMessage,
+              submissionOptions,
+            );
+            return Boolean(completed);
+          } finally {
+            setActivityModalSubmitting(false);
+          }
+        }}
+        onClose={() => {
+          if (activityModalSubmitting) return;
+          setActivityModalError("");
+          setActiveActivityMessage(null);
+        }}
+      />
+
+      {safetyStatus && getSafetyGateMode(safetyStatus) && (
         <SafetyGate
-          mode={safetyStatus.restriction_active ? "restricted" : "screening"}
+          mode={getSafetyGateMode(safetyStatus)}
           status={safetyStatus}
           onSubmit={handleSafetyScreening}
+          onRefreshStatus={handleRefreshSafetyStatus}
           loading={screeningLoading}
           error={screeningError}
         />

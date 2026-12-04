@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseGeneralEmpathyResponse } from "../api/generalEmpathyApi.js";
+import { getSafetyGateMode, isSafetyBlocked } from "./safetyStatus.js";
 
 // =====================================================================
 // GENERAL EMPATHY CHAT: SAFETY & FRONTEND COMPATIBILITY TESTS
@@ -192,4 +193,14 @@ test("third red-flag message response in general chat triggers 24h restriction s
   // Frontend creates the safetyStatus object that opens SafetyGate
   const shouldOpenSafetyGate = parsed.restrictionActive || parsed.screeningRequired;
   assert.equal(shouldOpenSafetyGate, true);
+});
+
+test("safetyStatus helpers map restricted, screening, pending_authorisation, and cleared states", () => {
+  assert.equal(isSafetyBlocked(null), false);
+  assert.equal(getSafetyGateMode({ restriction_active: false, screening_required: false, authorisation_status: "approved" }), null);
+
+  assert.equal(getSafetyGateMode({ restriction_active: true, screening_required: false }), "restricted");
+  assert.equal(getSafetyGateMode({ restriction_active: false, screening_required: true, authorisation_status: "pending" }), "screening");
+  assert.equal(getSafetyGateMode({ restriction_active: false, screening_required: false, screening_completed: true, authorisation_status: "pending" }), "pending_authorisation");
+  assert.equal(isSafetyBlocked({ restriction_active: false, screening_required: false, authorisation_status: "pending" }), true);
 });

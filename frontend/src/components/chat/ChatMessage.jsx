@@ -13,6 +13,7 @@ import robotRelaxing from "../../assets/images/robot_relaxing.png";
 import robotListening from "../../assets/images/robot_listening.png";
 import robotComforting from "../../assets/images/robot_comforting.png";
 import robotCelebrating from "../../assets/images/robot_celebrating.png";
+import { getActivityButtonState } from "../../utils/embeddedActivityMeta";
 
 function getRobotExpression(message) {
   if (message.id === 1 || message.id === "welcome") {
@@ -107,7 +108,6 @@ function StepContent({ step, skill }) {
     const hasTitle = Boolean(step.activity?.title && step.activity.title !== "No activity selected");
     const sectionTitle = hasTitle ? step.activity.title : "Reflection";
     const sectionBadge = hasTitle ? "Try this" : "Reflection";
-    const scenario = step.activity?.scenario;
 
     return (
       <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
@@ -120,13 +120,9 @@ function StepContent({ step, skill }) {
             <h3 className="mt-1 text-sm font-semibold text-gray-900">{sectionTitle}</h3>
           </div>
         </div>
-        {scenario && (
-          <div className="mt-3 rounded-lg border border-emerald-200/80 bg-white p-3 text-sm text-gray-800 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Situation</p>
-            <p className="mt-1 text-sm leading-relaxed text-gray-800">{scenario}</p>
-          </div>
+        {!hasTitle && (
+          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-gray-700">{step.content}</p>
         )}
-        <p className="mt-3 whitespace-pre-line text-sm leading-6 text-gray-700">{step.content}</p>
       </div>
     );
   }
@@ -155,11 +151,12 @@ export default function ChatMessage({
   message,
   isLoading,
   onFlowMessage,
+  onOpenActivity,
   selectedAnswers,
+  startedActivityIds,
 }) {
   const [activityResponse, setActivityResponse] = useState("");
   const [activityConfirmed, setActivityConfirmed] = useState(false);
-  const [selectedActivityOption, setSelectedActivityOption] = useState(null);
   const { role, content, timestamp, flowAction, step, skill, flowHandled } = message;
   const isUser = role === "user";
   const selectedAnswer = selectedAnswers?.[message.id];
@@ -173,7 +170,6 @@ export default function ChatMessage({
   const isYesNoQuestion = normalizedQuestionType === "yes_no" || normalizedQuestionType === "yesno";
   const isMultipleChoiceQuestion = normalizedQuestionType === "multiple_choice";
   const hasApprovedActivity = Boolean(step?.activity?.id);
-  const hasScenarioOptions = Array.isArray(step?.activity?.options) && step.activity.options.length > 0;
   const activityMode = step?.activity?.interaction_type
     || (step?.activity?.type === "reflection" ? "reflective" : "practical");
 
@@ -235,106 +231,32 @@ export default function ChatMessage({
           {flowAction === "activity" && (
             <p className="mt-4 text-sm font-medium text-gray-800">
               {hasApprovedActivity
-                ? hasScenarioOptions
-                  ? "Read the scenario above and choose the response that shows the most empathy."
-                  : activityMode === "practical"
-                    ? "Try this short practice, then confirm when you've finished."
-                    : activityMode === "combined"
-                      ? "Complete the practice, then share a short reflection and confirm when you're finished."
-                      : "Think about the prompt and share a short reflection."
+                ? flowHandled || hasChosen
+                  ? "Activity completed. You can review or try it again anytime."
+                  : "Open the activity to read the scenario and complete this step."
                 : "Think about the prompt and share a short reflection."}
             </p>
           )}
-          {flowAction === "activity" && hasApprovedActivity && activityMode === "practical" && (
-            hasScenarioOptions ? (
-              <div className="mt-4 space-y-3">
-                <div className="flex flex-col gap-2" role="group" aria-label="Activity choices">
-                  {step.activity.options.map((opt) => {
-                    const isOptSelected = selectedActivityOption === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={flowHandled || hasChosen || isLoading}
-                        onClick={() => setSelectedActivityOption(opt.id)}
-                        className={`flex items-start gap-2.5 rounded-lg border p-3 text-left text-xs transition-all ${
-                          isOptSelected
-                            ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-950 ring-1 ring-emerald-500"
-                            : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-                        }`}
-                      >
-                        <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                          isOptSelected ? "bg-emerald-600 text-white" : "bg-gray-100 text-gray-600"
-                        }`}>
-                          {opt.id}
-                        </span>
-                        <span className="leading-5">{opt.text}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedActivityOption && (
-                  <div className={`rounded-lg p-3 text-xs leading-relaxed ${
-                    selectedActivityOption === step.activity.best_answer
-                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border border-amber-200 bg-amber-50 text-amber-800"
-                  }`}>
-                    <p className="font-semibold">
-                      {selectedActivityOption === step.activity.best_answer ? "✓ Best choice" : "Consider this:"}
-                    </p>
-                    <p className="mt-1">
-                      {selectedActivityOption === step.activity.best_answer
-                        ? (step.activity.feedback?.correct || step.activity.feedback?.[selectedActivityOption])
-                        : (step.activity.feedback?.[selectedActivityOption] || step.activity.feedback?.correct)}
-                    </p>
-                  </div>
-                )}
-
-                <div className="pt-1">
-                  <ActionButton
-                    disabled={flowHandled || hasChosen || isLoading || !selectedActivityOption}
-                    isChosen={hasChosen}
-                    hasChosen={hasChosen}
-                    isAnswer
-                    onClick={() => {
-                      const opt = step.activity.options.find((o) => o.id === selectedActivityOption);
-                      emit(
-                        `Option ${selectedActivityOption}: "${opt?.text || selectedActivityOption}"`,
-                        {
-                          activitySubmission: true,
-                          activityConfirmation: true,
-                          activityResponse: `Option ${selectedActivityOption}: "${opt?.text || selectedActivityOption}"`,
-                        },
-                      );
-                    }}
-                  >
-                    <Check size={14} />I&apos;ve completed this activity
-                  </ActionButton>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-4 flex gap-2">
+          {flowAction === "activity" && hasApprovedActivity && (() => {
+            const btnState = getActivityButtonState(
+              { ...message, flowHandled: Boolean(flowHandled || hasChosen) },
+              startedActivityIds,
+            );
+            return (
+              <div className="mt-4 flex items-center gap-2">
                 <ActionButton
-                  disabled={flowHandled || hasChosen || isLoading}
-                  isChosen={hasChosen}
-                  hasChosen={hasChosen}
-                  isAnswer
-                  onClick={() => emit(
-                    "I've completed this activity.",
-                    { activitySubmission: true, activityConfirmation: true },
-                  )}
+                  disabled={isLoading}
+                  isChosen={btnState.status === "completed"}
+                  onClick={() => onOpenActivity?.(message)}
                 >
-                  <Check size={14} />I've completed this activity
+                  <Play size={14} />
+                  {btnState.label}
                 </ActionButton>
               </div>
-            )
-          )}
+            );
+          })()}
           {flowAction === "activity"
-            && (
-              (hasApprovedActivity && ["reflective", "combined"].includes(activityMode))
-              || !hasApprovedActivity
-            ) && (
+            && !hasApprovedActivity && (
               <form
                 className="mt-4 space-y-3"
                 onSubmit={(event) => {

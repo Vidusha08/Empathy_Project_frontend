@@ -5,12 +5,21 @@ import { Link, useNavigate } from "react-router-dom";
 import { getSkill, getSkills } from "../api/contentApi";
 import progressApi from '../api/progressApi';
 import CompassionInActionSection from "../components/content/CompassionInAction";
-import { ScenarioChoiceActivity, SensationActivity } from "../components/content/EmbeddedActivities";
+import {
+  BodyMapSensationActivity,
+  GuidedPracticeStepsActivity,
+  InteractiveDialogueActivity,
+  MultiBucketDragDropActivity,
+  ScenarioChoiceActivity,
+  SensationActivity,
+  StructuredPromptsActivity,
+} from "../components/content/EmbeddedActivities";
 import {
   isScenarioChoiceActivity,
   isSensationActivity,
   normalizeEmbeddedActivity,
 } from "../utils/embeddedActivityMeta";
+import { filterContentPageSkill } from "../utils/contentPageFilter";
 import "./ContentPage.css";
 
 const listOf = (value) => Array.isArray(value) ? value : [];
@@ -85,6 +94,9 @@ function ChatbotLink({ skillId }) {
 function VideoPlayer({ video, completed, onComplete }) {
   const completionAttempted = useRef(false);
   const videoId = idOf(video);
+  const videoUrl = playableVideoUrlOf(video);
+  const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   const handleVideoEnded = async () => {
     if (!videoId || completed || completionAttempted.current) return;
@@ -93,25 +105,48 @@ function VideoPlayer({ video, completed, onComplete }) {
     if (!saved) completionAttempted.current = false;
   };
 
+  if (!videoUrl || hasError) {
+    return (
+      <span className="status status--pending" role="status">
+        Video failed to load. Please try again later.
+      </span>
+    );
+  }
+
   return (
-    <video
-      className="learning-item-card__video"
-      controls
-      preload="metadata"
-      onEnded={handleVideoEnded}
-      aria-label={titleOf(video)}
-    >
-      <source src={playableVideoUrlOf(video)} type="video/mp4" />
-      Your browser does not support the video tag.
-    </video>
+    <div style={{ width: "100%" }}>
+      {loading && (
+        <span className="status status--pending" role="status">
+          Loading video...
+        </span>
+      )}
+      <video
+        className="learning-item-card__video"
+        controls
+        preload="metadata"
+        onLoadStart={() => setLoading(true)}
+        onLoadedData={() => setLoading(false)}
+        onCanPlay={() => setLoading(false)}
+        onError={() => {
+          setLoading(false);
+          setHasError(true);
+        }}
+        onEnded={handleVideoEnded}
+        aria-label={titleOf(video)}
+      >
+        <source src={videoUrl} type="video/mp4" />
+        Your browser does not support the video tag.
+      </video>
+    </div>
   );
 }
 
 function SkillDetail({ detail, progress, completingId, onBack, onComplete, onStartQuiz }) {
-  const skill = detail?.skill || detail;
-  const objectives = detailList(detail, ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]);
-  const definitions = detailList(detail, ["definitions", "concept_definitions", "definitionList"]);
-  const rawConcepts = detailList(detail, ["key_concepts", "keyConcepts", "concepts", "learning_concepts", "learningConcepts"]);
+  const filteredDetail = filterContentPageSkill(detail);
+  const skill = filteredDetail?.skill || filteredDetail;
+  const objectives = detailList(filteredDetail, ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]);
+  const definitions = detailList(filteredDetail, ["definitions", "concept_definitions", "definitionList"]);
+  const rawConcepts = detailList(filteredDetail, ["key_concepts", "keyConcepts", "concepts", "learning_concepts", "learningConcepts"]);
   const concepts = normalizeConcepts(rawConcepts, definitions);
   const learningItems = objectives.flatMap((objective) => (
     listOf(objective?.items || objective?.learning_items).map((item) => ({
@@ -133,13 +168,19 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
     ? (compassionDragDrop ? 1 : 0) + (compassionMcq ? 1 : 0)
     : activities.length;
   const videos = learningItems.filter((item) => typeOf(item) === "video");
-  const quizzes = learningItems.filter((item) => ["quiz", "assessment"].includes(typeOf(item)));
+  const quizzes = learningItems.filter(
+    (item) => ["quiz", "assessment"].includes(typeOf(item)) && listOf(item?.questions).length > 0
+  );
   const learnItems = [...texts, ...videos];
-  const resources = detailList(detail, ["resources", "reference_materials", "referenceMaterials", "support_materials"]);
-  const reflection = skill?.reflection || detail?.reflection || "Take a moment to reflect on what you learned.";
+  const resources = detailList(filteredDetail, ["resources", "reference_materials", "referenceMaterials", "support_materials"]);
+  const reflectionItems = learningItems.filter((item) => typeOf(item) === "reflection");
+  const primaryReflectionItem = reflectionItems[0] || null;
+  const reflection = skill?.reflection || filteredDetail?.reflection || primaryReflectionItem?.question || "Take a moment to reflect on what you learned.";
   const completedIds = new Set(progress?.completed_item_ids || []);
   const completedObjectiveIds = new Set(progress?.completed_objective_ids || []);
   const [expandedConcept, setExpandedConcept] = useState(null);
+  const [reflectionText, setReflectionText] = useState("");
+  const [reflectionSaved, setReflectionSaved] = useState(false);
   const skillProgress = Number(progress?.skill?.progress ?? progress?.progress ?? 0) || 0;
 
   const markComplete = (item, fallbackType) => onComplete(idOf(item), item?.progressType || typeOf(item, fallbackType));
@@ -312,8 +353,43 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
                         completing={completingId === activityId}
                         onComplete={onComplete}
                       />
+                    ) : activity.activity_mode === "multi_bucket_drag_drop" ? (
+                      <MultiBucketDragDropActivity
+                        activity={activity}
+                        completed={completed}
+                        completing={completingId === activityId}
+                        onComplete={onComplete}
+                      />
+                    ) : activity.activity_mode === "body_map_sensation" ? (
+                      <BodyMapSensationActivity
+                        activity={activity}
+                        completed={completed}
+                        completing={completingId === activityId}
+                        onComplete={onComplete}
+                      />
+                    ) : activity.activity_mode === "guided_practice_steps" ? (
+                      <GuidedPracticeStepsActivity
+                        activity={activity}
+                        completed={completed}
+                        completing={completingId === activityId}
+                        onComplete={onComplete}
+                      />
+                    ) : activity.activity_mode === "interactive_dialogue" ? (
+                      <InteractiveDialogueActivity
+                        activity={activity}
+                        completed={completed}
+                        completing={completingId === activityId}
+                        onComplete={onComplete}
+                      />
+                    ) : activity.activity_mode === "structured_prompts" ? (
+                      <StructuredPromptsActivity
+                        activity={activity}
+                        completed={completed}
+                        completing={completingId === activityId}
+                        onComplete={onComplete}
+                      />
                     ) : (
-                      <button type="button" className="mini-button" onClick={() => markComplete({ ...activity, progressType: "activity" }, "activity")} disabled={!activityId || completed || completingId === activityId}>{completed ? "Done" : "Start →"}</button>
+                      <button type="button" className="mini-button" onClick={() => markComplete({ ...activity, progressType: "activity" }, "activity")} disabled={!activityId || completed || completingId === activityId}>{completed ? "Done" : "Complete →"}</button>
                     )}
                   </div>
                 </div>
@@ -346,14 +422,46 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
         </div>
       </section>
 
-      {(skill?.reflection || detail?.reflection) && (
+      {(skill?.reflection || filteredDetail?.reflection || primaryReflectionItem) && (
         <section className="panel-block">
           <div className="panel-block__header">
             <h2>Reflect</h2>
           </div>
           <div className="reflection-box">
             <p>{reflection}</p>
-            <textarea className="reflection-input" rows="4" placeholder="Write your reflection..." />
+            <textarea
+              className="reflection-input"
+              rows="4"
+              value={reflectionText}
+              onChange={(event) => {
+                setReflectionText(event.target.value);
+                if (reflectionSaved) setReflectionSaved(false);
+              }}
+              placeholder="Write your reflection..."
+            />
+            <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "12px" }}>
+              <button
+                type="button"
+                className="mini-button"
+                disabled={
+                  !reflectionText.trim()
+                  || !idOf(primaryReflectionItem)
+                  || completingId === idOf(primaryReflectionItem)
+                }
+                onClick={async () => {
+                  const refId = idOf(primaryReflectionItem);
+                  if (!refId || !reflectionText.trim()) return;
+                  const saved = await onComplete(refId, "reflection", { reflection: reflectionText.trim() });
+                  if (saved) setReflectionSaved(true);
+                }}
+              >
+                {completingId === idOf(primaryReflectionItem)
+                  ? "Saving..."
+                  : reflectionSaved || (primaryReflectionItem && completedIds.has(idOf(primaryReflectionItem)))
+                    ? "Reflection Saved"
+                    : "Save Reflection"}
+              </button>
+            </div>
           </div>
         </section>
       )}

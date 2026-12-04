@@ -8,7 +8,9 @@ export default function ChatWindow({
   messages,
   isLoading,
   onFlowMessage,
+  onOpenActivity,
   selectedAnswers,
+  startedActivityIds,
   suggestedQuestions,
   onSuggestedQuestionSelect,
 }) {
@@ -40,7 +42,9 @@ export default function ChatWindow({
           message={msg}
           isLoading={isLoading}
           onFlowMessage={onFlowMessage}
+          onOpenActivity={onOpenActivity}
           selectedAnswers={selectedAnswers}
+          startedActivityIds={startedActivityIds}
         />
       ))}
 
