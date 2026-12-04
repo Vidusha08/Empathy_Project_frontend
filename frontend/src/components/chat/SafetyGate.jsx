@@ -21,21 +21,33 @@ const initialAnswers = {
   context: {},
 };
 
-function ContactList({ contacts }) {
-  if (!contacts?.length) return null;
+function ContactList({ contacts, urgentGuidance }) {
   return (
-    <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
-      <p className="font-semibold text-indigo-900 text-sm mb-2">Counsellor support</p>
-      {contacts.map((contact) => (
-        <p key={`${contact.name}-${contact.contact}`} className="text-sm text-indigo-800">
-          {contact.name}: {contact.contact}
-        </p>
-      ))}
+    <div className="space-y-3">
+      {urgentGuidance && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 leading-relaxed">
+          {urgentGuidance}
+        </div>
+      )}
+      {contacts?.length ? (
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
+          <p className="font-semibold text-indigo-900 text-sm mb-2">Approved counsellor support</p>
+          {contacts.map((contact) => (
+            <p key={`${contact.name}-${contact.contact}`} className="text-sm text-indigo-800">
+              {contact.name}: {contact.contact}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-600">
+          Approved local counsellor contacts have not been configured yet. Please use the crisis support resources below or reach out to a trusted adult or local emergency service.
+        </div>
+      )}
     </div>
   );
 }
 
-export default function SafetyGate({ mode, status, onSubmit, loading, error }) {
+export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, loading, error }) {
   const [answers, setAnswers] = useState(initialAnswers);
   const [showErrors, setShowErrors] = useState(false);
   const phqTotal = useMemo(
@@ -60,16 +72,50 @@ export default function SafetyGate({ mode, status, onSubmit, loading, error }) {
 
   if (mode === "restricted") {
     return (
-      <ModalShell title="Chat temporarily paused" scrollKey="restricted">
+      <ModalShell
+        title="Taking a supportive pause"
+        subtitle="Your wellbeing comes first — this pause is here to help you connect with real-world support."
+        scrollKey="restricted"
+      >
         <p className="text-gray-700 leading-relaxed">
-          {status?.message || "Chat access is temporarily paused for your safety."}
+          {status?.message || "Because we noticed messages showing significant distress, normal chatbot access is paused for 24 hours so you can focus on real-world support."}
         </p>
-        {status?.restriction_expires_at && (
-          <p className="text-sm text-gray-500">
-            Access can be reviewed after {new Date(status.restriction_expires_at).toLocaleString()}.
-          </p>
-        )}
-        <ContactList contacts={status?.counsellor_contacts} />
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-gray-700 space-y-1">
+          <p className="font-medium text-indigo-950">What happens next</p>
+          {status?.restriction_expires_at && (
+            <p>
+              After 24 hours ({new Date(status.restriction_expires_at).toLocaleString()}), you will be asked to complete a brief wellbeing check-in, followed by an authorised counsellor or admin review before chat resumes.
+            </p>
+          )}
+        </div>
+        <ContactList contacts={status?.counsellor_contacts} urgentGuidance={status?.urgent_guidance} />
+        <CrisisPanel />
+      </ModalShell>
+    );
+  }
+
+  if (mode === "pending_authorisation") {
+    return (
+      <ModalShell
+        title="Wellbeing check-in received"
+        subtitle="Thank you for completing the check-in. An authorised reviewer will restore your access."
+        scrollKey="pending-authorisation"
+        footer={onRefreshStatus ? (
+          <button
+            type="button"
+            className={`${primaryBtn} w-full`}
+            disabled={loading}
+            onClick={onRefreshStatus}
+          >
+            {loading ? "Checking..." : "Check approval status"}
+          </button>
+        ) : null}
+      >
+        <p className="text-gray-700 leading-relaxed">
+          {status?.message || "Your screening assessment is complete and recorded. Normal chat remains paused until an authorised counsellor or administrator reviews and approves access restoration."}
+        </p>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <ContactList contacts={status?.counsellor_contacts} urgentGuidance={status?.urgent_guidance} />
         <CrisisPanel />
       </ModalShell>
     );
@@ -133,7 +179,7 @@ export default function SafetyGate({ mode, status, onSubmit, loading, error }) {
             onChange={(value) => setContext(item.id, value)} />
         ))}
       </div>
-      <ContactList contacts={status?.counsellor_contacts} />
+      <ContactList contacts={status?.counsellor_contacts} urgentGuidance={status?.urgent_guidance} />
     </ModalShell>
   );
 }

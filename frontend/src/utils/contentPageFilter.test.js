@@ -1,0 +1,138 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { filterContentPageSkill, filterQuizItem } from "./contentPageFilter.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const contentSkillsPath = path.resolve(
+  __dirname,
+  "../../../../New-Empathy-Project/Empathy-project New/output/content_skills.json",
+);
+
+const listOf = (v) => (Array.isArray(v) ? v : []);
+const normalizeItem = (item, type) => ({
+  ...item,
+  type,
+  item_id: item?.item_id,
+  title: item?.title || item?.question || type,
+  content: item?.content || item?.description || item?.question || "",
+});
+const normalizeSkill = (skill) => ({
+  ...skill,
+  title: skill?.title || skill?.skill_title || "",
+  objectives: listOf(skill?.objectives).map((objective) => {
+    const items = [
+      ...listOf(objective.learning_content).map((item) => normalizeItem(item, "text")),
+      ...listOf(objective.activities).map((item) => normalizeItem(item, "activity")),
+      ...listOf(objective.videos).map((item) => normalizeItem(item, "video")),
+      ...(objective.quiz ? [normalizeItem(objective.quiz, "quiz")] : []),
+      ...(objective.reflection ? [normalizeItem(objective.reflection, "reflection")] : []),
+    ];
+    return {
+      ...objective,
+      objective_id: objective.objective_id || objective.id,
+      items,
+    };
+  }),
+});
+
+function extractRenderedIds(skill) {
+  const objectives = listOf(skill?.objectives);
+  const learningItems = objectives.flatMap((o) => listOf(o?.items));
+  const texts = learningItems.filter((i) => i.type === "text");
+  const videos = learningItems.filter((i) => i.type === "video");
+  const activities = learningItems.filter((i) => ["activity", "practice", "reflection"].includes(i.type));
+  const reflectionItems = learningItems.filter((i) => i.type === "reflection");
+  const primaryReflectionItem = reflectionItems[0] || null;
+  const quizzes = learningItems.filter((i) => ["quiz", "assessment"].includes(i.type) && listOf(i.questions).length > 0);
+  const questionIds = quizzes.flatMap((q) => listOf(q.questions).map((qq) => qq.question_id));
+
+  const renderedOccurrences = [
+    ...texts.map((i) => i.item_id),
+    ...videos.map((i) => i.item_id),
+    ...activities.map((i) => i.item_id),
+    ...(primaryReflectionItem ? [primaryReflectionItem.item_id] : []),
+    ...quizzes.map((i) => i.item_id),
+    ...questionIds,
+  ];
+
+  return { renderedOccurrences, texts, videos, activities, primaryReflectionItem, quizzes, questionIds };
+}
+
+const REMOVED_IDS = [
+  "reflection_02_01",
+  "content_03_01", "content_03_02", "content_03_03", "content_03_04", "content_03_05", "content_03_06",
+  "video_03_01", "video_03_02", "video_03_03", "video_03_04", "video_03_05", "video_03_06",
+  "reflection_03_01", "reflection_03_02", "reflection_03_05",
+  "quiz_03_01", "quiz_03_02", "quiz_03_03",
+  "content_04_01", "content_04_02", "content_04_03", "content_04_04", "content_04_05", "content_04_06", "content_04_07",
+  "video_04_01", "video_04_02", "video_04_03", "video_04_04", "video_04_05", "video_04_06", "video_04_07",
+  "reflection_04_01", "reflection_04_02", "reflection_04_05",
+  "content_05_01", "content_05_02", "content_05_03", "content_05_04", "content_05_05",
+  "video_05_01", "video_05_02", "video_05_03", "video_05_04", "video_05_05",
+  "reflection_05_01", "reflection_05_02", "reflection_05_03", "reflection_05_04",
+  "q_05_01_01",
+  "content_06_01", "content_06_02", "content_06_03", "content_06_04", "content_06_05", "content_06_06",
+  "video_06_01", "video_06_02", "video_06_03", "video_06_04", "video_06_05", "video_06_06",
+  "reflection_06_01", "reflection_06_02", "reflection_06_05",
+  "q_06_01_01", "q_06_02_01",
+  "content_07_01", "content_07_02", "content_07_03", "content_07_04", "content_07_05", "content_07_06",
+  "video_07_01", "video_07_02", "video_07_03", "video_07_04", "video_07_05", "video_07_06",
+  "reflection_07_01", "reflection_07_02", "reflection_07_03",
+  "q_07_01_01", "q_07_02_01",
+  "q_08_01_01", "q_08_02_01",
+];
+
+test("filterContentPageSkill hides all listed IDs and duplicates while preserving unlisted content", () => {
+  const rawSkills = JSON.parse(fs.readFileSync(contentSkillsPath, "utf8")).map(normalizeSkill);
+  assert.equal(rawSkills.length, 8);
+
+  const beforeCounts = {};
+  const afterOccurrences = [];
+
+  for (const rawSkill of rawSkills) {
+    const before = extractRenderedIds(rawSkill);
+    for (const id of before.renderedOccurrences) {
+      beforeCounts[id] = (beforeCounts[id] || 0) + 1;
+    }
+
+    const filteredSkill = filterContentPageSkill(rawSkill);
+    assert.equal(filteredSkill.objectives.length, rawSkill.objectives.length);
+    const after = extractRenderedIds(filteredSkill);
+    afterOccurrences.push(...after.renderedOccurrences);
+  }
+
+  const afterSet = new Set(afterOccurrences);
+  for (const id of REMOVED_IDS) {
+    assert.equal(afterSet.has(id), false, `Expected ${id} to be removed from rendered ContentPage`);
+    assert.ok((beforeCounts[id] || 0) >= 1, `Expected ${id} to exist before filtering`);
+  }
+
+  // Verify unlisted items remain visible
+  assert.equal(afterSet.has("quiz_08_02"), true);
+  assert.equal(afterSet.has("q_08_02_p64"), true);
+  assert.equal(afterSet.has("activity_08_02"), true);
+  assert.equal(afterSet.has("activity_08_03"), true);
+  assert.equal(afterSet.has("reflection_03_03"), true);
+  assert.equal(afterSet.has("reflection_04_03"), true);
+  assert.equal(afterSet.has("reflection_05_05"), true);
+  assert.equal(afterSet.has("reflection_06_03"), true);
+  assert.equal(afterSet.has("reflection_07_04"), true);
+
+  // Log duplicate counts removed
+  const duplicates = Object.entries(beforeCounts)
+    .filter(([id, count]) => REMOVED_IDS.includes(id) && count > 1)
+    .sort(([a], [b]) => a.localeCompare(b));
+  console.log("Duplicate occurrences removed:", Object.fromEntries(duplicates));
+
+  // Verify filterQuizItem directly
+  assert.equal(filterQuizItem({ item_id: "quiz_03_01", questions: [{ question_id: "q_03_01_01" }] }), null);
+  assert.equal(filterQuizItem({ item_id: "quiz_08_01", questions: [{ question_id: "q_08_01_01" }] }), null);
+  const partialQuiz = filterQuizItem({
+    item_id: "quiz_08_02",
+    questions: [{ question_id: "q_08_02_01" }, { question_id: "q_08_02_02" }],
+  });
+  assert.deepEqual(partialQuiz.questions.map((q) => q.question_id), ["q_08_02_02"]);
+});

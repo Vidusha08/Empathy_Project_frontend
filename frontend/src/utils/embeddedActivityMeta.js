@@ -3,31 +3,24 @@ const listOf = (value) => (Array.isArray(value) ? value : []);
 const idOf = (item) =>
   typeof item === "string"
     ? item
-    : item?.skill_id ||
-      item?.chapter_id ||
-      item?.activity_id ||
-      item?.video_id ||
-      item?.quiz_id ||
+    : item?.activity_id ||
       item?.item_id ||
-      item?.objective_id ||
+      item?.progress_item_id ||
       item?.id ||
       item?.activityId ||
+      item?.video_id ||
+      item?.quiz_id ||
+      item?.objective_id ||
+      item?.skill_id ||
+      item?.chapter_id ||
       item?.videoId ||
       item?.quizId ||
       item?.objectiveId;
 
-const ACTIVITY_TITLE = "Match each sensation to its likely category";
-const ACTIVITY_INSTRUCTIONS =
-  "Drag each sensation into Pleasant, Neutral, or Unpleasant. There may be more than one reasonable answer—this activity is about noticing your own experience.";
-const ACTIVITY_SENSATIONS = [
-  "Warmth in your hands",
-  "Tingling in your fingers",
-  "Tightness in your shoulders",
-  "Steady pressure where your feet touch the floor",
-];
 export const DEFAULT_SENSATION_CATEGORIES = ["Pleasant", "Neutral", "Unpleasant"];
 
-export const isSensationActivity = (item) => idOf(item) === "activity_01_01";
+export const isSensationActivity = (item) =>
+  item?.activity_mode === "sensation_drag_drop";
 
 export const isScenarioChoiceActivity = (item) => idOf(item) === "activity_01_02";
 
@@ -35,11 +28,155 @@ export const normalizeEmbeddedActivity = (item) =>
   isSensationActivity(item)
     ? {
         ...item,
-        title: ACTIVITY_TITLE,
-        instructions: item.instructions || ACTIVITY_INSTRUCTIONS,
-        sensations: listOf(item.sensations).length ? item.sensations : ACTIVITY_SENSATIONS,
         categories: listOf(item.categories).length ? item.categories : DEFAULT_SENSATION_CATEGORIES,
-        reflection: item.reflection || "Did any sensation feel different from what you expected?",
       }
     : item;
+
+export function getActivityFeedback(activity, selectedOption) {
+  const feedback = activity?.feedback;
+  if (!feedback || typeof feedback !== "object") {
+    return "Great work! You've completed this activity.";
+  }
+  if (selectedOption && typeof feedback[selectedOption] === "string" && feedback[selectedOption].trim()) {
+    return feedback[selectedOption].trim();
+  }
+  if (typeof feedback.correct === "string" && feedback.correct.trim()) {
+    return feedback.correct.trim();
+  }
+  return "Great work! You've completed this activity.";
+}
+
+export function resolveModalActivity(message) {
+  const recommended = message?.recommendedActivity && typeof message.recommendedActivity === "object"
+    ? message.recommendedActivity
+    : null;
+  const stepActivity = message?.step?.activity && typeof message.step.activity === "object"
+    ? message.step.activity
+    : null;
+  if (!recommended && !stepActivity) return null;
+
+  const merged = { ...(recommended || {}) };
+  if (stepActivity) {
+    for (const [key, value] of Object.entries(stepActivity)) {
+      if (value !== undefined && value !== null && value !== "") {
+        merged[key] = value;
+      }
+    }
+  }
+  delete merged.best_answer;
+  return merged;
+}
+
+export function detectActivityRendererType(activity) {
+  if (!activity || typeof activity !== "object") return "unsupported";
+
+  const mode = activity.activity_mode;
+  const hasOptions = Array.isArray(activity.options) && activity.options.length > 0;
+  const hasBucketsAndItems = Array.isArray(activity.buckets) && activity.buckets.length > 0
+    && Array.isArray(activity.items) && activity.items.length > 0;
+  const hasBodyPartsAndSensations = Array.isArray(activity.body_parts) && activity.body_parts.length > 0
+    && Array.isArray(activity.sensations) && activity.sensations.length > 0;
+  const hasStatementsAndComponents = Array.isArray(activity.statements) && activity.statements.length > 0
+    && Array.isArray(activity.components) && activity.components.length > 0;
+  const hasDialogueLines = Array.isArray(activity.dialogue_lines) && activity.dialogue_lines.length > 0;
+  const hasSteps = Array.isArray(activity.steps) && activity.steps.length > 0;
+  const hasPrompts = Array.isArray(activity.prompts) && activity.prompts.length > 0;
+
+  if (mode === "body_map_sensation" || hasBodyPartsAndSensations) {
+    return "body_map_sensation";
+  }
+  if (mode === "sensation_drag_drop" || (Array.isArray(activity.sensations) && activity.sensations.length > 0)) {
+    return "sensation_drag_drop";
+  }
+  if (mode === "multi_bucket_drag_drop" || hasBucketsAndItems) {
+    return "multi_bucket_drag_drop";
+  }
+  if (hasStatementsAndComponents) {
+    return "compassion_drag_drop";
+  }
+  if (hasOptions && (activity.scenario || activity.question)) {
+    return "scenario_choice";
+  }
+  if (mode === "interactive_dialogue" || hasDialogueLines) {
+    return "interactive_dialogue";
+  }
+  if (mode === "guided_practice_steps" || (hasSteps && mode !== "structured_prompts")) {
+    return "guided_practice_steps";
+  }
+  if (mode === "structured_prompts" || hasPrompts) {
+    return "structured_prompts";
+  }
+  if (
+    activity.type === "reflection"
+    || activity.interaction_type === "reflective"
+    || activity.interaction_type === "combined"
+  ) {
+    return "reflection_text";
+  }
+  return "unsupported";
+}
+
+export function isActivityDataComplete(activity) {
+  if (!activity || typeof activity !== "object") return false;
+  if (!activity.id && !activity.item_id) return false;
+
+  const rendererType = detectActivityRendererType(activity);
+  if (rendererType === "unsupported") return false;
+
+  if (rendererType === "scenario_choice") {
+    const hasScenarioOrQuestion = Boolean(
+      (typeof activity.scenario === "string" && activity.scenario.trim())
+      || (typeof activity.question === "string" && activity.question.trim()),
+    );
+    return hasScenarioOrQuestion && Array.isArray(activity.options) && activity.options.length > 0;
+  }
+  if (rendererType === "reflection_text") {
+    return Boolean(
+      (typeof activity.instructions === "string" && activity.instructions.trim())
+      || (typeof activity.content === "string" && activity.content.trim())
+      || (typeof activity.scenario === "string" && activity.scenario.trim()),
+    );
+  }
+  return true;
+}
+
+export function getActivityButtonState(message, startedMessageIds = new Set()) {
+  if (message?.flowHandled) {
+    return { label: "Review Activity", status: "completed" };
+  }
+  if (startedMessageIds instanceof Set ? startedMessageIds.has(message?.id) : Boolean(startedMessageIds?.[message?.id])) {
+    return { label: "Resume Activity", status: "in_progress" };
+  }
+  return { label: "Start Activity", status: "not_started" };
+}
+
+export function canSubmitActivityModal(
+  activity,
+  {
+    selectedOption = null,
+    reflectionText = "",
+    practiceConfirmed = false,
+    isSubmitting = false,
+    isCompleted = false,
+  } = {},
+) {
+  if (isSubmitting || isCompleted || !isActivityDataComplete(activity)) {
+    return false;
+  }
+
+  const hasOptions = Array.isArray(activity.options) && activity.options.length > 0;
+  if (hasOptions) {
+    return activity.options.some((opt) => opt?.id === selectedOption);
+  }
+
+  const activityMode = activity.interaction_type
+    || (activity.type === "reflection" ? "reflective" : "practical");
+  if (activityMode === "reflective") {
+    return Boolean(typeof reflectionText === "string" && reflectionText.trim());
+  }
+  if (activityMode === "combined") {
+    return Boolean(typeof reflectionText === "string" && reflectionText.trim()) && practiceConfirmed === true;
+  }
+  return practiceConfirmed === true;
+}
 
