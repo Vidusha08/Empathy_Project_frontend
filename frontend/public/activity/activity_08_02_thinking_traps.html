@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Identify the Thinking Trap — Skill 8 Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #c17f59;
+      --accent-dark: #a66541;
+      --accent-soft: #fdf4ee;
+      --text: #2d2620;
+      --muted: #6e6259;
+      --ok: #1f7a4c;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #f0d7c7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .pool {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--surface-muted);
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+    }
+    .pool-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .chip {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      cursor: grab;
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 3px rgba(193, 127, 89, 0.18);
+    }
+    .buckets {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .bucket {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 132px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .bucket.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .bucket-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent-dark);
+    }
+    .bucket-hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .placed-item {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .placed-item.correct {
+      background: var(--ok-bg);
+      border-color: #b7e2c9;
+    }
+    .placed-item.incorrect {
+      background: var(--err-bg);
+      border-color: #f0c0c0;
+    }
+    .placed-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .remove-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .remove-btn:hover { background: rgba(0,0,0,0.06); color: var(--text); }
+    .feedback-note {
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .actions {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .summary {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .summary.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .summary.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 8 · Objective 2 · ~5 minutes</span>
+    <h1>Identify the Thinking Trap</h1>
+    <p class="subtitle">Drag each student-life thought into the thinking trap it represents (or click a thought, then click a bucket).</p>
+
+    <div class="pool" id="pool"></div>
+    <div class="buckets" id="buckets"></div>
+
+    <div class="actions">
+      <button class="primary" id="checkBtn" disabled>Check Answers</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="summary"></div>
+  </div>
+
+  <script>
+    const BUCKETS = [
+      "Compassion as Weakness",
+      "Not Seeing Common Humanity",
+      "In-Group Bias",
+      "Powerlessness"
+    ];
+
+    const ITEMS = [
+      {
+        id: "trap_1",
+        text: "\"If I show care when someone struggles, people will think I am soft and take advantage of me.\"",
+        correct_bucket: "Compassion as Weakness",
+        feedback: "Compassionate people can still set firm, respectful boundaries."
+      },
+      {
+        id: "trap_2",
+        text: "\"She is always smiling in the canteen, so she clearly doesn't have any real problems.\"",
+        correct_bucket: "Not Seeing Common Humanity",
+        feedback: "Everyone experiences hidden stress or suffering, even when they appear cheerful."
+      },
+      {
+        id: "trap_3",
+        text: "\"I'll help my close hostel friends with notes, but that new student from another batch isn't my concern.\"",
+        correct_bucket: "In-Group Bias",
+        feedback: "In-group bias limits our care to people we already know instead of extending it to others."
+      },
+      {
+        id: "trap_4",
+        text: "\"What difference can one student make? My small effort won't change anything anyway.\"",
+        correct_bucket: "Powerlessness",
+        feedback: "Small, practical actions—like listening or sharing notes—can meaningfully ease someone's burden."
+      }
+    ];
+
+    const placements = {}; // itemId -> bucketName
+    let selectedId = null;
+    let submitted = false;
+
+    const poolEl = document.getElementById("pool");
+    const bucketsEl = document.getElementById("buckets");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryEl = document.getElementById("summary");
+
+    function placeItem(itemId, bucket) {
+      if (submitted || !itemId) return;
+      placements[itemId] = bucket;
+      selectedId = null;
+      render();
+    }
+
+    function removeItem(itemId) {
+      if (submitted) return;
+      delete placements[itemId];
+      render();
+    }
+
+    function render() {
+      const unplaced = ITEMS.filter((i) => !placements[i.id]);
+      poolEl.innerHTML = '<div class="pool-label">Thoughts to Sort</div>';
+      if (unplaced.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "bucket-hint";
+        empty.textContent = "All thoughts placed. Click 'Check Answers' below.";
+        poolEl.appendChild(empty);
+      } else {
+        unplaced.forEach((item) => {
+          const el = document.createElement("div");
+          el.className = "chip" + (selectedId === item.id ? " selected" : "");
+          el.textContent = item.text;
+          el.draggable = !submitted;
+          el.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", item.id);
+            selectedId = item.id;
+          });
+          el.addEventListener("click", () => {
+            if (submitted) return;
+            selectedId = selectedId === item.id ? null : item.id;
+            render();
+          });
+          poolEl.appendChild(el);
+        });
+      }
+
+      bucketsEl.innerHTML = "";
+      BUCKETS.forEach((bucket) => {
+        const bEl = document.createElement("div");
+        bEl.className = "bucket";
+        bEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!submitted) bEl.classList.add("drag-over");
+        });
+        bEl.addEventListener("dragleave", () => bEl.classList.remove("drag-over"));
+        bEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          bEl.classList.remove("drag-over");
+          const id = e.dataTransfer.getData("text/plain") || selectedId;
+          placeItem(id, bucket);
+        });
+        bEl.addEventListener("click", () => {
+          if (selectedId) placeItem(selectedId, bucket);
+        });
+
+        const title = document.createElement("div");
+        title.className = "bucket-title";
+        title.textContent = bucket;
+        bEl.appendChild(title);
+
+        const assigned = ITEMS.filter((i) => placements[i.id] === bucket);
+        if (assigned.length === 0) {
+          const hint = document.createElement("div");
+          hint.className = "bucket-hint";
+          hint.textContent = "Drop or click here to place a thought";
+          bEl.appendChild(hint);
+        } else {
+          assigned.forEach((item) => {
+            const box = document.createElement("div");
+            const isCorrect = item.correct_bucket === bucket;
+            box.className = "placed-item" + (submitted ? (isCorrect ? " correct" : " incorrect") : "");
+            const top = document.createElement("div");
+            top.className = "placed-top";
+            const txt = document.createElement("span");
+            txt.textContent = item.text;
+            top.appendChild(txt);
+            if (!submitted) {
+              const rm = document.createElement("button");
+              rm.className = "remove-btn";
+              rm.textContent = "Remove";
+              rm.addEventListener("click", (e) => {
+                e.stopPropagation();
+                removeItem(item.id);
+              });
+              top.appendChild(rm);
+            }
+            box.appendChild(top);
+            if (submitted) {
+              const fb = document.createElement("div");
+              fb.className = "feedback-note";
+              fb.textContent = (isCorrect ? "✓ Correct: " : `✕ Belongs to "${item.correct_bucket}". `) + item.feedback;
+              box.appendChild(fb);
+            }
+            bEl.appendChild(box);
+          });
+        }
+        bucketsEl.appendChild(bEl);
+      });
+
+      checkBtn.disabled = Object.keys(placements).length !== ITEMS.length || submitted;
+
+      if (submitted) {
+        const correctCount = ITEMS.filter((i) => placements[i.id] === i.correct_bucket).length;
+        const allOk = correctCount === ITEMS.length;
+        summaryEl.className = "summary " + (allOk ? "ok" : "err");
+        summaryEl.textContent = allOk
+          ? `Great work! You matched all ${ITEMS.length} thinking traps correctly.`
+          : `You got ${correctCount} out of ${ITEMS.length} correct. Review the feedback above and click Reset to try again.`;
+        if (allOk && window.parent !== window) {
+          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "activity_08_02_thinking_traps" }, "*");
+        }
+      } else {
+        summaryEl.className = "";
+        summaryEl.textContent = "";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.keys(placements).forEach((k) => delete placements[k]);
+      selectedId = null;
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

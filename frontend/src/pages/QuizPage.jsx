@@ -12,6 +12,10 @@ const itemIdOf = (item) =>
   item?.item_id || item?.quiz_id || item?.id || item?.quizId;
 
 const findQuiz = (skill, itemId) => {
+  const skillLevelQuiz = skill?.quiz || skill?.final_quiz || skill?.skill?.quiz || skill?.skill?.final_quiz;
+  if (skillLevelQuiz && itemIdOf(skillLevelQuiz) === itemId) {
+    return skillLevelQuiz;
+  }
   const objectives = listOf(skill?.objectives);
   return objectives
     .flatMap((objective) => listOf(objective?.items || objective?.learning_items))

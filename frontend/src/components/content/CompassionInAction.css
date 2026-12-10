@@ -76,373 +76,15 @@
   color: #166534;
 }
 
-.compassion-subcard {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  background: var(--progress-soft, #f8fafc);
-  border: 1px solid var(--progress-line, #e2e8f0);
-  border-radius: 12px;
-}
-
-.compassion-subcard__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.compassion-subcard__title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .compassion-subcard__badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  gap: 6px;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  background: rgba(79, 70, 229, 0.12);
   color: var(--progress-accent-dark, #4338ca);
-}
-
-.compassion-subcard__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--progress-ink, #1f2937);
-}
-
-.compassion-subcard__prompt {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.55;
-  color: var(--progress-ink, #1f2937);
-}
-
-.compassion-subcard__hint {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--progress-muted, #64748b);
-}
-
-/* Drag and Drop */
-.compassion-dnd__bank {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-}
-
-.compassion-dnd__card {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 14px;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-align: left;
-  color: var(--progress-ink, #1f2937);
-  background: var(--progress-panel, #ffffff);
-  border: 1.5px solid #c7d2fe;
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.compassion-dnd__card:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: var(--progress-accent, #4f46e5);
-  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.12);
-}
-
-.compassion-dnd__card.is-selected,
-.compassion-dnd__card.is-dragging {
-  border-color: var(--progress-accent, #4f46e5);
-  background: #eef2ff;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
-  cursor: grabbing;
-}
-
-.compassion-dnd__card:disabled {
-  cursor: default;
-}
-
-.compassion-dnd__grip {
-  color: var(--progress-accent, #4f46e5);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.compassion-dnd__zones {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.compassion-dnd__zone {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 132px;
-  padding: 14px;
-  background: var(--progress-panel, #ffffff);
-  border: 2px dashed #a5b4fc;
-  border-radius: 12px;
-  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
-}
-
-.compassion-dnd__zone.is-ready {
-  border-color: var(--progress-accent, #4f46e5);
-  background: rgba(238, 242, 255, 0.65);
-  cursor: pointer;
-}
-
-.compassion-dnd__zone.is-over {
-  border-style: solid;
-  border-color: var(--progress-accent, #4f46e5);
-  background: #e0e7ff;
-  transform: scale(1.01);
-}
-
-.compassion-dnd__zone.is-correct {
-  border-style: solid;
-  border-color: #22c55e;
-  background: #f0fdf4;
-}
-
-.compassion-dnd__zone.is-incorrect {
-  border-style: solid;
-  border-color: #f97316;
-  background: #fff7ed;
-}
-
-.compassion-dnd__zone-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.compassion-dnd__zone-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--progress-accent-dark, #4338ca);
-}
-
-.compassion-dnd__zone.is-correct .compassion-dnd__zone-title {
-  color: #166534;
-}
-
-.compassion-dnd__zone.is-incorrect .compassion-dnd__zone-title {
-  color: #9a3412;
-}
-
-.compassion-dnd__placeholder {
-  margin: auto 0;
-  padding: 10px 6px;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--progress-muted, #64748b);
-}
-
-.compassion-dnd__placed-wrap {
-  display: grid;
-  gap: 8px;
-}
-
-.compassion-dnd__remove {
-  justify-self: flex-start;
-  padding: 3px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: rgba(100, 116, 139, 0.12);
-  color: var(--progress-muted, #475569);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.compassion-dnd__remove:hover {
-  background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
-}
-
-.compassion-dnd__answer-key {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--progress-panel, #ffffff);
-  border: 1px solid var(--progress-line, #e2e8f0);
-  font-size: 13px;
-}
-
-.compassion-dnd__answer-key h6 {
-  margin: 0 0 4px;
-  font-size: 12.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--progress-accent-dark, #4338ca);
-}
-
-.compassion-dnd__answer-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-  line-height: 1.45;
-}
-
-/* Multiple Choice */
-.compassion-mcq__options {
-  display: grid;
-  gap: 10px;
-}
-
-.compassion-mcq__option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 15px;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.45;
-  text-align: left;
-  color: var(--progress-ink, #1f2937);
-  background: var(--progress-panel, #ffffff);
-  border: 1.5px solid var(--progress-line, #cbd5e1);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.compassion-mcq__option:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: var(--progress-accent, #4f46e5);
-  background: #f5f7ff;
-}
-
-.compassion-mcq__option.is-selected {
-  border-color: var(--progress-accent, #4f46e5);
-  background: #eef2ff;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
-}
-
-.compassion-mcq__option.is-correct {
-  border-color: #22c55e;
-  background: #f0fdf4;
-  color: #14532d;
-}
-
-.compassion-mcq__option.is-incorrect {
-  border-color: #f97316;
-  background: #fff7ed;
-  color: #7c2d12;
-}
-
-.compassion-mcq__option:disabled {
-  cursor: default;
-}
-
-.compassion-mcq__option-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.compassion-mcq__key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: #eef2ff;
-  color: var(--progress-accent-dark, #4338ca);
-  font-size: 13px;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.compassion-mcq__option.is-selected .compassion-mcq__key {
-  background: var(--progress-accent, #4f46e5);
-  color: #ffffff;
-}
-
-.compassion-mcq__option.is-correct .compassion-mcq__key {
-  background: #16a34a;
-  color: #ffffff;
-}
-
-.compassion-mcq__option.is-incorrect .compassion-mcq__key {
-  background: #ea580c;
-  color: #ffffff;
-}
-
-/* Shared Feedback & Actions */
-.compassion-feedback {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  font-size: 13.5px;
-  line-height: 1.5;
-}
-
-.compassion-feedback.is-correct {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
-}
-
-.compassion-feedback.is-incorrect {
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
-  color: #9a3412;
-}
-
-.compassion-feedback__body strong {
-  display: block;
-  margin-bottom: 3px;
-}
-
-.compassion-feedback__body p {
-  margin: 0;
-}
-
-.compassion-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.compassion-actions__buttons {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .compassion-btn {
@@ -450,22 +92,12 @@
   align-items: center;
   gap: 6px;
   padding: 9px 15px;
-  border-radius: 9px;
-  font: inherit;
+  border-radius: 10px;
+  border: 1px solid transparent;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  border: 0;
-  transition: background-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
-}
-
-.compassion-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.compassion-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+  transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
 }
 
 .compassion-btn--primary {
@@ -477,66 +109,176 @@
   background: var(--progress-accent-dark, #4338ca);
 }
 
-.compassion-btn--secondary {
+.skill8-iframe-wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.skill8-activity-iframe {
+  width: 100%;
+  min-height: 540px;
+  border: 1px solid var(--progress-line, #e2e8f0);
+  border-radius: 12px;
+  background: #f8f5f0;
+}
+
+.skill8-iframe-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #166534;
+}
+
+/* Post-Video Activity Recommendations (Skill 8: Kind and Firm) */
+.post-video-recommendations {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 18px;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.06), rgba(238, 242, 255, 0.55));
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-left: 4px solid var(--progress-accent, #4f46e5);
+  border-radius: 14px;
+}
+
+.post-video-recommendations__eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--progress-accent-dark, #4338ca);
+}
+
+.post-video-recommendations__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--progress-ink, #1f2937);
+}
+
+.post-video-recommendations__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--progress-muted, #64748b);
+}
+
+.post-video-recommendations__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.post-video-rec-card {
+  display: grid;
+  gap: 10px;
+  align-content: space-between;
+  padding: 16px;
+  background: var(--progress-panel, #ffffff);
+  border: 1px solid var(--progress-line, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(30, 41, 59, 0.04);
+}
+
+.post-video-rec-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.post-video-rec-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--progress-ink, #1f2937);
+}
+
+.post-video-rec-card__description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--progress-muted, #64748b);
+}
+
+.post-video-rec-card__footer {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 4px;
+}
+
+/* Modal for opening recommended Skill 8 activity */
+.skill8-activity-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+.skill8-activity-modal {
+  width: min(760px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--progress-panel, #ffffff);
+  border: 1px solid var(--progress-line, #e2e8f0);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+
+.skill8-activity-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--progress-line, #e2e8f0);
+}
+
+.skill8-activity-modal__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--progress-ink, #1f2937);
+}
+
+.skill8-activity-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--progress-line, #e2e8f0);
+  background: var(--progress-soft, #f8fafc);
+  color: var(--progress-ink, #1f2937);
+  cursor: pointer;
+}
+
+.skill8-activity-modal__close:hover:not(:disabled) {
   background: #e2e8f0;
-  color: #1e293b;
 }
 
-.compassion-btn--secondary:hover:not(:disabled) {
-  background: #cbd5e1;
+.skill8-activity-modal__body {
+  padding: 18px 20px;
+  overflow-y: auto;
 }
 
-/* Dark mode adjustments */
-.app-shell[data-color-mode="dark"] .compassion-dnd__card.is-selected,
-.app-shell[data-color-mode="dark"] .compassion-dnd__card.is-dragging,
-.app-shell[data-color-mode="dark"] .compassion-mcq__option.is-selected {
-  background: rgba(79, 70, 229, 0.22);
-}
-
-.app-shell[data-color-mode="dark"] .compassion-dnd__zone.is-ready,
-.app-shell[data-color-mode="dark"] .compassion-dnd__zone.is-over {
-  background: rgba(79, 70, 229, 0.18);
-}
-
-.app-shell[data-color-mode="dark"] .compassion-dnd__zone.is-correct,
-.app-shell[data-color-mode="dark"] .compassion-mcq__option.is-correct {
-  background: rgba(22, 163, 74, 0.18);
-  color: #bbf7d0;
-}
-
-.app-shell[data-color-mode="dark"] .compassion-dnd__zone.is-incorrect,
-.app-shell[data-color-mode="dark"] .compassion-mcq__option.is-incorrect {
-  background: rgba(234, 88, 12, 0.18);
-  color: #fed7aa;
-}
-
-.app-shell[data-color-mode="dark"] .compassion-btn--secondary {
-  background: #334155;
-  color: #f1f5f9;
-}
-
-/* Responsive */
-@media (max-width: 820px) {
-  .compassion-dnd__zones {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 560px) {
-  .compassion-activity-section {
-    padding: 15px;
-  }
-
-  .compassion-subcard {
-    padding: 14px;
-  }
-
-  .compassion-dnd__bank {
+@media (max-width: 720px) {
+  .post-video-recommendations__grid {
     grid-template-columns: 1fr;
   }
 
-  .compassion-actions {
-    flex-direction: column;
-    align-items: flex-start;
+  .skill8-activity-modal {
+    max-height: 94vh;
   }
 }

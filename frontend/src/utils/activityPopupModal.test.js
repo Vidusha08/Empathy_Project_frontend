@@ -378,7 +378,7 @@ test("universal activity type detection maps all 8 skills activities to their co
   );
   assert.equal(
     detectActivityRendererType({
-      id: "activity_08_02",
+      id: "Video-Based_Activity_08_02",
       components: ["Noticing suffering"],
       statements: [{ id: "s1", text: "Statement", correct_component: "Noticing suffering" }],
     }),
@@ -386,7 +386,7 @@ test("universal activity type detection maps all 8 skills activities to their co
   );
   assert.equal(
     detectActivityRendererType({
-      id: "activity_08_03",
+      id: "Video-Based_Activity_08_03",
       question: "What does this show?",
       options: [{ id: "A", text: "Option A" }],
     }),
@@ -444,4 +444,38 @@ test("activity button transitions Not Started -> Resume -> Review and reopening 
     selectedOption: "B",
   });
   assert.equal(state.completeItemCalls.length, 1);
+});
+
+test("video and question-based reflection resources are detected, validated, and submittable", () => {
+  const playableVideo = {
+    id: "video_08_01",
+    progress_item_id: "video_08_01",
+    progress_item_type: "video",
+    type: "video",
+    title: "Kind and Firm",
+    description: "Tharushi and Kasun demonstrate compassionate boundaries.",
+    url: "/Videos/Skill%208.mp4",
+  };
+  assert.equal(detectActivityRendererType(playableVideo), "video");
+  assert.equal(isActivityDataComplete(playableVideo), true);
+  assert.equal(canSubmitActivityModal(playableVideo, { practiceConfirmed: false }), false);
+  assert.equal(canSubmitActivityModal(playableVideo, { practiceConfirmed: true }), true);
+
+  const unplayableVideo = { ...playableVideo, url: null };
+  assert.equal(detectActivityRendererType(unplayableVideo), "unsupported");
+  assert.equal(isActivityDataComplete(unplayableVideo), false);
+
+  const questionReflection = {
+    id: "reflection_08_02",
+    type: "reflection",
+    title: "Reflection: Thinking Traps to Compassion",
+    questions: ["Which thinking trap might prevent you from responding compassionately?"],
+  };
+  assert.equal(detectActivityRendererType(questionReflection), "reflection_text");
+  assert.equal(isActivityDataComplete(questionReflection), true);
+  assert.equal(canSubmitActivityModal(questionReflection, { reflectionText: "  " }), false);
+  assert.equal(
+    canSubmitActivityModal(questionReflection, { reflectionText: "In-group bias." }),
+    true,
+  );
 });

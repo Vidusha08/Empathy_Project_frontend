@@ -27,7 +27,10 @@ const useChatStore = create(
       conversationId: generateConversationId(),
       messages: getInitialMessages(),
       studentId: null,
+      answerStyle: "short",
       isLoading: false,
+      setAnswerStyle: (style) =>
+        set({ answerStyle: style === "long" ? "long" : "short" }),
       setStudentId: (studentId) =>
         set((state) => {
           if (state.studentId && studentId && state.studentId !== studentId) {
@@ -35,6 +38,7 @@ const useChatStore = create(
               studentId,
               conversationId: generateConversationId(),
               messages: getInitialMessages(),
+              answerStyle: "short",
             };
           }
           return { studentId };
@@ -51,19 +55,23 @@ const useChatStore = create(
         });
         return convId;
       },
-      loadConversation: (conversationId, restoredMessages = [], name = "there") => {
+      loadConversation: (conversationId, restoredMessages = [], name = "there", savedAnswerStyle = null) => {
         const convId =
           typeof conversationId === "string" && conversationId.trim()
             ? conversationId.trim()
             : generateConversationId();
-        set({
+        set((state) => ({
           conversationId: convId,
           messages:
             Array.isArray(restoredMessages) && restoredMessages.length > 0
               ? restoredMessages
               : getInitialMessages(name || "there"),
+          answerStyle:
+            savedAnswerStyle === "short" || savedAnswerStyle === "long"
+              ? savedAnswerStyle
+              : state.answerStyle,
           isLoading: false,
-        });
+        }));
         return convId;
       },
       addMessage: (msg) => set((state) => ({ messages: [...state.messages, msg] })),
@@ -79,6 +87,7 @@ const useChatStore = create(
           conversationId: generateConversationId(),
           messages: getInitialMessages(),
           studentId: null,
+          answerStyle: "short",
         }),
  
       // Swaps the placeholder greeting for a personalized one once the logged-in
@@ -99,6 +108,7 @@ const useChatStore = create(
         conversationId: state.conversationId,
         messages: state.messages,
         studentId: state.studentId,
+        answerStyle: state.answerStyle,
       }),
     }
   )

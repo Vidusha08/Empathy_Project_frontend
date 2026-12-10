@@ -202,7 +202,7 @@ export default function ChatMessage({
           {flowAction === "learn" && <p className="mt-4 text-sm font-medium text-gray-800">Does this answer your question so far? Choose Yes to explore the learning objective, or No to ask for clarification.</p>}
           {flowAction === "understanding" && <p className="mt-4 text-sm font-medium text-gray-800">Does this explanation make sense so far? Choose Yes to continue, or No to ask for clarification.</p>}
           {(flowAction === "learn" || flowAction === "understanding") && (
-            <div className="chat-choice-group mt-4 flex items-center gap-3">
+            <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Confirmation choices">
               <ActionButton
                 disabled={flowHandled || hasChosen || isLoading}
                 isChosen={selectedAnswer === "Yes"}
@@ -211,7 +211,8 @@ export default function ChatMessage({
                 ariaLabel="Yes, continue"
                 onClick={() => emit("Yes")}
               >
-                <Check size={14} className="shrink-0" />Yes
+                <Check size={14} className="shrink-0" />
+                <span>Yes</span>
               </ActionButton>
               <span className="sr-only"> </span>
               <ActionButton
@@ -223,7 +224,8 @@ export default function ChatMessage({
                 ariaLabel="No, ask for clarification"
                 onClick={() => emit("No")}
               >
-                <X size={14} className="shrink-0" />No
+                <X size={14} className="shrink-0" />
+                <span>No</span>
               </ActionButton>
             </div>
           )}

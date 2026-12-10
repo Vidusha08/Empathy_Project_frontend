@@ -3,12 +3,12 @@ import { NavLink } from "react-router-dom";
 import {
   Sparkles,
   BookOpen,
+  FileText,
   History,
   Settings,
   Heart,
   ChevronLeft,
   ChevronRight,
-  BarChart2,
   LayoutDashboardIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -18,8 +18,8 @@ import { getThemeConfig } from "../../theme/themeConfig";
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboardIcon, path: "/dashboard" },
   { label: "Empathy Chat", icon: Sparkles, path: "/chat" },
-  { label: "Content", icon: BookOpen, path: "/content" },
-  { label: "Progress", icon: BarChart2, path: "/progress" },
+  { label: "Skill Progress", icon: BookOpen, path: "/content" },
+  { label: "Study Guide", icon: FileText, path: "/study-guide" },
   { label: "Chat History", icon: History, path: "/history" },
   { label: "Settings", icon: Settings, path: "/settings" },
 ];

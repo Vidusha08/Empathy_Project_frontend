@@ -15,8 +15,7 @@ import {
   validateNextObjectiveResponse,
 } from "../utils/nextObjective";
 import {
-  findActiveQuickCheckMessage,
-  isQuickCheckResponse,
+  resolveQuickCheckSubmission,
   verifyQuickCheckAnswer,
 } from "../utils/quickCheck";
 import {
@@ -37,6 +36,7 @@ import ActivityPopupModal from "../components/chat/ActivityPopupModal";
 import SafetyGate from "../components/chat/SafetyGate";
 import { isActivityDataComplete, resolveModalActivity } from "../utils/embeddedActivityMeta";
 import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus";
+import { normalizeSuggestedQuestions } from "../utils/suggestedQuestions";
 
 // Backend returns the student's full name at user.name (e.g. "Jane Doe").
 // This pulls just the first token for the greeting store, falling back
@@ -188,7 +188,6 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
 // Main Page
 
 export default function ChatPage() {
-  const [answerStyle, setAnswerStyle] = useState("short");
   const [headerExpanded, setHeaderExpanded] = useState(true);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [suggestedQuestions, setSuggestedQuestions] = useState([]);
@@ -207,6 +206,8 @@ export default function ChatPage() {
   const {
     conversationId,
     messages,
+    answerStyle,
+    setAnswerStyle,
     addMessage,
     markMessageHandled,
     isLoading,
@@ -266,7 +267,12 @@ export default function ChatPage() {
             });
           }
         });
-        loadConversation(requestedConvId.trim(), restoredMessages, firstName || "there");
+        loadConversation(
+          requestedConvId.trim(),
+          restoredMessages,
+          firstName || "there",
+          data.conversation?.answer_style || null,
+        );
         setSelectedAnswers({});
         setSuggestedQuestions([]);
         recommendationKeys.current.clear();
@@ -489,11 +495,7 @@ export default function ChatPage() {
 
     requestInFlight.current = true;
     setLoading(true);
-    setSuggestedQuestions((current) => answerWasCorrect === null
-      ? []
-      : current.length
-        ? current
-        : fallbackObjectiveQuestions(sourceMessage.learningObjective));
+    setSuggestedQuestions([]);
 
     try {
       const recommendation = await getNextObjective(sourceMessage);
@@ -524,7 +526,7 @@ export default function ChatPage() {
             }
             : {}),
         });
-        setSuggestedQuestions(fallbackObjectiveQuestions(objective));
+        setSuggestedQuestions([]);
         return;
       }
       if (!recommendation?.objective || !idOf(recommendation.objective) || !titleOf(recommendation.objective)) {
@@ -557,16 +559,12 @@ export default function ChatPage() {
         );
         validateNextObjectiveResponse(response, targetObjectiveId);
 
-        const responseQuestions = Array.isArray(response.suggested_questions)
-          ? response.suggested_questions
-          : [];
-        setSuggestedQuestions(
-          responseQuestions.length ? responseQuestions : fallbackQuestions,
-        );
+        const responseQuestions = normalizeSuggestedQuestions(response.suggested_questions);
+        setSuggestedQuestions(responseQuestions);
         addLearningResponse(response, feedback);
       } catch (error) {
         console.error("[chatbot-next-objective] guidance generation failed", error);
-        setSuggestedQuestions(fallbackQuestions);
+        setSuggestedQuestions([]);
         addMessage({
           id: createId(),
           role: "assistant",
@@ -598,21 +596,9 @@ export default function ChatPage() {
     const question = text?.trim();
     if (!question || requestInFlight.current || isLoading || isSafetyBlocked(safetyStatus)) return;
 
-    const activeQuickCheck = findActiveQuickCheckMessage(messages);
-    if (activeQuickCheck) {
-      if (isQuickCheckResponse(activeQuickCheck.step, question)) {
-        await handleFlowMessage(question, "practice", activeQuickCheck);
-        return;
-      }
-      setSuggestedQuestions([]);
-      addUserMessage(question);
-      addMessage({
-        id: createId(),
-        role: "assistant",
-        content: "Please answer the Quick Check above before we move on. You can select an option or type True or False.",
-        timestamp: ts(),
-        emotion: "calm",
-      });
+    const submission = resolveQuickCheckSubmission(messages, question);
+    if (submission.mode === "quick_check" && submission.activeQuickCheck) {
+      await handleFlowMessage(question, "practice", submission.activeQuickCheck);
       return;
     }
 
@@ -655,14 +641,7 @@ export default function ChatPage() {
       }
       const context = res.learning_context || res;
 
-      const questions = Array.isArray(res.suggested_questions)
-        ? res.suggested_questions
-        : [];
-      setSuggestedQuestions([...new Set(
-        questions
-          .filter((question) => typeof question === "string" && question.trim())
-          .map((question) => question.trim()),
-      )].slice(0, 4));
+      setSuggestedQuestions(normalizeSuggestedQuestions(res.suggested_questions));
       addLearningResponse(res);
     } catch (err) {
       setSuggestedQuestions([]);
@@ -831,8 +810,64 @@ export default function ChatPage() {
           progress_item_type: itemType,
           source: completionPayload.source,
         });
-        const completionResponse = await completeItem(skillId, itemId, itemType, "chatbot");
+        const reflectionPayload = {};
+        if (typeof options.activityReflectionText === "string" && options.activityReflectionText.trim()) {
+          reflectionPayload.reflection_text = options.activityReflectionText.trim();
+        } else if (
+          !options.selectedOption
+          && typeof options.activityResponse === "string"
+          && options.activityResponse.trim()
+          && (activityMode === "reflective" || activityMode === "combined")
+        ) {
+          reflectionPayload.reflection_text = options.activityResponse.trim();
+        }
+        if (Array.isArray(options.activityReflectionResponses) && options.activityReflectionResponses.length > 0) {
+          reflectionPayload.reflection_responses = options.activityReflectionResponses;
+        }
+        const hasReflectionPayload = Object.keys(reflectionPayload).length > 0;
+
+        const completionResponse = await completeItem(
+          skillId,
+          itemId,
+          itemType,
+          "chatbot",
+          undefined,
+          hasReflectionPayload ? reflectionPayload : undefined,
+        );
         console.info("[chatbot-progress] completion response", completionResponse);
+        if (completionResponse?.safety === true) {
+          if (isActivitySubmission) {
+            activityCompletionInFlight.current.delete(sourceMessage.id);
+            setLoading(false);
+            setActiveActivityMessage(null);
+          }
+          addMessage({
+            id: createId(),
+            role: "assistant",
+            content: [completionResponse.message, completionResponse.urgent_guidance].filter(Boolean).join("\n\n")
+              || "Your safety is important. Please reach out for support.",
+            timestamp: ts(),
+            emotion: "concerned",
+          });
+          if (
+            completionResponse.restriction_active
+            || completionResponse.screening_required
+            || completionResponse.access_restricted
+          ) {
+            setSafetyStatus({
+              message: completionResponse.message,
+              access_restricted: Boolean(completionResponse.access_restricted),
+              restriction_active: Boolean(completionResponse.restriction_active),
+              screening_required: Boolean(completionResponse.screening_required),
+              screening_completed: Boolean(completionResponse.screening_completed),
+              authorisation_status: completionResponse.authorisation_status || "none",
+              restriction_expires_at: completionResponse.restriction_expires_at || null,
+              counsellor_contacts: completionResponse.counsellor_contacts || [],
+              urgent_guidance: completionResponse.urgent_guidance || null,
+            });
+          }
+          return false;
+        }
         if (isActivitySubmission) {
           markMessageHandled(sourceMessage.id);
           setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: text }));
@@ -870,9 +905,30 @@ export default function ChatPage() {
         }
       } catch (error) {
         if (isActivitySubmission) {
-          setActivityModalError(error.message || "I could not save your learning progress yet.");
           activityCompletionInFlight.current.delete(sourceMessage.id);
           setLoading(false);
+        }
+        if (error?.status === 423) {
+          const safetyPayload = error?.data || {};
+          if (isActivitySubmission) {
+            setActiveActivityMessage(null);
+          }
+          setSafetyStatus({
+            message: safetyPayload.message,
+            error: safetyPayload.error,
+            access_restricted: Boolean(safetyPayload.access_restricted),
+            restriction_active: Boolean(safetyPayload.restriction_active),
+            screening_required: Boolean(safetyPayload.screening_required),
+            screening_completed: Boolean(safetyPayload.screening_completed),
+            authorisation_status: safetyPayload.authorisation_status || "none",
+            restriction_expires_at: safetyPayload.restriction_expires_at || null,
+            counsellor_contacts: safetyPayload.counsellor_contacts || [],
+            urgent_guidance: safetyPayload.urgent_guidance || null,
+          });
+          return false;
+        }
+        if (isActivitySubmission) {
+          setActivityModalError(error.message || "I could not save your learning progress yet.");
         }
         console.error("[chatbot-progress] completion failed", {
           action,
@@ -1173,6 +1229,15 @@ export default function ChatPage() {
             return Boolean(completed);
           } finally {
             setActivityModalSubmitting(false);
+          }
+        }}
+        onInterruptToChat={async (messageText) => {
+          if (activityModalSubmitting) return;
+          setActivityModalError("");
+          setActiveActivityMessage(null);
+          const trimmed = typeof messageText === "string" ? messageText.trim() : "";
+          if (trimmed) {
+            await handleSend(trimmed, answerStyle);
           }
         }}
         onClose={() => {

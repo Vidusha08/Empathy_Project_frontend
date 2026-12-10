@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compassion or Weakness? — Skill 8 Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #c17f59;
+      --accent-dark: #a66541;
+      --accent-soft: #fdf4ee;
+      --text: #2d2620;
+      --muted: #6e6259;
+      --ok: #1f7a4c;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #f0d7c7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .scenario {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: var(--surface-muted);
+    }
+    .scenario-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0 0 12px;
+    }
+    .options { display: grid; gap: 8px; }
+    .option {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      font-size: 14px;
+    }
+    .option:hover:not(:disabled) { border-color: var(--accent); }
+    .option.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .option.correct { border-color: #b7e2c9; background: var(--ok-bg); color: var(--ok); }
+    .option.incorrect { border-color: #f0c0c0; background: var(--err-bg); color: var(--err); }
+    .opt-id { font-weight: 700; min-width: 20px; }
+    .fb {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+    .fb.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .fb.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+    .actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .summary {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .summary.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .summary.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 8 · Objective 3 · ~5 minutes</span>
+    <h1>Compassion or Weakness?</h1>
+    <p class="subtitle">Read each student-life situation and choose the response that demonstrates compassionate strength with healthy boundaries.</p>
+
+    <div id="scenarios"></div>
+
+    <div class="actions">
+      <button class="primary" id="checkBtn" disabled>Check Answers</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="summary"></div>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        id: "cw_1",
+        scenario: "1. A batch-mate repeatedly asks to copy your lab report the night before submission, saying you are 'not a real friend' if you refuse.",
+        options: [
+          { id: "A", text: "Hand over your file so they won't be upset with you." },
+          { id: "B", text: "Refuse to share your work, and offer to explain the main steps for 20 minutes so they can write their own." },
+          { id: "C", text: "Ignore their message completely and block them." }
+        ],
+        best_answer: "B",
+        feedback: {
+          A: "Giving in avoids short-term discomfort but compromises academic honesty and your boundaries.",
+          B: "Correct! Saying no to copying while offering constructive help is both kind and firm.",
+          C: "Shutting down communication avoids conflict, whereas kind-and-firm compassion sets a clear boundary respectfully."
+        }
+      },
+      {
+        id: "cw_2",
+        scenario: "2. During a group project, one member misses two meetings and asks you to finish their slides on top of your own exam revision.",
+        options: [
+          { id: "A", text: "Do all their slides late at night even though it hurts your own revision." },
+          { id: "B", text: "Check in on whether something difficult is happening, clearly state what you can and cannot take on, and agree on a realistic split." },
+          { id: "C", text: "Complain to everyone else in the group without talking to them." }
+        ],
+        best_answer: "B",
+        feedback: {
+          A: "Sacrificing your own well-being to cover for others is passivity, not sustainable compassion.",
+          B: "Correct! Checking in with care while protecting your study time shows compassionate strength.",
+          C: "Talking behind their back builds resentment without addressing the issue or supporting the team."
+        }
+      },
+      {
+        id: "cw_3",
+        scenario: "3. A close friend keeps calling you past midnight every day when you have 8 a.m. lectures, leaving you exhausted.",
+        options: [
+          { id: "A", text: "Tell them kindly that you care about them, but need to sleep after 10:30 p.m., and suggest talking during lunch tomorrow." },
+          { id: "B", text: "Stay awake every night anyway because a compassionate friend never says no." },
+          { id: "C", text: "Tell them their problems are annoying and stop answering altogether." }
+        ],
+        best_answer: "A",
+        feedback: {
+          A: "Correct! Setting a clear time boundary while scheduling another time to listen protects both your health and the friendship.",
+          B: "Genuine compassion includes caring for your own basic needs too.",
+          C: "Dismissing their feelings is harsh; you can be honest about your limits without being unkind."
+        }
+      }
+    ];
+
+    const answers = {};
+    let submitted = false;
+
+    const scenariosEl = document.getElementById("scenarios");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryEl = document.getElementById("summary");
+
+    function render() {
+      scenariosEl.innerHTML = "";
+      SCENARIOS.forEach((sc) => {
+        const box = document.createElement("div");
+        box.className = "scenario";
+
+        const title = document.createElement("p");
+        title.className = "scenario-title";
+        title.textContent = sc.scenario;
+        box.appendChild(title);
+
+        const opts = document.createElement("div");
+        opts.className = "options";
+        sc.options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let cls = "option";
+          if (submitted) {
+            if (opt.id === sc.best_answer) cls += " correct";
+            else if (answers[sc.id] === opt.id) cls += " incorrect";
+          } else if (answers[sc.id] === opt.id) {
+            cls += " selected";
+          }
+          btn.className = cls;
+          btn.disabled = submitted;
+          btn.innerHTML = `<span class="opt-id">${opt.id}.</span><span>${opt.text}</span>`;
+          btn.addEventListener("click", () => {
+            if (submitted) return;
+            answers[sc.id] = opt.id;
+            render();
+          });
+          opts.appendChild(btn);
+        });
+        box.appendChild(opts);
+
+        if (submitted) {
+          const chosen = answers[sc.id];
+          const ok = chosen === sc.best_answer;
+          const fb = document.createElement("div");
+          fb.className = "fb " + (ok ? "ok" : "err");
+          fb.textContent = sc.feedback[chosen] || "";
+          box.appendChild(fb);
+        }
+
+        scenariosEl.appendChild(box);
+      });
+
+      checkBtn.disabled = Object.keys(answers).length !== SCENARIOS.length || submitted;
+
+      if (submitted) {
+        const score = SCENARIOS.filter((s) => answers[s.id] === s.best_answer).length;
+        const allOk = score === SCENARIOS.length;
+        summaryEl.className = "summary " + (allOk ? "ok" : "err");
+        summaryEl.textContent = allOk
+          ? `Well done! All ${SCENARIOS.length} responses show kind-and-firm compassion.`
+          : `You got ${score} out of ${SCENARIOS.length} right. Review the feedback above and click Reset to try again.`;
+        if (allOk && window.parent !== window) {
+          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "activity_08_03_compassion_or_weakness" }, "*");
+        }
+      } else {
+        summaryEl.className = "";
+        summaryEl.textContent = "";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.keys(answers).forEach((k) => delete answers[k]);
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

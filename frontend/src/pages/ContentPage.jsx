@@ -1,23 +1,29 @@
 //pages/ContentPage.jsx
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, ExternalLink, MessageCircle } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { getSkill, getSkills } from "../api/contentApi";
 import progressApi from '../api/progressApi';
-import CompassionInActionSection from "../components/content/CompassionInAction";
+import ActivityPopupModal from "../components/chat/ActivityPopupModal";
+import CompassionInActionSection, {
+  PostVideoRecommendations,
+} from "../components/content/CompassionInAction";
 import {
-  BodyMapSensationActivity,
-  GuidedPracticeStepsActivity,
-  InteractiveDialogueActivity,
-  MultiBucketDragDropActivity,
-  ScenarioChoiceActivity,
-  SensationActivity,
-  StructuredPromptsActivity,
-} from "../components/content/EmbeddedActivities";
+  SKILL_8_VIDEO_ID,
+  getSkill8PostVideoRecommendations,
+} from "../utils/skill8VideoRecommendations";
 import {
-  isScenarioChoiceActivity,
-  isSensationActivity,
+  SKILL_2_LATE_ASSIGNMENT_ID,
+  SKILL_2_REEL_ACTIVITY_ID,
+  SKILL_2_REEL_VIDEO_ID,
+  SKILL_2_REFLECTION_ID,
+  SKILL_2_VIDEO_ID,
+  getSkill2PostVideoRecommendations,
+} from "../utils/skill2VideoRecommendations";
+import {
+  isActivityDataComplete,
   normalizeEmbeddedActivity,
+  resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta";
 import { filterContentPageSkill } from "../utils/contentPageFilter";
 import "./ContentPage.css";
@@ -70,14 +76,33 @@ const normalizeConcepts = (rawConcepts, definitions = []) => {
     .filter(Boolean);
 };
 
+const progressStatusOf = (percentage) => {
+  const value = Number(percentage) || 0;
+  if (value <= 0) return "Not Started";
+  if (value < 50) return "Exploring";
+  if (value < 100) return "Developing";
+  return "Completed";
+};
+
 function SkillList({ skills, progressBySkill, onSelect }) {
   return <section className="content-skills" aria-label="Learning skills">
     {skills.map((skill, index) => {
       const skillId = idOf(skill);
-      const progress = progressBySkill[skillId]?.skill?.progress ?? progressBySkill[skillId]?.progress ?? 0;
+      const progress = Math.round(Number(progressBySkill[skillId]?.skill?.progress ?? progressBySkill[skillId]?.progress ?? 0) || 0);
+      const statusLabel = progressStatusOf(progress);
       return <button className="skill-card" type="button" key={keyOf(skill, index, "skill")} onClick={() => onSelect(skillId)}>
         <span className="skill-card__number">{String(index + 1).padStart(2, "0")}</span>
-        <span className="skill-card__body"><span className="skill-card__title">{titleOf(skill)}</span><span className="skill-card__description">{descriptionOf(skill)}</span><span className="skill-card__footer"><span>{progress}% complete</span><ChevronRight size={18} /></span></span>
+        <span className="skill-card__body">
+          <span className="skill-card__title">{titleOf(skill)}</span>
+          <span className="skill-card__description">{descriptionOf(skill)}</span>
+          <div className="progress-bar" style={{ marginTop: "8px" }} aria-label={`${progress}% complete`}>
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <span className="skill-card__footer">
+            <span>{progress}% Complete · {statusLabel}</span>
+            <ChevronRight size={18} />
+          </span>
+        </span>
       </button>;
     })}
   </section>;
@@ -91,57 +116,433 @@ function ChatbotLink({ skillId }) {
   </Link>;
 }
 
-function VideoPlayer({ video, completed, onComplete }) {
-  const completionAttempted = useRef(false);
-  const videoId = idOf(video);
-  const videoUrl = playableVideoUrlOf(video);
-  const [loading, setLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
+function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComplete, onOpenActivity, completingId }) {
+  const skill = detail?.skill || detail;
+  const skillId = idOf(skill) || "skill_08";
+  const isSkill08 = skillId === "skill_08";
+  const objectives = detailList(detail, ["objectives", "learning_objectives"]);
+  const finalQuiz = skill?.quiz || skill?.final_quiz || detail?.quiz || detail?.final_quiz;
+  const completedIds = new Set(progress?.completed_item_ids || []);
+  const completedObjectiveIds = new Set(progress?.completed_objective_ids || []);
+  const savedReflections = progress?.reflections || {};
+  const quizScores = progress?.quiz_scores || {};
+  const skillProgress = Number(progress?.skill?.progress ?? progress?.progress ?? 0) || 0;
 
-  const handleVideoEnded = async () => {
-    if (!videoId || completed || completionAttempted.current) return;
-    completionAttempted.current = true;
-    const saved = await onComplete(videoId, "video");
-    if (!saved) completionAttempted.current = false;
-  };
+  const allActivities = objectives.flatMap((obj) => listOf(obj?.activities));
+  const skill2ReflectionItem = objectives
+    .map((obj) => obj?.reflection)
+    .find((ref) => idOf(ref) === SKILL_2_REFLECTION_ID) || null;
+  const postVideoRecommendations = isSkill08
+    ? getSkill8PostVideoRecommendations({
+        skillId: "skill_08",
+        completedItemIds: completedIds,
+        activities: allActivities,
+      })
+    : skillId === "skill_02"
+      ? getSkill2PostVideoRecommendations({
+          skillId: "skill_02",
+          videoId: SKILL_2_VIDEO_ID,
+          completedItemIds: completedIds,
+          activities: allActivities,
+          reflectionItem: skill2ReflectionItem,
+        })
+      : [];
+  const skill2ReelRecommendations = skillId === "skill_02"
+    ? getSkill2PostVideoRecommendations({
+        skillId: "skill_02",
+        videoId: SKILL_2_REEL_VIDEO_ID,
+        completedItemIds: completedIds,
+        activities: allActivities,
+      })
+    : [];
 
-  if (!videoUrl || hasError) {
-    return (
-      <span className="status status--pending" role="status">
-        Video failed to load. Please try again later.
-      </span>
-    );
-  }
+  // Determine mandatory items across all 5 objectives
+  const mandatoryItems = objectives.flatMap((obj) => {
+    const reqSet = new Set(listOf(obj?.required_items));
+    const candidates = [
+      ...listOf(obj?.learning_content),
+      ...listOf(obj?.videos),
+      ...listOf(obj?.activities).filter((a) => !a?.optional),
+    ];
+    return reqSet.size > 0
+      ? candidates.filter((item) => reqSet.has(idOf(item)))
+      : candidates;
+  });
+  const remainingMandatory = mandatoryItems.filter((item) => !completedIds.has(idOf(item)));
+  const finalQuizUnlocked = Boolean(
+    progress?.skill?.final_quiz?.unlocked ?? (mandatoryItems.length > 0 && remainingMandatory.length === 0)
+  );
+  const finalQuizId = idOf(finalQuiz) || "quiz_08_final";
+  const finalQuizScore = quizScores[finalQuizId];
+  const finalQuizPassing = finalQuiz?.passing_score || 90;
+  const finalQuizPassed = Boolean(
+    progress?.skill?.final_quiz?.passed ??
+      (completedIds.has(finalQuizId) && typeof finalQuizScore === "number" && finalQuizScore >= finalQuizPassing)
+  );
 
   return (
-    <div style={{ width: "100%" }}>
-      {loading && (
-        <span className="status status--pending" role="status">
-          Loading video...
-        </span>
+    <div className="skill-detail">
+      <button type="button" className="content-back" onClick={onBack}>
+        <ArrowLeft size={16} /> Back to skills
+      </button>
+
+      <header className="skill-detail__hero">
+        <div className="skill-detail__headline">
+          <p className="content-page__eyebrow">Learning skill</p>
+          <h1>{titleOf(skill)}</h1>
+          <p>{descriptionOf(skill)}</p>
+        </div>
+
+        <div className="skill-detail__progress" aria-label="Skill progress">
+          <div className="skill-detail__progress-header">
+            <span>Progress</span>
+            <strong>{Math.round(skillProgress)}%</strong>
+          </div>
+          <div className="progress-bar">
+            <span style={{ width: `${skillProgress}%` }} />
+          </div>
+        </div>
+      </header>
+
+      <section className="meta-panel">
+        <div className="meta-panel__stat">
+          <span>{objectives.length}</span>
+          <small>Objectives</small>
+        </div>
+        <div className="meta-panel__stat">
+          <span>{mandatoryItems.length}</span>
+          <small>Required items</small>
+        </div>
+        <div className="meta-panel__stat">
+          <span>{finalQuiz ? 1 : 0}</span>
+          <small>Final Quiz</small>
+        </div>
+      </section>
+
+      {objectives.map((objective, idx) => {
+        const objId = idOf(objective);
+        const objDone = completedObjectiveIds.has(objId);
+        const learningContent = listOf(objective?.learning_content);
+        const videos = listOf(objective?.videos);
+        const activities = listOf(objective?.activities);
+        const interactiveActivities = activities.filter(
+          (a) =>
+            !a?.optional
+            && a?.category !== "grounding_practice"
+            && !(
+              skillId === "skill_02"
+              && (idOf(a) === SKILL_2_LATE_ASSIGNMENT_ID || idOf(a) === SKILL_2_REEL_ACTIVITY_ID)
+            ),
+        );
+        const groundingActivities = activities.filter((a) => a?.optional || a?.category === "grounding_practice");
+        const rawReflectionItem = objective?.reflection || null;
+        const reflectionItem =
+          skillId === "skill_02" && idOf(rawReflectionItem) === SKILL_2_REFLECTION_ID
+            ? null
+            : rawReflectionItem;
+
+        return (
+          <section className="panel-block" key={objId || idx}>
+            <div className="panel-block__header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <span className="objective-card__index">{String(idx + 1).padStart(2, "0")}</span>
+                <h2 style={{ marginTop: "4px" }}>{objective?.objective_title || titleOf(objective)}</h2>
+              </div>
+              <span className={`objective-card__status ${objDone ? "is-complete" : "is-pending"}`}>
+                {objDone ? "✓ Completed" : "○ In progress"}
+              </span>
+            </div>
+
+            {/* 1. Learning Content */}
+            {learningContent.map((lc, lcIdx) => {
+              const lcId = idOf(lc);
+              const lcDone = lcId ? completedIds.has(lcId) : false;
+              return (
+                <div className="learning-item-card" key={lcId || lcIdx} style={{ marginBottom: "12px" }}>
+                  <div className="learning-item-card__top">
+                    <span className="learning-item-card__type">Learning Content</span>
+                    <span className={`status ${lcDone ? "status--done" : "status--pending"}`}>
+                      {lcDone ? "Completed" : "Required"}
+                    </span>
+                  </div>
+                  <h4>{titleOf(lc)}</h4>
+                  <p style={{ whiteSpace: "pre-line" }}>{lc.content}</p>
+                  <div className="learning-item-card__footer">
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={!lcId || lcDone || completingId === lcId}
+                      onClick={() => onComplete(lcId, "text")}
+                    >
+                      {completingId === lcId ? "Saving..." : lcDone ? "Read ✓" : "Mark as Read"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* 2. Videos & Interactive Activities */}
+            {videos.map((video, vIdx) => {
+              const videoId = idOf(video);
+              const vDone = videoId ? completedIds.has(videoId) : false;
+              const videoUrl = playableVideoUrlOf(video);
+              return (
+                <div className="learning-item-card" key={videoId || vIdx} style={{ marginBottom: "12px" }}>
+                  <div className="learning-item-card__top">
+                    <span className="learning-item-card__type">Video</span>
+                    <span className={`status ${vDone ? "status--done" : "status--pending"}`}>
+                      {vDone ? "Completed" : "Required"}
+                    </span>
+                  </div>
+                  <h4>{titleOf(video)}</h4>
+                  <p>{descriptionOf(video)}</p>
+                  <div className="learning-item-card__footer">
+                    {videoUrl ? (
+                      <button
+                        type="button"
+                        className="mini-button"
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: objId,
+                          activityId: videoId,
+                          activity: { ...video, type: "video", objective_id: objId },
+                          itemType: "video",
+                        })}
+                      >
+                        {vDone ? "Review Video" : "Watch Video"}
+                      </button>
+                    ) : (
+                      <span className="status status--pending">Video unavailable</span>
+                    )}
+                  </div>
+                  {(videoId === SKILL_8_VIDEO_ID || videoId === SKILL_2_VIDEO_ID || videoId === SKILL_2_REEL_VIDEO_ID) && (() => {
+                    const recsForVideo =
+                      videoId === SKILL_2_REEL_VIDEO_ID ? skill2ReelRecommendations : postVideoRecommendations;
+                    const recVideoTitle =
+                      videoId === SKILL_2_REEL_VIDEO_ID
+                        ? "Pause Before You Post"
+                        : videoId === SKILL_2_VIDEO_ID
+                          ? "Late Assignment Submission"
+                          : "Kind and Firm";
+                    return (
+                      <PostVideoRecommendations
+                        recommendations={recsForVideo}
+                        justCompletedVideo={justCompletedVideoId === videoId}
+                        videoTitle={recVideoTitle}
+                        onStartActivity={(recId) => {
+                          const rec = recsForVideo.find((r) => r.activityId === recId) || null;
+                          const recActivity = rec?.activity || null;
+                          const recType = rec?.itemType || "activity";
+                          onOpenActivity({
+                            skillId,
+                            objectiveId: recActivity?.objective_id || objId,
+                            activityId: recId,
+                            activity: recActivity,
+                            itemType: recType,
+                            ...(recType === "reflection" ? { savedReflection: savedReflections[recId] || "" } : {}),
+                          });
+                        }}
+                      />
+                    );
+                  })()}
+                </div>
+              );
+            })}
+
+            {interactiveActivities.map((activity, aIdx) => {
+              const activityId = idOf(activity);
+              const aDone = activityId ? completedIds.has(activityId) : false;
+              const videoUnlocked = !activity?.requires_video || completedIds.has(activity.requires_video);
+              return (
+                <div className="learning-item-card" key={activityId || aIdx} style={{ marginBottom: "12px" }}>
+                  <div className="learning-item-card__top">
+                    <span className="learning-item-card__type">{activity.display_category || "Interactive Activity"}</span>
+                    <span className={`status ${aDone ? "status--done" : "status--pending"}`}>
+                      {aDone ? "Completed" : videoUnlocked ? "Required" : "Locked"}
+                    </span>
+                  </div>
+                  <h4>{titleOf(activity)}</h4>
+                  {(descriptionOf(activity) || activity.instructions) && (
+                    <p>{descriptionOf(activity) || activity.instructions}</p>
+                  )}
+                  {!videoUnlocked ? (
+                    <p className="status status--pending" role="status">
+                      Complete the video above to unlock this video-based activity.
+                    </p>
+                  ) : (
+                    <div className="learning-item-card__footer">
+                      <button
+                        type="button"
+                        className="mini-button"
+                        disabled={!activityId}
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: objId,
+                          activityId,
+                          activity: { ...activity, type: activity.type || "activity", objective_id: objId },
+                          itemType: "activity",
+                        })}
+                      >
+                        {aDone ? "Review Activity" : "Start Activity"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* 3. Reflection */}
+            {reflectionItem && (() => {
+              const refId = idOf(reflectionItem);
+              const refDone = refId ? completedIds.has(refId) : false;
+              const savedText = refId ? savedReflections[refId] : "";
+              const reflectionUnlocked = !reflectionItem?.requires_video || completedIds.has(reflectionItem.requires_video);
+              return (
+                <div className="learning-item-card" style={{ marginTop: "12px" }}>
+                  <div className="learning-item-card__top">
+                    <span className="learning-item-card__type">{reflectionItem.display_category || "Reflection"}</span>
+                    <span className={`status ${refDone ? "status--done" : "status--pending"}`}>
+                      {refDone ? "Saved" : reflectionUnlocked ? "Optional" : "Locked"}
+                    </span>
+                  </div>
+                  <h4>{reflectionItem?.title || "Reflection"}</h4>
+                  {reflectionItem?.question && <p>{reflectionItem.question}</p>}
+                  {!reflectionUnlocked ? (
+                    <p className="status status--pending" role="status">
+                      Complete the video above to unlock this reflection.
+                    </p>
+                  ) : (
+                    <div className="learning-item-card__footer">
+                      <button
+                        type="button"
+                        className="mini-button"
+                        disabled={!refId}
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: objId,
+                          activityId: refId,
+                          activity: { ...reflectionItem, type: "reflection", objective_id: objId },
+                          itemType: "reflection",
+                          savedReflection: savedText || "",
+                        })}
+                      >
+                        {refDone ? "Review Reflection" : "Open Reflection"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* 4. Optional Practice */}
+            {groundingActivities.map((practice, pIdx) => {
+              const practiceId = idOf(practice);
+              const pDone = practiceId ? completedIds.has(practiceId) : false;
+              const practiceLabel = practice?.category === "grounding_practice"
+                ? "Optional Grounding Practice"
+                : "Optional Practice";
+              return (
+                <div className="learning-item-card" key={practiceId || pIdx} style={{ marginTop: "12px" }}>
+                  <div className="learning-item-card__top">
+                    <span className="learning-item-card__type">{practiceLabel}</span>
+                    <span className={`status ${pDone ? "status--done" : "status--pending"}`}>
+                      {pDone ? "Completed" : "Optional"}
+                    </span>
+                  </div>
+                  <h4>{titleOf(practice)}</h4>
+                  {(descriptionOf(practice) || practice.instructions) && (
+                    <p>{descriptionOf(practice) || practice.instructions}</p>
+                  )}
+                  <div className="learning-item-card__footer">
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={!practiceId}
+                      onClick={() => onOpenActivity({
+                        skillId,
+                        objectiveId: objId,
+                        activityId: practiceId,
+                        activity: { ...practice, type: practice.type || "activity", objective_id: objId },
+                        itemType: "activity",
+                      })}
+                    >
+                      {pDone ? "Review Practice" : "Start Practice"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+
+      {/* Single Skill 8 Final Quiz */}
+      {finalQuiz && (
+        <section className="panel-block">
+          <div className="panel-block__header">
+            <h2>Skill 8 Final Quiz</h2>
+          </div>
+          <div className="learning-item-card">
+            <div className="learning-item-card__top">
+              <span className="learning-item-card__type">Final Quiz</span>
+              <span className="learning-item-card__duration">
+                {listOf(finalQuiz.questions).length} Questions · Pass: {finalQuizPassing}%
+              </span>
+            </div>
+            <h4>{titleOf(finalQuiz)}</h4>
+            <p>{descriptionOf(finalQuiz)}</p>
+            {!finalQuizUnlocked ? (
+              <p className="status status--pending" role="status">
+                Complete all mandatory learning activities across the 5 objectives to unlock ({remainingMandatory.length} remaining).
+              </p>
+            ) : (
+              <div className="learning-item-card__footer">
+                <span className={`status ${finalQuizPassed ? "status--done" : "status--pending"}`}>
+                  {finalQuizPassed
+                    ? `Passed (${finalQuizScore ?? finalQuizPassing}%)`
+                    : typeof finalQuizScore === "number"
+                      ? `Last attempt: ${finalQuizScore}% (Need ${finalQuizPassing}%)`
+                      : "Unlocked"}
+                </span>
+                <button
+                  type="button"
+                  className="mini-button"
+                  onClick={() => onOpenActivity({
+                    skillId,
+                    objectiveId: finalQuiz?.objective_id || "",
+                    activityId: finalQuizId,
+                    activity: { ...finalQuiz, id: finalQuizId, type: "quiz" },
+                    itemType: "quiz",
+                    quizScore: finalQuizScore,
+                  })}
+                >
+                  {finalQuizPassed ? "Review / Retake Quiz" : typeof finalQuizScore === "number" ? "Retry Final Quiz" : "Start Final Quiz"}
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
       )}
-      <video
-        className="learning-item-card__video"
-        controls
-        preload="metadata"
-        onLoadStart={() => setLoading(true)}
-        onLoadedData={() => setLoading(false)}
-        onCanPlay={() => setLoading(false)}
-        onError={() => {
-          setLoading(false);
-          setHasError(true);
-        }}
-        onEnded={handleVideoEnded}
-        aria-label={titleOf(video)}
-      >
-        <source src={videoUrl} type="video/mp4" />
-        Your browser does not support the video tag.
-      </video>
     </div>
   );
 }
 
-function SkillDetail({ detail, progress, completingId, onBack, onComplete, onStartQuiz }) {
+function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onBack, onComplete, onOpenActivity }) {
+  const [expandedConcept, setExpandedConcept] = useState(null);
+  const rawSkillId = idOf(detail?.skill || detail);
+  if (rawSkillId === "skill_08" || rawSkillId === "skill_02") {
+    return (
+      <Skill8Detail
+        detail={detail}
+        progress={progress}
+        justCompletedVideoId={justCompletedVideoId}
+        completingId={completingId}
+        onBack={onBack}
+        onComplete={onComplete}
+        onOpenActivity={onOpenActivity}
+      />
+    );
+  }
   const filteredDetail = filterContentPageSkill(detail);
   const skill = filteredDetail?.skill || filteredDetail;
   const objectives = detailList(filteredDetail, ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]);
@@ -156,13 +557,13 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
   )).map(normalizeActivity);
   const skillId = idOf(skill);
   const texts = learningItems.filter((item) => typeOf(item) === "text");
-  const activities = learningItems.filter((item) => ["activity", "practice", "reflection"].includes(typeOf(item)));
-  const compassionDragDrop = activities.find((item) => idOf(item) === "activity_08_02");
-  const compassionMcq = activities.find((item) => idOf(item) === "activity_08_03");
+  const activities = learningItems.filter((item) => ["activity", "practice"].includes(typeOf(item)));
+  const compassionDragDrop = activities.find((item) => idOf(item) === "Video-Based_Activity_08_02");
+  const compassionMcq = activities.find((item) => idOf(item) === "Video-Based_Activity_08_03");
   const standardActivities = skillId === "skill_08"
     ? []
     : activities.filter(
-        (item) => !["activity_08_02", "activity_08_03"].includes(idOf(item))
+        (item) => !["Video-Based_Activity_08_02", "Video-Based_Activity_08_03"].includes(idOf(item))
       );
   const displayedActivitiesCount = skillId === "skill_08"
     ? (compassionDragDrop ? 1 : 0) + (compassionMcq ? 1 : 0)
@@ -178,12 +579,15 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
   const reflection = skill?.reflection || filteredDetail?.reflection || primaryReflectionItem?.question || "Take a moment to reflect on what you learned.";
   const completedIds = new Set(progress?.completed_item_ids || []);
   const completedObjectiveIds = new Set(progress?.completed_objective_ids || []);
-  const [expandedConcept, setExpandedConcept] = useState(null);
-  const [reflectionText, setReflectionText] = useState("");
-  const [reflectionSaved, setReflectionSaved] = useState(false);
+  const savedReflections = progress?.reflections || {};
+  const quizScores = progress?.quiz_scores || {};
   const skillProgress = Number(progress?.skill?.progress ?? progress?.progress ?? 0) || 0;
 
-  const markComplete = (item, fallbackType) => onComplete(idOf(item), item?.progressType || typeOf(item, fallbackType));
+  const postVideoRecommendations = getSkill8PostVideoRecommendations({
+    skillId,
+    completedItemIds: completedIds,
+    activities,
+  });
 
   const formatDuration = (item) => {
     const value = item?.duration || item?.minutes || item?.estimated_time || item?.length;
@@ -303,8 +707,29 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
                   <p>{descriptionOf(video) || "Learn the key ideas behind this skill."}</p>
                   <div className="learning-item-card__footer">
                     <span className={`status ${completed ? "status--done" : "status--pending"}`}>{completed ? "Completed" : "Not started"}</span>
-                    {playableVideoUrlOf(video) ? (
-                      <VideoPlayer video={video} completed={completed} onComplete={onComplete} />
+                    {typeOf(video) === "text" ? (
+                      <button
+                        type="button"
+                        className="mini-button"
+                        disabled={!videoId || completed || completingId === videoId}
+                        onClick={() => onComplete(videoId, "text")}
+                      >
+                        {completingId === videoId ? "Saving..." : completed ? "Read ✓" : "Mark as Read"}
+                      </button>
+                    ) : playableVideoUrlOf(video) ? (
+                      <button
+                        type="button"
+                        className="mini-button"
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: video?.objective_id || "",
+                          activityId: videoId,
+                          activity: { ...video, type: "video" },
+                          itemType: "video",
+                        })}
+                      >
+                        {completed ? "Review Video" : "Watch Video"}
+                      </button>
                     ) : (
                       <span className="status status--pending">Video unavailable</span>
                     )}
@@ -312,6 +737,20 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
                 </div>
               );
             }) : <p className="empty-state">No videos available for this skill yet.</p>}
+            <PostVideoRecommendations
+              recommendations={postVideoRecommendations}
+              justCompletedVideo={justCompletedVideoId === SKILL_8_VIDEO_ID}
+              onStartActivity={(recId) => {
+                const recActivity = postVideoRecommendations.find((r) => r.activityId === recId)?.activity || null;
+                onOpenActivity({
+                  skillId,
+                  objectiveId: recActivity?.objective_id || "",
+                  activityId: recId,
+                  activity: recActivity,
+                  itemType: "activity",
+                });
+              }}
+            />
           </article>
 
           <article className="path-card path-card--practice">
@@ -339,58 +778,20 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
                   <p>{descriptionOf(activity) || activity.instructions || "Practice the skill with a guided exercise."}</p>
                   <div className="learning-item-card__footer">
                     <span className={`status ${completed ? "status--done" : "status--pending"}`}>{completed ? "Completed" : "Not started"}</span>
-                    {isSensationActivity(activity) ? (
-                      <SensationActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : isScenarioChoiceActivity(activity) ? (
-                      <ScenarioChoiceActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : activity.activity_mode === "multi_bucket_drag_drop" ? (
-                      <MultiBucketDragDropActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : activity.activity_mode === "body_map_sensation" ? (
-                      <BodyMapSensationActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : activity.activity_mode === "guided_practice_steps" ? (
-                      <GuidedPracticeStepsActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : activity.activity_mode === "interactive_dialogue" ? (
-                      <InteractiveDialogueActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : activity.activity_mode === "structured_prompts" ? (
-                      <StructuredPromptsActivity
-                        activity={activity}
-                        completed={completed}
-                        completing={completingId === activityId}
-                        onComplete={onComplete}
-                      />
-                    ) : (
-                      <button type="button" className="mini-button" onClick={() => markComplete({ ...activity, progressType: "activity" }, "activity")} disabled={!activityId || completed || completingId === activityId}>{completed ? "Done" : "Complete →"}</button>
-                    )}
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={!activityId}
+                      onClick={() => onOpenActivity({
+                        skillId,
+                        objectiveId: activity?.objective_id || "",
+                        activityId,
+                        activity: { ...activity, type: activity.type || "activity" },
+                        itemType: "activity",
+                      })}
+                    >
+                      {completed ? "Review Activity" : "Start Activity"}
+                    </button>
                   </div>
                 </div>
               );
@@ -403,17 +804,34 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
             {quizzes.length ? quizzes.map((quiz, index) => {
               const quizId = idOf(quiz);
               const completed = quizId ? completedIds.has(quizId) : false;
+              const quizScore = quizId ? quizScores[quizId] : undefined;
               return (
                 <div className="learning-item-card" key={keyOf(quiz, index, "quiz")}>
                   <div className="learning-item-card__top">
                     <span className="learning-item-card__type">Quiz</span>
-                    <span className="learning-item-card__duration">{quizzes.length} Q</span>
+                    <span className="learning-item-card__duration">{listOf(quiz?.questions).length || quizzes.length} Q</span>
                   </div>
                   <h4>{titleOf(quiz)}</h4>
                   <p>{descriptionOf(quiz) || "Check your understanding and reinforce key ideas."}</p>
                   <div className="learning-item-card__footer">
-                    <span className={`status ${completed ? "status--done" : "status--pending"}`}>{completed ? "Completed" : "Not started"}</span>
-                    <button type="button" className="mini-button" onClick={() => onStartQuiz(quiz)} disabled={!quizId || completed}>{completed ? "Done" : "Start quiz"}</button>
+                    <span className={`status ${completed ? "status--done" : "status--pending"}`}>
+                      {completed ? (typeof quizScore === "number" ? `Completed (${quizScore}%)` : "Completed") : "Not started"}
+                    </span>
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={!quizId}
+                      onClick={() => onOpenActivity({
+                        skillId,
+                        objectiveId: quiz?.objective_id || "",
+                        activityId: quizId,
+                        activity: { ...quiz, type: "quiz" },
+                        itemType: "quiz",
+                        quizScore,
+                      })}
+                    >
+                      {completed ? "Review / Retake" : "Start quiz"}
+                    </button>
                   </div>
                 </div>
               );
@@ -422,49 +840,42 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
         </div>
       </section>
 
-      {(skill?.reflection || filteredDetail?.reflection || primaryReflectionItem) && (
-        <section className="panel-block">
-          <div className="panel-block__header">
-            <h2>Reflect</h2>
-          </div>
-          <div className="reflection-box">
-            <p>{reflection}</p>
-            <textarea
-              className="reflection-input"
-              rows="4"
-              value={reflectionText}
-              onChange={(event) => {
-                setReflectionText(event.target.value);
-                if (reflectionSaved) setReflectionSaved(false);
-              }}
-              placeholder="Write your reflection..."
-            />
-            <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <button
-                type="button"
-                className="mini-button"
-                disabled={
-                  !reflectionText.trim()
-                  || !idOf(primaryReflectionItem)
-                  || completingId === idOf(primaryReflectionItem)
-                }
-                onClick={async () => {
-                  const refId = idOf(primaryReflectionItem);
-                  if (!refId || !reflectionText.trim()) return;
-                  const saved = await onComplete(refId, "reflection", { reflection: reflectionText.trim() });
-                  if (saved) setReflectionSaved(true);
-                }}
-              >
-                {completingId === idOf(primaryReflectionItem)
-                  ? "Saving..."
-                  : reflectionSaved || (primaryReflectionItem && completedIds.has(idOf(primaryReflectionItem)))
-                    ? "Reflection Saved"
-                    : "Save Reflection"}
-              </button>
+      {(skill?.reflection || filteredDetail?.reflection || primaryReflectionItem) && (() => {
+        const refId = idOf(primaryReflectionItem);
+        const refDone = refId ? completedIds.has(refId) : false;
+        const savedText = refId ? savedReflections[refId] : "";
+        return (
+          <section className="panel-block">
+            <div className="panel-block__header">
+              <h2>Reflect</h2>
             </div>
-          </div>
-        </section>
-      )}
+            <div className="reflection-box">
+              <p>{reflection}</p>
+              {refId && (
+                <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "12px" }}>
+                  <span className={`status ${refDone ? "status--done" : "status--pending"}`}>
+                    {refDone ? "Saved" : "Optional"}
+                  </span>
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => onOpenActivity({
+                      skillId,
+                      objectiveId: primaryReflectionItem?.objective_id || "",
+                      activityId: refId,
+                      activity: { ...primaryReflectionItem, type: "reflection" },
+                      itemType: "reflection",
+                      savedReflection: savedText || "",
+                    })}
+                  >
+                    {refDone ? "Review Reflection" : "Open Reflection"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {resources.length > 0 && (
         <section className="panel-block">
@@ -491,16 +902,33 @@ function SkillDetail({ detail, progress, completingId, onBack, onComplete, onSta
   );
 }
 
+const EMPTY_MODAL_STATE = {
+  isOpen: false,
+  skillId: null,
+  objectiveId: null,
+  activityId: null,
+  itemType: "activity",
+  activity: null,
+  savedReflection: "",
+  quizScore: null,
+  loading: false,
+  loadError: "",
+  submitting: false,
+  submitError: "",
+};
+
 const ContentPage = () => {
   const [skills, setSkills] = useState([]);
   const [selectedSkillId, setSelectedSkillId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [progressBySkill, setProgressBySkill] = useState({});
+  const [overallProgress, setOverallProgress] = useState(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [completingId, setCompletingId] = useState(null);
+  const [justCompletedVideoId, setJustCompletedVideoId] = useState(null);
+  const [modalState, setModalState] = useState(EMPTY_MODAL_STATE);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
 
   const loadSkills = async () => {
     try {
@@ -508,7 +936,12 @@ const ContentPage = () => {
       setError('');
       const skillList = await getSkills();
       setSkills(skillList);
-      setProgressBySkill(await progressApi.getAllSkillProgress(skillList.map(idOf)));
+      const [allProgress, overall] = await Promise.all([
+        progressApi.getAllSkillProgress(skillList.map(idOf)),
+        progressApi.getOverallProgress().catch(() => null),
+      ]);
+      setProgressBySkill(allProgress);
+      if (overall) setOverallProgress(overall);
     } catch (loadError) {
       setError(loadError.message || 'Unable to load learning content.');
     } finally {
@@ -519,6 +952,8 @@ const ContentPage = () => {
   useEffect(() => { void Promise.resolve().then(() => loadSkills()); }, []);
 
   const selectSkill = async (skillId) => {
+    setJustCompletedVideoId(null);
+    setModalState(EMPTY_MODAL_STATE);
     try { setSelectedSkillId(skillId); setDetailLoading(true); setError(''); setDetail(await getSkill(skillId)); } catch (loadError) { setError(loadError.message || 'Unable to load this skill.'); } finally { setDetailLoading(false); }
   };
 
@@ -529,9 +964,17 @@ const ContentPage = () => {
     }
     try {
       setCompletingId(itemId);
-      await progressApi.completeItem(selectedSkillId, itemId, itemType, 'skills_page', activityPayload);
-      const updated = await progressApi.getProgress(selectedSkillId);
+      const reflectionPayload =
+        activityPayload && typeof activityPayload === 'object' && (activityPayload.reflection || activityPayload.reflection_text)
+          ? { reflection_text: activityPayload.reflection_text || activityPayload.reflection }
+          : undefined;
+      await progressApi.completeItem(selectedSkillId, itemId, itemType, 'skills_page', activityPayload, reflectionPayload);
+      const [updated, overall] = await Promise.all([
+        progressApi.getProgress(selectedSkillId),
+        progressApi.getOverallProgress().catch(() => null),
+      ]);
       setProgressBySkill((previous) => ({ ...previous, [selectedSkillId]: updated }));
+      if (overall) setOverallProgress(overall);
       return true;
     } catch (completionError) {
       setError(completionError.message || 'Unable to complete this item.');
@@ -541,21 +984,230 @@ const ContentPage = () => {
     }
   };
 
-  const startQuiz = (quiz) => {
-    const quizId = idOf(quiz);
-    if (!selectedSkillId || !quizId) {
-      setError('This quiz is missing a stable ID and cannot be opened yet.');
+  const openActivityModal = async ({
+    skillId,
+    objectiveId = "",
+    activityId,
+    activity = null,
+    itemType = "activity",
+    savedReflection = "",
+    quizScore = null,
+  }) => {
+    const targetSkillId = skillId || selectedSkillId;
+    if (!targetSkillId || !activityId) {
+      setError('This learning item is missing its stable ID and cannot be opened yet.');
       return;
     }
-    navigate(`/quiz?skill=${encodeURIComponent(selectedSkillId)}&item=${encodeURIComponent(quizId)}`, {
-      state: { quiz, skillTitle: titleOf(detail?.skill || detail) },
+
+    const initialResolved = resolveContentActivityFromSkill({
+      skillDetail: detail,
+      skillId: targetSkillId,
+      objectiveId,
+      activityId,
+      fallbackActivity: activity,
+      itemType,
     });
+    const hasCompleteInitial = isActivityDataComplete(initialResolved);
+
+    setModalState({
+      isOpen: true,
+      skillId: targetSkillId,
+      objectiveId,
+      activityId,
+      itemType,
+      activity: initialResolved,
+      savedReflection,
+      quizScore,
+      loading: !hasCompleteInitial,
+      loadError: "",
+      submitting: false,
+      submitError: "",
+    });
+
+    if (!hasCompleteInitial) {
+      try {
+        const freshSkill = await getSkill(targetSkillId);
+        const resolved = resolveContentActivityFromSkill({
+          skillDetail: freshSkill,
+          skillId: targetSkillId,
+          objectiveId,
+          activityId,
+          fallbackActivity: activity,
+          itemType,
+        });
+        setModalState((current) => {
+          if (!current.isOpen || current.activityId !== activityId) return current;
+          if (!resolved) {
+            return {
+              ...current,
+              loading: false,
+              loadError: "Unable to load this activity. Please close and try again.",
+            };
+          }
+          return {
+            ...current,
+            activity: resolved,
+            loading: false,
+            loadError: "",
+          };
+        });
+      } catch (loadErr) {
+        setModalState((current) => (
+          current.isOpen && current.activityId === activityId
+            ? {
+                ...current,
+                loading: false,
+                loadError: loadErr?.message || "Unable to load this activity.",
+              }
+            : current
+        ));
+      }
+    }
   };
 
-  if (selectedSkillId) return <div className="content-page">{error && <p className="content-page__error">{error}</p>}{detailLoading ? <p className="content-page__loading">Loading skill details...</p> : detail && <SkillDetail detail={detail} progress={progressBySkill[selectedSkillId]} completingId={completingId} onBack={() => { setSelectedSkillId(null); setDetail(null); }} onComplete={markComplete} onStartQuiz={startQuiz} />}<ChatbotLink skillId={selectedSkillId} /></div>;
+  const handleModalSubmit = async (_submissionText, submissionOptions = {}) => {
+    const targetSkillId = modalState.skillId || selectedSkillId;
+    const targetActivityId = modalState.activityId;
+    if (!targetSkillId || !targetActivityId || modalState.submitting) return false;
+
+    const currentProgress = progressBySkill[targetSkillId];
+    const completedSet = new Set(currentProgress?.completed_item_ids || []);
+    const isQuiz = Boolean(submissionOptions.quizSubmission) || modalState.itemType === "quiz";
+    if (!isQuiz && completedSet.has(targetActivityId)) {
+      return true;
+    }
+
+    setModalState((current) => ({ ...current, submitting: true, submitError: "" }));
+    setCompletingId(targetActivityId);
+    try {
+      let quizPayload;
+      let reflectionPayload;
+
+      if (isQuiz && submissionOptions.answers) {
+        quizPayload = { answers: submissionOptions.answers };
+      } else {
+        const reflectionText = submissionOptions.activityReflectionText
+          || submissionOptions.activityDetails?.reflection
+          || (modalState.itemType === "reflection" ? submissionOptions.activityResponse : "");
+        const reflectionResponses = submissionOptions.activityReflectionResponses;
+        if ((typeof reflectionText === "string" && reflectionText.trim()) || (Array.isArray(reflectionResponses) && reflectionResponses.length > 0)) {
+          reflectionPayload = {
+            ...(typeof reflectionText === "string" && reflectionText.trim() ? { reflection_text: reflectionText.trim() } : {}),
+            ...(Array.isArray(reflectionResponses) && reflectionResponses.length > 0 ? { reflection_responses: reflectionResponses } : {}),
+          };
+        }
+      }
+
+      const saved = await progressApi.completeItem(
+        targetSkillId,
+        targetActivityId,
+        isQuiz ? "quiz" : modalState.itemType || "activity",
+        "skills_page",
+        quizPayload,
+        reflectionPayload,
+      );
+
+      const [updatedProgress, overall] = await Promise.all([
+        progressApi.getProgress(targetSkillId),
+        progressApi.getOverallProgress().catch(() => null),
+      ]);
+      setProgressBySkill((previous) => ({ ...previous, [targetSkillId]: updatedProgress }));
+      if (overall) setOverallProgress(overall);
+
+      if (
+        targetActivityId === SKILL_8_VIDEO_ID ||
+        targetActivityId === SKILL_2_REEL_VIDEO_ID ||
+        targetActivityId === SKILL_2_VIDEO_ID
+      ) {
+        setJustCompletedVideoId(targetActivityId);
+      }
+
+      if (isQuiz) {
+        const questionsCount = Array.isArray(modalState.activity?.questions) ? modalState.activity.questions.length : 0;
+        const passingScore = saved?.passing_score ?? modalState.activity?.passing_score ?? 90;
+        return {
+          ok: true,
+          quizResult: {
+            correct: saved?.quiz_correct ?? 0,
+            total: saved?.quiz_total ?? questionsCount,
+            score: saved?.quiz_score ?? saved?.score ?? 0,
+            passingScore,
+            completed: saved?.quiz_passed === true,
+            objectiveCompleted: saved?.objective_completed === true,
+            completedObjective: saved?.completed_objective,
+            nextObjective: saved?.next_incomplete_objective,
+            missingCompletionItems: saved?.missing_completion_items || [],
+          },
+        };
+      }
+
+      return true;
+    } catch (submitErr) {
+      setModalState((current) => ({
+        ...current,
+        submitError: submitErr?.data?.error || submitErr?.message || "Unable to save your progress.",
+      }));
+      return false;
+    } finally {
+      setCompletingId(null);
+      setModalState((current) => ({ ...current, submitting: false }));
+    }
+  };
+
+  const activeProgress = progressBySkill[modalState.skillId || selectedSkillId];
+  const activeCompletedIds = new Set(activeProgress?.completed_item_ids || []);
+  const modalIsCompleted = Boolean(modalState.activityId && activeCompletedIds.has(modalState.activityId));
+
+  if (selectedSkillId) return (
+    <div className="content-page">
+      {error && <p className="content-page__error">{error}</p>}
+      {detailLoading ? (
+        <p className="content-page__loading">Loading skill details...</p>
+      ) : detail && (
+        <SkillDetail
+          key={selectedSkillId}
+          detail={detail}
+          progress={progressBySkill[selectedSkillId]}
+          justCompletedVideoId={justCompletedVideoId}
+          completingId={completingId}
+          onBack={() => {
+            setSelectedSkillId(null);
+            setDetail(null);
+            setModalState(EMPTY_MODAL_STATE);
+          }}
+          onComplete={markComplete}
+          onOpenActivity={openActivityModal}
+        />
+      )}
+      <ChatbotLink skillId={selectedSkillId} />
+      <ActivityPopupModal
+        isOpen={modalState.isOpen}
+        activity={modalState.activity}
+        isLoading={modalState.loading}
+        loadError={modalState.loadError}
+        isCompleted={modalIsCompleted}
+        isSubmitting={modalState.submitting}
+        submitError={modalState.submitError}
+        continueLabel="Done"
+        savedReflection={modalState.savedReflection}
+        quizScore={modalState.quizScore}
+        onSubmit={handleModalSubmit}
+        onClose={() => {
+          if (modalState.submitting) return;
+          setModalState(EMPTY_MODAL_STATE);
+        }}
+      />
+    </div>
+  );
 
   const completedCount = skills.filter((skill) => (progressBySkill[idOf(skill)]?.skill?.progress ?? progressBySkill[idOf(skill)]?.progress) === 100).length;
   const startedCount = skills.filter((skill) => (progressBySkill[idOf(skill)]?.completed_item_ids || []).length > 0).length;
+  const computedAvgProgress = skills.length
+    ? Math.round(skills.reduce((sum, skill) => sum + (Number(progressBySkill[idOf(skill)]?.skill?.progress ?? progressBySkill[idOf(skill)]?.progress ?? 0) || 0), 0) / skills.length)
+    : 0;
+  const overallPercent = Math.round(Number(overallProgress?.overall_progress ?? computedAvgProgress) || 0);
+  const completedItemsCount = overallProgress?.completed_items;
+  const totalItemsCount = overallProgress?.total_learning_items ?? overallProgress?.total_items;
   return <div className="content-page">
       <header className="content-page__header">
         <p className="content-page__eyebrow">Your learning path</p>
@@ -567,8 +1219,15 @@ const ContentPage = () => {
 
         <div className="content-page__stats">
           <div className="content-page__stat">
+            <span className="content-page__stat-number">{overallPercent}%</span>
+            <span className="content-page__stat-label">overall ({progressStatusOf(overallPercent)})</span>
+          </div>
+
+          <div className="content-page__stat-divider" />
+
+          <div className="content-page__stat">
             <span className="content-page__stat-number">{completedCount}</span>
-            <span className="content-page__stat-label">of {skills.length} completed</span>
+            <span className="content-page__stat-label">of {skills.length} skills completed</span>
           </div>
 
           <div className="content-page__stat-divider" />
@@ -577,6 +1236,20 @@ const ContentPage = () => {
             <span className="content-page__stat-number">{startedCount}</span>
             <span className="content-page__stat-label">skills started</span>
           </div>
+
+          {typeof completedItemsCount === "number" && typeof totalItemsCount === "number" && (
+            <>
+              <div className="content-page__stat-divider" />
+              <div className="content-page__stat">
+                <span className="content-page__stat-number">{completedItemsCount}</span>
+                <span className="content-page__stat-label">of {totalItemsCount} items completed</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="progress-bar" style={{ marginTop: "14px", maxWidth: "480px" }} aria-label={`Overall progress ${overallPercent}%`}>
+          <span style={{ width: `${overallPercent}%` }} />
         </div>
       </header>
 

@@ -47,3 +47,11 @@ export function isQuickCheckResponse(step, response) {
   }
   return false;
 }
+
+export function resolveQuickCheckSubmission(messages, response) {
+  const activeQuickCheck = findActiveQuickCheckMessage(messages);
+  if (activeQuickCheck && isQuickCheckResponse(activeQuickCheck.step, response)) {
+    return { mode: "quick_check", activeQuickCheck };
+  }
+  return { mode: "chat", activeQuickCheck };
+}
