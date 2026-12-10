@@ -168,13 +168,16 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComple
       ? candidates.filter((item) => reqSet.has(idOf(item)))
       : candidates;
   });
+  const uncompletedRequiredObjectives = listOf(progress?.skill?.objectives).filter(
+    (obj) => listOf(obj?.required_item_ids).length > 0 && !obj?.completed,
+  );
   const remainingMandatory = mandatoryItems.filter((item) => !completedIds.has(idOf(item)));
   const finalQuizUnlocked = Boolean(
     progress?.skill?.final_quiz?.unlocked ?? (mandatoryItems.length > 0 && remainingMandatory.length === 0)
   );
   const finalQuizId = idOf(finalQuiz) || "quiz_08_final";
   const finalQuizScore = quizScores[finalQuizId];
-  const finalQuizPassing = finalQuiz?.passing_score || 90;
+  const finalQuizPassing = finalQuiz?.passing_score || progress?.skill?.final_quiz?.passing_score || 80;
   const finalQuizPassed = Boolean(
     progress?.skill?.final_quiz?.passed ??
       (completedIds.has(finalQuizId) && typeof finalQuizScore === "number" && finalQuizScore >= finalQuizPassing)
@@ -476,53 +479,62 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComple
         );
       })}
 
-      {/* Single Skill 8 Final Quiz */}
-      {finalQuiz && (
-        <section className="panel-block">
-          <div className="panel-block__header">
-            <h2>Skill 8 Final Quiz</h2>
-          </div>
-          <div className="learning-item-card">
-            <div className="learning-item-card__top">
-              <span className="learning-item-card__type">Final Quiz</span>
-              <span className="learning-item-card__duration">
-                {listOf(finalQuiz.questions).length} Questions · Pass: {finalQuizPassing}%
-              </span>
-            </div>
-            <h4>{titleOf(finalQuiz)}</h4>
-            <p>{descriptionOf(finalQuiz)}</p>
-            {!finalQuizUnlocked ? (
-              <p className="status status--pending" role="status">
-                Complete all mandatory learning activities across the 5 objectives to unlock ({remainingMandatory.length} remaining).
-              </p>
-            ) : (
-              <div className="learning-item-card__footer">
-                <span className={`status ${finalQuizPassed ? "status--done" : "status--pending"}`}>
-                  {finalQuizPassed
-                    ? `Passed (${finalQuizScore ?? finalQuizPassing}%)`
-                    : typeof finalQuizScore === "number"
-                      ? `Last attempt: ${finalQuizScore}% (Need ${finalQuizPassing}%)`
-                      : "Unlocked"}
-                </span>
-                <button
-                  type="button"
-                  className="mini-button"
-                  onClick={() => onOpenActivity({
-                    skillId,
-                    objectiveId: finalQuiz?.objective_id || "",
-                    activityId: finalQuizId,
-                    activity: { ...finalQuiz, id: finalQuizId, type: "quiz" },
-                    itemType: "quiz",
-                    quizScore: finalQuizScore,
-                  })}
-                >
-                  {finalQuizPassed ? "Review / Retake Quiz" : typeof finalQuizScore === "number" ? "Retry Final Quiz" : "Start Final Quiz"}
-                </button>
+      {/* Single Skill Final Quiz */}
+      <section className="panel-block">
+        <div className="path-grid">
+          <article className="path-card path-card--check">
+            <span className="path-card__badge">Check</span>
+            <h3>Quiz</h3>
+            {finalQuiz ? (
+              <div className="learning-item-card">
+                <div className="learning-item-card__top">
+                  <span className="learning-item-card__type">Final Quiz</span>
+                  <span className="learning-item-card__duration">
+                    {listOf(finalQuiz.questions).length} Q · Pass: {finalQuizPassing}%
+                  </span>
+                </div>
+                <h4>{titleOf(finalQuiz)}</h4>
+                <p>{finalQuiz?.instructions || descriptionOf(finalQuiz) || "Check your understanding and reinforce key ideas."}</p>
+                {!finalQuizUnlocked ? (
+                  <p className="status status--pending" role="status">
+                    Complete all required objectives in this skill to unlock
+                    {/*{uncompletedRequiredObjectives.length > 0
+                      ? ` (${uncompletedRequiredObjectives.length} remaining).`
+                      : remainingMandatory.length > 0
+                        ? ` (${remainingMandatory.length} remaining).`
+                        : "."}*/}
+                  </p>
+                ) : (
+                  <div className="learning-item-card__footer">
+                    <span className={`status ${finalQuizPassed ? "status--done" : "status--pending"}`}>
+                      {finalQuizPassed
+                        ? `Passed (${finalQuizScore ?? finalQuizPassing}%)`
+                        : typeof finalQuizScore === "number"
+                          ? `Last attempt: ${finalQuizScore}% (Need ${finalQuizPassing}%)`
+                          : "Unlocked"}
+                    </span>
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={!finalQuizId}
+                      onClick={() => onOpenActivity({
+                        skillId,
+                        objectiveId: finalQuiz?.objective_id || "",
+                        activityId: finalQuizId,
+                        activity: { ...finalQuiz, id: finalQuizId, type: "quiz" },
+                        itemType: "quiz",
+                        quizScore: finalQuizScore,
+                      })}
+                    >
+                      {finalQuizPassed ? "Review / Retake" : typeof finalQuizScore === "number" ? "Retry quiz" : "Start quiz"}
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </section>
-      )}
+            ) : <p className="empty-state">No quiz is available for this skill yet.</p>}
+          </article>
+        </div>
+      </section>
     </div>
   );
 }
@@ -569,8 +581,24 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onB
     ? (compassionDragDrop ? 1 : 0) + (compassionMcq ? 1 : 0)
     : activities.length;
   const videos = learningItems.filter((item) => typeOf(item) === "video");
-  const quizzes = learningItems.filter(
+  const skillQuizRaw =
+    skill?.quiz
+    || skill?.final_quiz
+    || filteredDetail?.quiz
+    || filteredDetail?.final_quiz
+    || detail?.quiz
+    || detail?.final_quiz;
+  const skillQuiz =
+    skillQuizRaw && listOf(skillQuizRaw?.questions).length > 0
+      ? { ...skillQuizRaw, type: "quiz" }
+      : null;
+  const objectiveQuizzes = learningItems.filter(
     (item) => ["quiz", "assessment"].includes(typeOf(item)) && listOf(item?.questions).length > 0
+  );
+  const quizzes = skillQuiz ? [skillQuiz] : objectiveQuizzes;
+  const finalQuizMeta = progress?.skill?.final_quiz || null;
+  const uncompletedRequiredObjectives = listOf(progress?.skill?.objectives).filter(
+    (obj) => listOf(obj?.required_item_ids).length > 0 && !obj?.completed,
   );
   const learnItems = [...texts, ...videos];
   const resources = detailList(filteredDetail, ["resources", "reference_materials", "referenceMaterials", "support_materials"]);
@@ -803,36 +831,59 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onB
             <h3>Quiz</h3>
             {quizzes.length ? quizzes.map((quiz, index) => {
               const quizId = idOf(quiz);
-              const completed = quizId ? completedIds.has(quizId) : false;
-              const quizScore = quizId ? quizScores[quizId] : undefined;
+              const isSkillLevelQuiz = Boolean(skillQuiz && quizId === idOf(skillQuiz));
+              const quizPassing = quiz?.passing_score || (isSkillLevelQuiz ? finalQuizMeta?.passing_score : null) || 80;
+              const quizUnlocked = isSkillLevelQuiz ? Boolean(finalQuizMeta?.unlocked) : true;
+              const quizScore = quizId ? (quizScores[quizId] ?? (isSkillLevelQuiz ? finalQuizMeta?.score : undefined)) : undefined;
+              const completed = isSkillLevelQuiz
+                ? Boolean(
+                    finalQuizMeta?.passed
+                    ?? (quizId && completedIds.has(quizId) && typeof quizScore === "number" && quizScore >= quizPassing)
+                  )
+                : Boolean(quizId && completedIds.has(quizId));
               return (
                 <div className="learning-item-card" key={keyOf(quiz, index, "quiz")}>
                   <div className="learning-item-card__top">
-                    <span className="learning-item-card__type">Quiz</span>
-                    <span className="learning-item-card__duration">{listOf(quiz?.questions).length || quizzes.length} Q</span>
+                    <span className="learning-item-card__type">{isSkillLevelQuiz ? "Final Quiz" : "Quiz"}</span>
+                    <span className="learning-item-card__duration">
+                      {listOf(quiz?.questions).length || quizzes.length} Q · Pass: {quizPassing}%
+                    </span>
                   </div>
                   <h4>{titleOf(quiz)}</h4>
-                  <p>{descriptionOf(quiz) || "Check your understanding and reinforce key ideas."}</p>
-                  <div className="learning-item-card__footer">
-                    <span className={`status ${completed ? "status--done" : "status--pending"}`}>
-                      {completed ? (typeof quizScore === "number" ? `Completed (${quizScore}%)` : "Completed") : "Not started"}
-                    </span>
-                    <button
-                      type="button"
-                      className="mini-button"
-                      disabled={!quizId}
-                      onClick={() => onOpenActivity({
-                        skillId,
-                        objectiveId: quiz?.objective_id || "",
-                        activityId: quizId,
-                        activity: { ...quiz, type: "quiz" },
-                        itemType: "quiz",
-                        quizScore,
-                      })}
-                    >
-                      {completed ? "Review / Retake" : "Start quiz"}
-                    </button>
-                  </div>
+                  <p>{quiz?.instructions || descriptionOf(quiz) || "Check your understanding and reinforce key ideas."}</p>
+                  {!quizUnlocked ? (
+                    <p className="status status--pending" role="status">
+                      Complete all required objectives in this skill to unlock
+                      {/*{uncompletedRequiredObjectives.length > 0
+                        ? ` (${uncompletedRequiredObjectives.length} remaining).`
+                        : "."}*/}
+                    </p>
+                  ) : (
+                    <div className="learning-item-card__footer">
+                      <span className={`status ${completed ? "status--done" : "status--pending"}`}>
+                        {completed
+                          ? `Passed (${quizScore ?? quizPassing}%)`
+                          : typeof quizScore === "number"
+                            ? `Last attempt: ${quizScore}% (Need ${quizPassing}%)`
+                            : "Unlocked"}
+                      </span>
+                      <button
+                        type="button"
+                        className="mini-button"
+                        disabled={!quizId}
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: quiz?.objective_id || "",
+                          activityId: quizId,
+                          activity: { ...quiz, id: quizId, type: "quiz" },
+                          itemType: "quiz",
+                          quizScore,
+                        })}
+                      >
+                        {completed ? "Review / Retake" : typeof quizScore === "number" ? "Retry quiz" : "Start quiz"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             }) : <p className="empty-state">No quiz is available for this skill yet.</p>}
@@ -1124,7 +1175,7 @@ const ContentPage = () => {
 
       if (isQuiz) {
         const questionsCount = Array.isArray(modalState.activity?.questions) ? modalState.activity.questions.length : 0;
-        const passingScore = saved?.passing_score ?? modalState.activity?.passing_score ?? 90;
+        const passingScore = saved?.passing_score ?? modalState.activity?.passing_score ?? 80;
         return {
           ok: true,
           quizResult: {
@@ -1133,6 +1184,8 @@ const ContentPage = () => {
             score: saved?.quiz_score ?? saved?.score ?? 0,
             passingScore,
             completed: saved?.quiz_passed === true,
+            skillCompleted: saved?.skill_completed === true,
+            isSkillQuiz: Boolean(saved?.final_quiz),
             objectiveCompleted: saved?.objective_completed === true,
             completedObjective: saved?.completed_objective,
             nextObjective: saved?.next_incomplete_objective,
