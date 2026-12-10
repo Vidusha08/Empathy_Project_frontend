@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pause Before You Post – Drag and Drop — Skill 2 Video-Based Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-soft: #ecfdf5;
+      --text: #1e293b;
+      --muted: #64748b;
+      --ok: #166534;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(30, 41, 59, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #a7f3d0;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .question-list {
+      display: grid;
+      gap: 18px;
+    }
+    .question-block {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: var(--surface);
+    }
+    .question-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+    .options-pool {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: var(--surface-muted);
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+    }
+    .chip {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+      cursor: grab;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+    }
+    .drop-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fafafa;
+      cursor: pointer;
+    }
+    .drop-zone.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone.correct { background: var(--ok-bg); border-style: solid; border-color: #b7e2c9; }
+    .drop-zone.incorrect { background: var(--err-bg); border-style: solid; border-color: #f0c0c0; }
+    .zone-hint { font-size: 13px; color: var(--muted); }
+    .placed-text { font-size: 14px; font-weight: 500; }
+    .remove-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover { color: var(--err); background: rgba(180, 60, 60, 0.08); }
+    .explanation {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--ok);
+    }
+    .explanation.err { color: var(--err); }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: var(--surface-muted); color: var(--text); border: 1px solid var(--border); }
+    .summary {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .summary.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .summary.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 2 · Video-Based Activity · ~5 minutes</span>
+    <h1>Pause Before You Post – Drag and Drop</h1>
+    <p class="subtitle">
+      After watching the <strong>Pause Before You Post</strong> reel, drag the correct answer (or click an option, then click the answer box) for each question.
+    </p>
+
+    <div id="questions" class="question-list"></div>
+
+    <div class="actions">
+      <button id="checkBtn" class="btn btn-primary" disabled>Check Answers</button>
+      <button id="resetBtn" class="btn btn-secondary" type="button">Reset</button>
+    </div>
+    <div id="summary" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const QUESTIONS = [
+      {
+        id: "q1",
+        question: "Q1. Which part of the reel shows heedfulness?",
+        options: [
+          { id: "A", text: "A) Nimali types a calm comment" },
+          { id: "B", text: "B) Her thumb freezes because she notices the danger of the comment" },
+          { id: "C", text: "C) She puts her phone away for the day" },
+          { id: "D", text: "D) She deletes the meme" }
+        ],
+        correct: "B",
+        explanation: "Heedfulness is the moment of noticing that your words could cause harm, before you act."
+      },
+      {
+        id: "q2",
+        question: 'Q2. When Nimali thinks of "Kindness. Respect.", she is practising:',
+        options: [
+          { id: "A", text: "A) Awareness" },
+          { id: "B", text: "B) Heedfulness" },
+          { id: "C", text: "C) Mindfulness" },
+          { id: "D", text: "D) Attention stability" }
+        ],
+        correct: "C",
+        explanation: "She is bringing her value to mind, which is how SEEK defines mindfulness."
+      },
+      {
+        id: "q3",
+        question: "Q3. Why does she re-read each word while typing the new comment?",
+        options: [
+          { id: "A", text: "A) To correct spelling" },
+          { id: "B", text: "B) To practise awareness of what she is saying in the present moment" },
+          { id: "C", text: "C) To copy another comment" },
+          { id: "D", text: "D) To make it longer" }
+        ],
+        correct: "B",
+        explanation: "Even with heedfulness and mindfulness, we can still cause harm if we are not aware of what we are saying right now."
+      }
+    ];
+
+    const placements = {};
+    let activeDrag = null; // { qid, optId }
+    let submitted = false;
+
+    const questionsEl = document.getElementById("questions");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryEl = document.getElementById("summary");
+
+    function place(qid, optId) {
+      if (submitted || !qid || !optId) return;
+      placements[qid] = optId;
+      activeDrag = null;
+      render();
+    }
+
+    function render() {
+      questionsEl.innerHTML = "";
+
+      QUESTIONS.forEach((q) => {
+        const block = document.createElement("div");
+        block.className = "question-block";
+
+        const title = document.createElement("div");
+        title.className = "question-title";
+        title.textContent = q.question;
+        block.appendChild(title);
+
+        const chosenId = placements[q.id];
+        const chosenOpt = q.options.find((o) => o.id === chosenId) || null;
+        const isCorrect = chosenId === q.correct;
+
+        const pool = document.createElement("div");
+        pool.className = "options-pool";
+        q.options.forEach((opt) => {
+          if (opt.id === chosenId) return;
+          const chip = document.createElement("div");
+          const isSelected = activeDrag && activeDrag.qid === q.id && activeDrag.optId === opt.id;
+          chip.className = "chip" + (isSelected ? " selected" : "");
+          chip.textContent = opt.text;
+          chip.draggable = !submitted;
+          chip.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", JSON.stringify({ qid: q.id, optId: opt.id }));
+            activeDrag = { qid: q.id, optId: opt.id };
+          });
+          chip.addEventListener("click", () => {
+            if (submitted) return;
+            activeDrag = isSelected ? null : { qid: q.id, optId: opt.id };
+            render();
+          });
+          pool.appendChild(chip);
+        });
+        block.appendChild(pool);
+
+        const zone = document.createElement("div");
+        zone.className = "drop-zone" + (submitted ? (isCorrect ? " correct" : " incorrect") : "");
+        zone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!submitted) zone.classList.add("drag-over");
+        });
+        zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+        zone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          zone.classList.remove("drag-over");
+          let payload = activeDrag;
+          try {
+            const raw = e.dataTransfer.getData("text/plain");
+            if (raw) payload = JSON.parse(raw);
+          } catch {}
+          if (payload && payload.qid === q.id) {
+            place(q.id, payload.optId);
+          }
+        });
+        zone.addEventListener("click", () => {
+          if (activeDrag && activeDrag.qid === q.id) {
+            place(q.id, activeDrag.optId);
+          }
+        });
+
+        if (!chosenOpt) {
+          const hint = document.createElement("span");
+          hint.className = "zone-hint";
+          hint.textContent = "Drop or click an option here to answer";
+          zone.appendChild(hint);
+        } else {
+          const text = document.createElement("span");
+          text.className = "placed-text";
+          text.textContent = chosenOpt.text;
+          zone.appendChild(text);
+
+          if (!submitted) {
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "remove-btn";
+            rm.textContent = "Remove";
+            rm.addEventListener("click", (e) => {
+              e.stopPropagation();
+              delete placements[q.id];
+              render();
+            });
+            zone.appendChild(rm);
+          }
+        }
+        block.appendChild(zone);
+
+        if (submitted) {
+          const exp = document.createElement("div");
+          exp.className = "explanation" + (isCorrect ? "" : " err");
+          exp.textContent = isCorrect
+            ? `✓ ${q.explanation}`
+            : `✕ Not quite. Try again after clicking Reset.`;
+          block.appendChild(exp);
+        }
+
+        questionsEl.appendChild(block);
+      });
+
+      checkBtn.disabled = Object.keys(placements).length !== QUESTIONS.length || submitted;
+
+      if (submitted) {
+        const allOk = QUESTIONS.every((q) => placements[q.id] === q.correct);
+        summaryEl.className = "summary " + (allOk ? "ok" : "err");
+        summaryEl.textContent = allOk
+          ? "Excellent! You answered all three Pause Before You Post questions correctly."
+          : "Not quite—review your answers above and click Reset to try again.";
+        if (allOk && window.parent !== window) {
+          window.parent.postMessage(
+            { type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Video-Based_Activity_02_01" },
+            window.location.origin,
+          );
+        }
+      } else {
+        summaryEl.className = "";
+        summaryEl.textContent = "";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      for (const k of Object.keys(placements)) delete placements[k];
+      activeDrag = null;
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

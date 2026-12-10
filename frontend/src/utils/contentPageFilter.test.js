@@ -82,7 +82,6 @@ const REMOVED_IDS = [
   "video_07_01", "video_07_02", "video_07_03", "video_07_04", "video_07_05", "video_07_06",
   "reflection_07_01", "reflection_07_02", "reflection_07_03",
   "q_07_01_01", "q_07_02_01",
-  "q_08_01_01", "q_08_02_01",
 ];
 
 test("filterContentPageSkill hides all listed IDs and duplicates while preserving unlisted content", () => {
@@ -110,16 +109,23 @@ test("filterContentPageSkill hides all listed IDs and duplicates while preservin
     assert.ok((beforeCounts[id] || 0) >= 1, `Expected ${id} to exist before filtering`);
   }
 
-  // Verify unlisted items remain visible
-  assert.equal(afterSet.has("quiz_08_02"), true);
-  assert.equal(afterSet.has("q_08_02_p64"), true);
-  assert.equal(afterSet.has("activity_08_02"), true);
-  assert.equal(afterSet.has("activity_08_03"), true);
-  assert.equal(afterSet.has("reflection_03_03"), true);
-  assert.equal(afterSet.has("reflection_04_03"), true);
-  assert.equal(afterSet.has("reflection_05_05"), true);
-  assert.equal(afterSet.has("reflection_06_03"), true);
-  assert.equal(afterSet.has("reflection_07_04"), true);
+  // Verify unlisted activities & quizzes remain visible, while reflections/grounding/tracking are hidden for Skills 1-7
+  assert.equal(afterSet.has("Video-Based_Activity_08_02"), true);
+  assert.equal(afterSet.has("Video-Based_Activity_08_03"), true);
+  assert.equal(afterSet.has("reflection_08_01"), true);
+  assert.equal(afterSet.has("grounding_08_01"), true);
+  assert.equal(afterSet.has("activity_01_05_viva_bodymap"), true);
+  assert.equal(afterSet.has("video_01_01"), true);
+  assert.equal(afterSet.has("video_08_01"), true);
+  assert.equal(afterSet.has("activity_01_04"), false);
+  assert.equal(afterSet.has("activity_01_07_tracking"), false);
+  assert.equal(afterSet.has("activity_02_01"), false);
+  assert.equal(afterSet.has("activity_02_02"), false);
+  assert.equal(afterSet.has("reflection_03_03"), false);
+  assert.equal(afterSet.has("reflection_04_03"), false);
+  assert.equal(afterSet.has("reflection_05_05"), false);
+  assert.equal(afterSet.has("reflection_06_03"), false);
+  assert.equal(afterSet.has("reflection_07_04"), false);
 
   // Log duplicate counts removed
   const duplicates = Object.entries(beforeCounts)
@@ -129,10 +135,9 @@ test("filterContentPageSkill hides all listed IDs and duplicates while preservin
 
   // Verify filterQuizItem directly
   assert.equal(filterQuizItem({ item_id: "quiz_03_01", questions: [{ question_id: "q_03_01_01" }] }), null);
-  assert.equal(filterQuizItem({ item_id: "quiz_08_01", questions: [{ question_id: "q_08_01_01" }] }), null);
   const partialQuiz = filterQuizItem({
-    item_id: "quiz_08_02",
-    questions: [{ question_id: "q_08_02_01" }, { question_id: "q_08_02_02" }],
+    item_id: "quiz_05_01",
+    questions: [{ question_id: "q_05_01_01" }, { question_id: "q_05_01_02" }],
   });
-  assert.deepEqual(partialQuiz.questions.map((q) => q.question_id), ["q_08_02_02"]);
+  assert.deepEqual(partialQuiz.questions.map((q) => q.question_id), ["q_05_01_02"]);
 });

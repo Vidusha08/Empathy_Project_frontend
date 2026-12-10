@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activity 1 – Drag and Drop — Skill 8 Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #c17f59;
+      --accent-dark: #a66541;
+      --accent-soft: #fdf4ee;
+      --text: #2d2620;
+      --muted: #6e6259;
+      --ok: #1f7a4c;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #f0d7c7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .pool {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--surface-muted);
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+    }
+    .pool-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .chip {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      cursor: grab;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 3px rgba(193, 127, 89, 0.18);
+    }
+    .zones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .zone {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+    }
+    .zone.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+    .zone.correct { background: var(--ok-bg); border-color: #b7e2c9; }
+    .zone.incorrect { background: var(--err-bg); border-color: #f0c0c0; }
+    .zone-title { font-weight: 700; font-size: 15px; color: var(--accent-dark); }
+    .zone-hint { font-size: 12.5px; color: var(--muted); }
+    .placed {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13.5px;
+    }
+    .remove-btn {
+      margin-top: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .remove-btn:hover { background: rgba(0,0,0,0.06); color: var(--text); }
+    .actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .summary {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .summary.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .summary.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 8 · Objective 4 · Video-Based Activity · ~5 minutes</span>
+    <h1>Activity 1 – Drag and Drop</h1>
+    <p class="subtitle">Drag each statement and match it with the correct component of compassion (or click a statement, then click a component).</p>
+
+    <div class="pool" id="pool"></div>
+    <div class="zones" id="zones"></div>
+
+    <div class="actions">
+      <button class="primary" id="checkBtn" disabled>Check Answers</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="summary"></div>
+  </div>
+
+  <script>
+    const COMPONENTS = [
+      "Noticing suffering",
+      "Empathic concern",
+      "Sense of agency"
+    ];
+
+    const STATEMENTS = [
+      {
+        id: "stmt_1",
+        text: "You've missed three lectures. What's happening?",
+        correct_component: "Noticing suffering"
+      },
+      {
+        id: "stmt_2",
+        text: "I'm sorry, Kasun. That's heavy.",
+        correct_component: "Empathic concern"
+      },
+      {
+        id: "stmt_3",
+        text: "I can sit with you for an hour... Do you want me to come with you?",
+        correct_component: "Sense of agency"
+      }
+    ];
+
+    const placements = {}; // component -> statementId
+    let activeId = null;
+    let submitted = false;
+
+    const poolEl = document.getElementById("pool");
+    const zonesEl = document.getElementById("zones");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryEl = document.getElementById("summary");
+
+    const byId = Object.fromEntries(STATEMENTS.map((s) => [s.id, s]));
+
+    function place(statementId, component) {
+      if (submitted || !statementId) return;
+      for (const [comp, sid] of Object.entries(placements)) {
+        if (sid === statementId) delete placements[comp];
+      }
+      placements[component] = statementId;
+      activeId = null;
+      render();
+    }
+
+    function render() {
+      const placedIds = new Set(Object.values(placements));
+      const unplaced = STATEMENTS.filter((s) => !placedIds.has(s.id));
+
+      poolEl.innerHTML = '<div class="pool-label">Statements</div>';
+      if (unplaced.length === 0) {
+        const msg = document.createElement("div");
+        msg.className = "zone-hint";
+        msg.textContent = "All statements matched. Click 'Check Answers' below.";
+        poolEl.appendChild(msg);
+      } else {
+        unplaced.forEach((s) => {
+          const el = document.createElement("div");
+          el.className = "chip" + (activeId === s.id ? " selected" : "");
+          el.textContent = `"${s.text}"`;
+          el.draggable = !submitted;
+          el.addEventListener("dragstart", (e) => {
+            e.dataTransfer.setData("text/plain", s.id);
+            activeId = s.id;
+          });
+          el.addEventListener("click", () => {
+            if (submitted) return;
+            activeId = activeId === s.id ? null : s.id;
+            render();
+          });
+          poolEl.appendChild(el);
+        });
+      }
+
+      zonesEl.innerHTML = "";
+      COMPONENTS.forEach((comp) => {
+        const sid = placements[comp];
+        const stmt = sid ? byId[sid] : null;
+        const isCorrect = stmt ? stmt.correct_component === comp : false;
+
+        const zEl = document.createElement("div");
+        zEl.className = "zone" + (submitted ? (isCorrect ? " correct" : " incorrect") : "");
+        zEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!submitted) zEl.classList.add("drag-over");
+        });
+        zEl.addEventListener("dragleave", () => zEl.classList.remove("drag-over"));
+        zEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          zEl.classList.remove("drag-over");
+          const id = e.dataTransfer.getData("text/plain") || activeId;
+          place(id, comp);
+        });
+        zEl.addEventListener("click", () => {
+          if (activeId) place(activeId, comp);
+        });
+
+        const title = document.createElement("div");
+        title.className = "zone-title";
+        title.textContent = comp;
+        zEl.appendChild(title);
+
+        if (!stmt) {
+          const hint = document.createElement("div");
+          hint.className = "zone-hint";
+          hint.textContent = "Drop or click here to match";
+          zEl.appendChild(hint);
+        } else {
+          const p = document.createElement("div");
+          p.className = "placed";
+          p.textContent = `"${stmt.text}"`;
+          zEl.appendChild(p);
+          if (!submitted) {
+            const rm = document.createElement("button");
+            rm.className = "remove-btn";
+            rm.textContent = "Remove";
+            rm.addEventListener("click", (e) => {
+              e.stopPropagation();
+              delete placements[comp];
+              render();
+            });
+            zEl.appendChild(rm);
+          } else {
+            const fb = document.createElement("div");
+            fb.className = "zone-hint";
+            fb.textContent = isCorrect ? "✓ Correct match" : `✕ Expected: ${stmt.correct_component}`;
+            zEl.appendChild(fb);
+          }
+        }
+        zonesEl.appendChild(zEl);
+      });
+
+      checkBtn.disabled = Object.keys(placements).length !== STATEMENTS.length || submitted;
+
+      if (submitted) {
+        const allOk = COMPONENTS.every((c) => byId[placements[c]]?.correct_component === c);
+        summaryEl.className = "summary " + (allOk ? "ok" : "err");
+        summaryEl.textContent = allOk
+          ? "Excellent! You matched all three components of compassion."
+          : "Not quite—review the matches above and click Reset to try again.";
+        if (allOk && window.parent !== window) {
+          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Video-Based_Activity_08_02" }, "*");
+        }
+      } else {
+        summaryEl.className = "";
+        summaryEl.textContent = "";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.keys(placements).forEach((k) => delete placements[k]);
+      activeId = null;
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

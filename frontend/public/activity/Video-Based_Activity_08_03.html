@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activity 2 – Multiple Choice Question — Skill 8 Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #c17f59;
+      --accent-dark: #a66541;
+      --accent-soft: #fdf4ee;
+      --text: #2d2620;
+      --muted: #6e6259;
+      --ok: #1f7a4c;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #f0d7c7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .question {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 16px;
+    }
+    .options { display: grid; gap: 10px; }
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      font-size: 14.5px;
+    }
+    .option:hover:not(:disabled) { border-color: var(--accent); }
+    .option.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .option.correct { border-color: #b7e2c9; background: var(--ok-bg); color: var(--ok); }
+    .option.incorrect { border-color: #f0c0c0; background: var(--err-bg); color: var(--err); }
+    .opt-id { font-weight: 700; min-width: 20px; }
+    .actions { margin-top: 18px; display: flex; gap: 10px; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .feedback {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .feedback.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .feedback.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 8 · Objective 3 · Video-Based Activity · ~5 minutes</span>
+    <h1>Activity 2 – Multiple Choice Question</h1>
+    <p class="question">Tharushi's thought at the beginning, "I feel guilty saying no," is an example of:</p>
+
+    <div class="options" id="options"></div>
+
+    <div class="actions">
+      <button class="primary" id="submitBtn" disabled>Submit Answer</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="feedback"></div>
+  </div>
+
+  <script>
+    const OPTIONS = [
+      { id: "A", text: "A reason to give in" },
+      { id: "B", text: "Noticing a feeling without letting it decide the action" },
+      { id: "C", text: "Proof she is unkind" },
+      { id: "D", text: "Empathic distress" }
+    ];
+    const CORRECT = "B";
+    const FEEDBACK = {
+      correct: "Correct! Tharushi notices the guilt, then chooses a response aligned with her values.",
+      incorrect: "Not quite. Noticing a feeling like guilt does not mean we must give in—it lets us choose a response from our values."
+    };
+
+    let selected = null;
+    let submitted = false;
+
+    const optionsEl = document.getElementById("options");
+    const submitBtn = document.getElementById("submitBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const feedbackEl = document.getElementById("feedback");
+
+    function render() {
+      optionsEl.innerHTML = "";
+      OPTIONS.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        let cls = "option";
+        if (submitted) {
+          if (opt.id === CORRECT) cls += " correct";
+          else if (opt.id === selected) cls += " incorrect";
+        } else if (opt.id === selected) {
+          cls += " selected";
+        }
+        btn.className = cls;
+        btn.disabled = submitted;
+        btn.innerHTML = `<span class="opt-id">${opt.id}.</span><span>${opt.text}</span>`;
+        btn.addEventListener("click", () => {
+          if (submitted) return;
+          selected = opt.id;
+          render();
+        });
+        optionsEl.appendChild(btn);
+      });
+
+      submitBtn.disabled = !selected || submitted;
+
+      if (submitted) {
+        const ok = selected === CORRECT;
+        feedbackEl.className = "feedback " + (ok ? "ok" : "err");
+        feedbackEl.textContent = ok ? FEEDBACK.correct : FEEDBACK.incorrect;
+        if (ok && window.parent !== window) {
+          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Video-Based_Activity_08_03" }, "*");
+        }
+      } else {
+        feedbackEl.className = "";
+        feedbackEl.textContent = "";
+      }
+    }
+
+    submitBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      selected = null;
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
