@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_SENSATION_CATEGORIES,
   getGuidedPracticeValidation,
@@ -287,11 +287,19 @@ export function MultiBucketDragDropActivity({ activity, completed, completing, o
   const [activeId, setActiveId] = useState(null);
   const [submitted, setSubmitted] = useState(false);
 
+  const isItemCorrect = (item, bucket) => {
+    if (selfCategorize) return true;
+    if (Array.isArray(item.accepted_buckets) && item.accepted_buckets.length > 0) {
+      return item.accepted_buckets.includes(bucket);
+    }
+    return item.correct_bucket === bucket;
+  };
+
   const placedCount = items.filter((item) => placements[item.id]).length;
   const allPlaced = items.length > 0 && placedCount === items.length;
   const correctCount = selfCategorize
     ? placedCount
-    : items.filter((item) => placements[item.id] === item.correct_bucket).length;
+    : items.filter((item) => isItemCorrect(item, placements[item.id])).length;
   const allCorrect = allPlaced && (selfCategorize || correctCount === items.length);
 
   const placeItem = (itemId, bucket) => {
@@ -358,7 +366,10 @@ export function MultiBucketDragDropActivity({ activity, completed, completing, o
               {items
                 .filter((item) => placements[item.id] === bucket)
                 .map((item) => {
-                  const isRight = selfCategorize || item.correct_bucket === bucket;
+                  const isRight = isItemCorrect(item, bucket);
+                  const expectedLabel = Array.isArray(item.accepted_buckets) && item.accepted_buckets.length > 0
+                    ? item.accepted_buckets.join(" / ")
+                    : item.correct_bucket;
                   return (
                     <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                       <button
@@ -371,7 +382,7 @@ export function MultiBucketDragDropActivity({ activity, completed, completing, o
                       </button>
                       {submitted && item.reason && (
                         <small style={{ color: isRight ? "#166534" : "#991b1b" }}>
-                          {isRight ? "✓ " : `✗ (${item.correct_bucket}) `}
+                          {isRight ? "✓ " : `✗ (${expectedLabel}) `}
                           {item.reason}
                         </small>
                       )}
@@ -844,7 +855,40 @@ export function InteractiveDialogueActivity({ activity, completed, completing, o
 
 export function StructuredPromptsActivity({ activity, completed, completing, onComplete }) {
   const prompts = listOf(activity.prompts);
+  const materials = listOf(activity.materials);
+  const steps = listOf(activity.steps);
+  const rounds = activity?.timer?.enabled ? listOf(activity?.timer?.rounds) : [];
   const [responses, setResponses] = useState({});
+  const [activeRoundIdx, setActiveRoundIdx] = useState(0);
+  const currentRound = rounds[activeRoundIdx] || null;
+  const initialSeconds = Number(currentRound?.duration_seconds) || 90;
+  const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  useEffect(() => {
+    setTimerRunning(false);
+    setSecondsLeft(Number(rounds[activeRoundIdx]?.duration_seconds) || 90);
+  }, [activeRoundIdx, activity?.item_id]);
+
+  useEffect(() => {
+    if (!timerRunning) return undefined;
+    const id = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [timerRunning]);
+
+  const formatTime = (secs) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  };
 
   const allFilled = prompts.length > 0 && prompts.every((_, i) => Boolean((responses[i] || "").trim()));
 
@@ -856,6 +900,73 @@ export function StructuredPromptsActivity({ activity, completed, completing, onC
   return (
     <div className="sensation-activity">
       <p className="sensation-activity__instructions">{activity.instructions}</p>
+
+      {materials.length > 0 && (
+        <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0", marginBottom: "10px" }}>
+          <strong style={{ fontSize: "0.85rem" }}>Materials:</strong>{" "}
+          <span style={{ fontSize: "0.85rem" }}>{materials.join(", ")}</span>
+        </div>
+      )}
+
+      {rounds.length > 0 && !completed && (
+        <div style={{ padding: "12px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #bbf7d0", marginBottom: "12px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
+            {rounds.map((r, rIdx) => (
+              <button
+                key={r.round || rIdx}
+                type="button"
+                className="mini-button"
+                style={{
+                  background: activeRoundIdx === rIdx ? "#059669" : "#ffffff",
+                  color: activeRoundIdx === rIdx ? "#ffffff" : "#065f46",
+                  border: "1px solid #a7f3d0",
+                }}
+                onClick={() => setActiveRoundIdx(rIdx)}
+              >
+                Round {r.round || rIdx + 1}: {r.title}
+              </button>
+            ))}
+          </div>
+          {currentRound?.instruction && (
+            <p style={{ fontSize: "0.88rem", margin: "0 0 10px", color: "#064e3b" }}>{currentRound.instruction}</p>
+          )}
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "1.25rem", fontWeight: 700, fontVariantNumeric: "tabular-nums", color: secondsLeft === 0 ? "#b91c1c" : "#065f46" }}>
+              {formatTime(secondsLeft)}
+            </span>
+            <button
+              type="button"
+              className="mini-button"
+              onClick={() => {
+                if (secondsLeft === 0) setSecondsLeft(initialSeconds);
+                setTimerRunning((prev) => !prev);
+              }}
+            >
+              {timerRunning ? "Pause Timer" : secondsLeft === 0 ? "Restart Timer" : "Start Timer"}
+            </button>
+            <button
+              type="button"
+              className="mini-button"
+              style={{ background: "#ffffff", color: "#334155", border: "1px solid #cbd5e1" }}
+              onClick={() => {
+                setTimerRunning(false);
+                setSecondsLeft(initialSeconds);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      )}
+
+      {steps.length > 0 && !completed && (
+        <ol style={{ margin: "0 0 12px", paddingLeft: "20px", fontSize: "0.88rem", display: "flex", flexDirection: "column", gap: "4px", color: "#334155" }}>
+          {steps.map((step, sIdx) => (
+            <li key={sIdx}>{step}</li>
+          ))}
+        </ol>
+      )}
+
       {!completed &&
         prompts.map((promptText, idx) => (
           <div key={idx} className="sensation-activity__reflection">
@@ -880,6 +991,213 @@ export function StructuredPromptsActivity({ activity, completed, completing, onC
           >
             {completing ? "Saving..." : "Submit Activity"}
           </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function MatchingPairsActivity({ activity, completed, completing, onComplete }) {
+  const pairs = listOf(activity.pairs);
+  const [selectedTermId, setSelectedTermId] = useState(null);
+  const [matches, setMatches] = useState({});
+  const [checked, setChecked] = useState(false);
+
+  const shuffledMeanings = useMemo(() => {
+    const items = pairs.map((p, idx) => ({
+      pairId: p.pair_id || `pair-${idx}`,
+      meaning: p.correct_meaning,
+    }));
+    // Deterministic shuffle by meaning text length & char code so order is mixed without Math.random in render
+    return [...items].sort((a, b) => a.meaning.localeCompare(b.meaning));
+  }, [pairs]);
+
+  const placedTermIds = new Set(Object.values(matches));
+  const unplacedPairs = pairs.filter((p, idx) => !placedTermIds.has(p.pair_id || `pair-${idx}`));
+  const allMatched = pairs.length > 0 && Object.keys(matches).length === pairs.length;
+
+  const correctCount = pairs.filter((p, idx) => {
+    const pid = p.pair_id || `pair-${idx}`;
+    return matches[pid] === pid;
+  }).length;
+  const allCorrect = allMatched && correctCount === pairs.length;
+
+  const assignTerm = (targetPairId, termPairId) => {
+    if (!termPairId || completed) return;
+    setChecked(false);
+    setMatches((prev) => {
+      const next = { ...prev };
+      for (const [key, val] of Object.entries(next)) {
+        if (val === termPairId) {
+          delete next[key];
+        }
+      }
+      next[targetPairId] = termPairId;
+      return next;
+    });
+    setSelectedTermId(null);
+  };
+
+  const clearTarget = (targetPairId) => {
+    if (completed) return;
+    setChecked(false);
+    setMatches((prev) => {
+      const next = { ...prev };
+      delete next[targetPairId];
+      return next;
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!allCorrect || completed || completing) return;
+    await onComplete(idOf(activity), "activity", {
+      matches,
+      score: correctCount,
+      total: pairs.length,
+    });
+  };
+
+  return (
+    <div className="sensation-activity">
+      <p className="sensation-activity__instructions">{activity.instructions}</p>
+
+      {!completed && (
+        <div style={{ marginBottom: "12px" }}>
+          <p style={{ fontSize: "0.82rem", color: "#475569", marginBottom: "6px" }}>
+            Drag a term onto its matching meaning, or click a term and then click a meaning box:
+          </p>
+          <div className="sensation-activity__items" aria-label="Terms to match">
+            {unplacedPairs.map((p, idx) => {
+              const pid = p.pair_id || `pair-${idx}`;
+              const isSelected = selectedTermId === pid;
+              return (
+                <button
+                  key={pid}
+                  type="button"
+                  className={`sensation-card ${isSelected ? "is-dragging" : ""}`}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("text/plain", pid);
+                    setSelectedTermId(pid);
+                  }}
+                  onDragEnd={() => setSelectedTermId(null)}
+                  onClick={() => setSelectedTermId((cur) => (cur === pid ? null : pid))}
+                  aria-pressed={isSelected}
+                >
+                  {p.term}
+                </button>
+              );
+            })}
+            {unplacedPairs.length === 0 && (
+              <span style={{ fontSize: "0.85rem", color: "#059669", fontWeight: 500 }}>
+                All terms placed! Check your matches below.
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "12px" }}>
+        {shuffledMeanings.map(({ pairId, meaning }) => {
+          const assignedTermId = matches[pairId];
+          const assignedPair = pairs.find((p, idx) => (p.pair_id || `pair-${idx}`) === assignedTermId);
+          const isMatchCorrect = checked && assignedTermId === pairId;
+          const isMatchWrong = checked && assignedTermId && assignedTermId !== pairId;
+
+          return (
+            <div
+              key={pairId}
+              className={`sensation-drop-zone ${selectedTermId ? "is-ready" : ""}`}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                padding: "10px 12px",
+                borderColor: isMatchCorrect ? "#10b981" : isMatchWrong ? "#ef4444" : undefined,
+                background: isMatchCorrect ? "#ecfdf5" : isMatchWrong ? "#fef2f2" : undefined,
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const droppedId = e.dataTransfer.getData("text/plain") || selectedTermId;
+                assignTerm(pairId, droppedId);
+              }}
+              onClick={() => {
+                if (selectedTermId && !completed) {
+                  assignTerm(pairId, selectedTermId);
+                }
+              }}
+            >
+              <span style={{ fontSize: "0.88rem", color: "#1e293b", flex: 1 }}>{meaning}</span>
+              <div style={{ minWidth: "150px", display: "flex", justifyContent: "flex-end" }}>
+                {assignedPair ? (
+                  <button
+                    type="button"
+                    className="sensation-card sensation-card--placed"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clearTarget(pairId);
+                    }}
+                    title="Click to remove"
+                  >
+                    {assignedPair.term} ×
+                  </button>
+                ) : (
+                  <span className="sensation-drop-zone__hint">Drop term here</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {checked && !completed && (
+        <div
+          role="status"
+          style={{
+            padding: "8px 12px",
+            borderRadius: "10px",
+            marginBottom: "10px",
+            fontSize: "0.88rem",
+            background: allCorrect ? "#ecfdf5" : "#fffbeb",
+            border: `1px solid ${allCorrect ? "#a7f3d0" : "#fde68a"}`,
+            color: allCorrect ? "#065f46" : "#92400e",
+          }}
+        >
+          {allCorrect
+            ? `All ${pairs.length} matches are correct! Click Submit Activity to save your progress.`
+            : `${correctCount} of ${pairs.length} correct. Click any mismatched term to adjust and check again.`}
+        </div>
+      )}
+
+      <div className="sensation-activity__completion">
+        <span>
+          {completed
+            ? "Activity completed"
+            : `${Object.keys(matches).length} of ${pairs.length} matched`}
+        </span>
+        {!completed && (
+          <div style={{ display: "flex", gap: "8px" }}>
+            {!allCorrect && (
+              <button
+                type="button"
+                className="mini-button"
+                disabled={!allMatched}
+                onClick={() => setChecked(true)}
+              >
+                Check Matches
+              </button>
+            )}
+            <button
+              type="button"
+              className="mini-button"
+              onClick={handleSubmit}
+              disabled={!allCorrect || completing}
+            >
+              {completing ? "Saving..." : "Submit Activity"}
+            </button>
+          </div>
         )}
       </div>
     </div>

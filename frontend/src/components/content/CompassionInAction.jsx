@@ -11,9 +11,11 @@ import {
 import "./CompassionInAction.css";
 
 export const SKILL8_HTML_ACTIVITY_IDS = new Set([
+  "activity_01_04_choose_regulation_tool",
   "Video-Based_Activity_02_01",
   "activity_02_03_sorting",
   "activity_02_04_late_assignment",
+  "activity_05_02",
   "activity_08_02_thinking_traps",
   "Video-Based_Activity_08_02",
   "Video-Based_Activity_08_03",
@@ -22,7 +24,9 @@ export const SKILL8_HTML_ACTIVITY_IDS = new Set([
 ]);
 
 const HTML_ACTIVITY_SRC_BY_ID = {
+  activity_01_04_choose_regulation_tool: "/Lumi/skill_01/activity_01_04.html",
   activity_02_03_sorting: "/Lumi/skill_02/activity_02_01.html",
+  activity_05_02: "/Lumi/skill_05/activity_05_01.html",
 };
 
 export function Skill8HtmlActivityFrame({

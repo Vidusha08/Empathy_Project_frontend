@@ -13,6 +13,7 @@ import {
   BodyMapSensationActivity,
   GuidedPracticeStepsActivity,
   InteractiveDialogueActivity,
+  MatchingPairsActivity,
   MultiBucketDragDropActivity,
   ScenarioChoiceActivity,
   SensationActivity,
@@ -69,6 +70,7 @@ function ActivityPopupModalContent({
     "body_map_sensation",
     "sensation_drag_drop",
     "multi_bucket_drag_drop",
+    "matching_pairs",
     "compassion_drag_drop",
     "interactive_dialogue",
     "guided_practice_steps",
@@ -290,6 +292,8 @@ function ActivityPopupModalContent({
         return <SensationActivity {...commonProps} />;
       case "multi_bucket_drag_drop":
         return <MultiBucketDragDropActivity {...commonProps} />;
+      case "matching_pairs":
+        return <MatchingPairsActivity {...commonProps} />;
       case "compassion_drag_drop":
         return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
       case "scenario_choice":

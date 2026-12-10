@@ -99,6 +99,7 @@ export function detectActivityRendererType(activity) {
   const hasStatementsAndComponents = Array.isArray(activity.statements) && activity.statements.length > 0
     && Array.isArray(activity.components) && activity.components.length > 0;
   const hasDialogueLines = Array.isArray(activity.dialogue_lines) && activity.dialogue_lines.length > 0;
+  const hasPairs = Array.isArray(activity.pairs) && activity.pairs.length > 0;
   const hasSteps = Array.isArray(activity.steps) && activity.steps.length > 0;
   const hasPrompts = Array.isArray(activity.prompts) && activity.prompts.length > 0;
 
@@ -110,6 +111,9 @@ export function detectActivityRendererType(activity) {
   }
   if (mode === "multi_bucket_drag_drop" || hasBucketsAndItems) {
     return "multi_bucket_drag_drop";
+  }
+  if (mode === "matching" || hasPairs) {
+    return "matching_pairs";
   }
   if (hasStatementsAndComponents) {
     return "compassion_drag_drop";
@@ -162,6 +166,11 @@ export function isActivityDataComplete(activity) {
       || (typeof activity.question === "string" && activity.question.trim()),
     );
     return hasScenarioOrQuestion && Array.isArray(activity.options) && activity.options.length > 0;
+  }
+  if (rendererType === "matching_pairs") {
+    return Array.isArray(activity.pairs) && activity.pairs.length > 0 && activity.pairs.every(
+      (p) => typeof p?.term === "string" && p.term.trim() && typeof p?.correct_meaning === "string" && p.correct_meaning.trim(),
+    );
   }
   if (rendererType === "video") {
     return Boolean(playableVideoUrlOf(activity));

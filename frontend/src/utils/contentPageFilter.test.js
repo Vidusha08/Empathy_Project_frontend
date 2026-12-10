@@ -141,3 +141,48 @@ test("filterContentPageSkill hides all listed IDs and duplicates while preservin
   });
   assert.deepEqual(partialQuiz.questions.map((q) => q.question_id), ["q_05_01_02"]);
 });
+
+test("filterContentPageSkill preserves skill_01 playable videos, activities, grounding, and reflections while removing quizzes and pending videos", () => {
+  const skill1 = {
+    skill_id: "skill_01",
+    reflection: ["Top-level reflection"],
+    objectives: [
+      {
+        objective_id: "obj_01_01",
+        videos: [
+          { item_id: "video_01_01", type: "video", url: "/Videos/calming-body-mind.mp4.mp4" },
+          { item_id: "video_01_05_pending_sns", type: "video", url: null, pending_asset: true },
+        ],
+        activities: [{ item_id: "activity_01_01_viva_bodymap", type: "activity" }],
+        reflection: { item_id: "reflection_01_01", category: "reflection" },
+        quiz: { item_id: "quiz_01_01", type: "quiz", questions: [{ question_id: "q_01_01_01" }] },
+        required_items: ["content_01_01", "video_01_01", "activity_01_01_viva_bodymap", "reflection_01_01", "quiz_01_01"],
+        items: [
+          { item_id: "video_01_01", type: "video", url: "/Videos/calming-body-mind.mp4.mp4" },
+          { item_id: "video_01_05_pending_sns", type: "video", url: null },
+          { item_id: "activity_01_01_viva_bodymap", type: "activity" },
+          { item_id: "reflection_01_01", type: "reflection" },
+          { item_id: "quiz_01_01", type: "quiz", questions: [{ question_id: "q_01_01_01" }] },
+        ],
+      },
+    ],
+  };
+
+  const filtered = filterContentPageSkill(skill1);
+  assert.equal(filtered.quiz, null);
+  assert.deepEqual(filtered.objectives[0].videos.map((v) => v.item_id), ["video_01_01"]);
+  assert.deepEqual(filtered.objectives[0].activities.map((a) => a.item_id), ["activity_01_01_viva_bodymap"]);
+  assert.equal(filtered.objectives[0].reflection.item_id, "reflection_01_01");
+  assert.equal(filtered.objectives[0].quiz, null);
+  assert.deepEqual(filtered.objectives[0].items.map((i) => i.item_id), [
+    "video_01_01",
+    "activity_01_01_viva_bodymap",
+    "reflection_01_01",
+  ]);
+  assert.deepEqual(filtered.objectives[0].required_items, [
+    "content_01_01",
+    "video_01_01",
+    "activity_01_01_viva_bodymap",
+    "reflection_01_01",
+  ]);
+});
