@@ -65,7 +65,7 @@ function QuizPage() {
     ? result.passingScore
     : Number.isFinite(quiz?.passing_score)
       ? quiz.passing_score
-      : 90;
+      : 80;
   const missingActivity = result?.missingCompletionItems?.find(
     (item) => ["activity", "practice"].includes(item.type),
   );
@@ -111,6 +111,8 @@ function QuizPage() {
         score: serverScore,
         passingScore: saved.passing_score ?? passingScore,
         completed: saved.quiz_passed === true,
+        skillCompleted: saved.skill_completed === true,
+        isSkillQuiz: Boolean(saved.final_quiz),
         objectiveCompleted: saved.objective_completed === true,
         completedObjective: saved.completed_objective,
         nextObjective: saved.next_incomplete_objective,
@@ -148,7 +150,17 @@ function QuizPage() {
         <div className="quiz-result mt-6 rounded-xl border p-4" role="status">
           <strong>Score: {result.score}% ({result.correct}/{result.total})</strong>
           {result.completed
-            ? result.objectiveCompleted
+            ? result.skillCompleted || result.isSkillQuiz
+              ? (
+                <div className="mt-1 text-green-700">
+                  <p>
+                    {result.skillCompleted
+                      ? "Skill quiz passed and saved! This skill is now completed."
+                      : "Skill quiz passed and saved! Your skill progress has been updated."}
+                  </p>
+                </div>
+              )
+              : result.objectiveCompleted
               ? (
                 <div className="mt-1 text-green-700">
                   <p>{result.completedObjective?.title || "Learning objective"} completed. Both its activity and quiz are saved.</p>
