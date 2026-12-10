@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Choose Your Compassionate Action — Skill 8 Activity</title>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface-muted: #f4efe7;
+      --border: #e5dcd0;
+      --accent: #c17f59;
+      --accent-dark: #a66541;
+      --accent-soft: #fdf4ee;
+      --text: #2d2620;
+      --muted: #6e6259;
+      --ok: #1f7a4c;
+      --ok-bg: #eef9f2;
+      --err: #b43c3c;
+      --err-bg: #fdf1f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #f0d7c7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .scenario {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: var(--surface-muted);
+    }
+    .scenario-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0 0 12px;
+    }
+    .options { display: grid; gap: 8px; }
+    .option {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      font-size: 14px;
+    }
+    .option:hover:not(:disabled) { border-color: var(--accent); }
+    .option.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .option.correct { border-color: #b7e2c9; background: var(--ok-bg); color: var(--ok); }
+    .option.incorrect { border-color: #f0c0c0; background: var(--err-bg); color: var(--err); }
+    .opt-id { font-weight: 700; min-width: 20px; }
+    .fb {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
+    .fb.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .fb.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+    .actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .summary {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .summary.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e2c9; }
+    .summary.err { background: var(--err-bg); color: var(--err); border: 1px solid #f0c0c0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Skill 8 · Objective 5 · ~6 minutes</span>
+    <h1>Choose Your Compassionate Action</h1>
+    <p class="subtitle">Select the most appropriate compassionate response for each situation and see how Wishing, Aspiring, and Engaged Compassion apply.</p>
+
+    <div id="scenarios"></div>
+
+    <div class="actions">
+      <button class="primary" id="checkBtn" disabled>Check Answers</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="summary"></div>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        id: "ca_1",
+        scenario: "1. Close Friend: Your close friend just found out they failed an important module and is sitting quietly outside the lecture hall.",
+        options: [
+          { id: "A", text: "Only think 'I hope they feel better' from across the courtyard and walk away." },
+          { id: "B", text: "Sit beside them, listen without judging, and offer to help them plan their repeat exam schedule (Engaged Compassion)." },
+          { id: "C", text: "Tell them they should have studied harder." }
+        ],
+        best_answer: "B",
+        feedback: {
+          A: "Wishing well is kind, but with a close friend in front of you, engaged support makes a direct difference.",
+          B: "Correct! Engaged Compassion means taking active personal responsibility to sit with your friend and offer practical help.",
+          C: "Blame adds to their distress instead of easing it."
+        }
+      },
+      {
+        id: "ca_2",
+        scenario: "2. Unfamiliar Student: A first-year student you don't know looks lost trying to find the science lab before a practical.",
+        options: [
+          { id: "A", text: "Ignore them because they aren't in your friend group." },
+          { id: "B", text: "Pause, ask if they need help, and walk them to the right staircase or give clear directions (Aspiring Compassion)." },
+          { id: "C", text: "Hope silently that they find it on their own." }
+        ],
+        best_answer: "B",
+        feedback: {
+          A: "Ignoring strangers because they are outside our circle is an example of In-Group Bias.",
+          B: "Correct! Taking a small, practical step to guide an unfamiliar student is Aspiring Compassion in action.",
+          C: "When someone is right in front of us and we have a few seconds, a small practical step eases their stress."
+        }
+      },
+      {
+        id: "ca_3",
+        scenario: "3. Disagreement: You strongly disagree with a classmate's opinion during a seminar debate, and they look frustrated and defensive.",
+        options: [
+          { id: "A", text: "Mock their point in front of the class to win the argument." },
+          { id: "B", text: "Acknowledge their perspective respectfully, state your own view calmly, and keep the discussion focused on ideas rather than attacking them." },
+          { id: "C", text: "Stay completely silent about your own view just to avoid any tension." }
+        ],
+        best_answer: "B",
+        feedback: {
+          A: "Attacking the person escalates conflict and lacks empathic concern.",
+          B: "Correct! Being kind and firm in a disagreement means respecting the person's dignity while clearly expressing your view.",
+          C: "You don't have to hide your ideas to be compassionate; you can disagree respectfully."
+        }
+      },
+      {
+        id: "ca_4",
+        scenario: "4. Community Affected by Natural Disaster: Heavy monsoon floods hit a town 150 km away while you have university exams this week.",
+        options: [
+          { id: "A", text: "Hold sincere care for those affected (Wishing Compassion) and donate dry rations or share verified student relief collection points (Aspiring Compassion) without burning out." },
+          { id: "B", text: "Feel guilty that you cannot travel there right now and stop studying altogether." },
+          { id: "C", text: "Decide it doesn't affect your town so there's no reason to care." }
+        ],
+        best_answer: "A",
+        feedback: {
+          A: "Correct! Wishing and Aspiring Compassion let you contribute realistically to a distant crisis while balancing your own responsibilities.",
+          B: "We cannot practice Engaged Compassion for every crisis simultaneously; balancing scope with self-compassion keeps us sustainable.",
+          C: "Recognizing common humanity means caring about others' suffering even outside our immediate area."
+        }
+      }
+    ];
+
+    const answers = {};
+    let submitted = false;
+
+    const scenariosEl = document.getElementById("scenarios");
+    const checkBtn = document.getElementById("checkBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryEl = document.getElementById("summary");
+
+    function render() {
+      scenariosEl.innerHTML = "";
+      SCENARIOS.forEach((sc) => {
+        const box = document.createElement("div");
+        box.className = "scenario";
+
+        const title = document.createElement("p");
+        title.className = "scenario-title";
+        title.textContent = sc.scenario;
+        box.appendChild(title);
+
+        const opts = document.createElement("div");
+        opts.className = "options";
+        sc.options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let cls = "option";
+          if (submitted) {
+            if (opt.id === sc.best_answer) cls += " correct";
+            else if (answers[sc.id] === opt.id) cls += " incorrect";
+          } else if (answers[sc.id] === opt.id) {
+            cls += " selected";
+          }
+          btn.className = cls;
+          btn.disabled = submitted;
+          btn.innerHTML = `<span class="opt-id">${opt.id}.</span><span>${opt.text}</span>`;
+          btn.addEventListener("click", () => {
+            if (submitted) return;
+            answers[sc.id] = opt.id;
+            render();
+          });
+          opts.appendChild(btn);
+        });
+        box.appendChild(opts);
+
+        if (submitted) {
+          const chosen = answers[sc.id];
+          const ok = chosen === sc.best_answer;
+          const fb = document.createElement("div");
+          fb.className = "fb " + (ok ? "ok" : "err");
+          fb.textContent = sc.feedback[chosen] || "";
+          box.appendChild(fb);
+        }
+
+        scenariosEl.appendChild(box);
+      });
+
+      checkBtn.disabled = Object.keys(answers).length !== SCENARIOS.length || submitted;
+
+      if (submitted) {
+        const score = SCENARIOS.filter((s) => answers[s.id] === s.best_answer).length;
+        const allOk = score === SCENARIOS.length;
+        summaryEl.className = "summary " + (allOk ? "ok" : "err");
+        summaryEl.textContent = allOk
+          ? `Great job! All ${SCENARIOS.length} compassionate actions matched.`
+          : `You got ${score} out of ${SCENARIOS.length} right. Review the feedback above and click Reset to try again.`;
+        if (allOk && window.parent !== window) {
+          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "activity_08_05_compassionate_action" }, "*");
+        }
+      } else {
+        summaryEl.className = "";
+        summaryEl.textContent = "";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => {
+      submitted = true;
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      Object.keys(answers).forEach((k) => delete answers[k]);
+      submitted = false;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

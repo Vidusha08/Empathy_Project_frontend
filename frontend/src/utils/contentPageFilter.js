@@ -1,5 +1,11 @@
 const HIDDEN_CONTENT_ITEM_IDS = new Set([
+  // Skill 1 (grounding & tracking hidden on Content Page)
+  "activity_01_04",
+  "activity_01_07_tracking",
+
   // Skill 2
+  "activity_02_01",
+  "activity_02_02",
   "reflection_02_01",
 
   // Skill 3
@@ -103,10 +109,12 @@ const HIDDEN_QUIZ_QUESTION_IDS = new Set([
   // Skill 7
   "q_07_01_01",
   "q_07_02_01",
+]);
 
-  // Skill 8
-  "q_08_01_01",
-  "q_08_02_01",
+const HIDDEN_CONTENT_CATEGORIES = new Set([
+  "reflection",
+  "grounding_practice",
+  "tracking",
 ]);
 
 const itemIdOf = (item) =>
@@ -127,6 +135,15 @@ const questionIdOf = (question) =>
 
 export function isHiddenContentItem(item) {
   const id = itemIdOf(item);
+  if (id === "reflection_02_05") {
+    return false;
+  }
+  if (item && typeof item === "object") {
+    const category = String(item.category || item.item_type || item.type || "").toLowerCase();
+    if (HIDDEN_CONTENT_CATEGORIES.has(category)) {
+      return true;
+    }
+  }
   return Boolean(id && HIDDEN_CONTENT_ITEM_IDS.has(id));
 }
 
@@ -179,7 +196,7 @@ function filterObjective(objective) {
     next.quiz = filterQuizItem(next.quiz);
   }
 
-  if (next.reflection && typeof next.reflection === "object" && isHiddenContentItem(next.reflection)) {
+  if (next.reflection && itemIdOf(next.reflection) !== "reflection_02_05") {
     next.reflection = null;
   }
 
@@ -189,9 +206,17 @@ function filterObjective(objective) {
 export function filterContentPageSkill(detail) {
   if (!detail || typeof detail !== "object") return detail;
 
+  const skillId = detail?.skill?.skill_id || detail?.skill_id || detail?.chapter_id;
+  if (skillId === "skill_08") {
+    return detail;
+  }
+
   const filterTarget = (obj) => {
     if (!obj || typeof obj !== "object") return obj;
     const next = { ...obj };
+    if ("reflection" in next) {
+      next.reflection = null;
+    }
     for (const key of ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]) {
       if (Array.isArray(next[key])) {
         next[key] = next[key].map(filterObjective);

@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { DEFAULT_SENSATION_CATEGORIES } from "../../utils/embeddedActivityMeta";
+import {
+  DEFAULT_SENSATION_CATEGORIES,
+  getGuidedPracticeValidation,
+} from "../../utils/embeddedActivityMeta";
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
@@ -144,31 +147,62 @@ export function SensationActivity({ activity, completed, completing, onComplete 
 }
 
 export function ScenarioChoiceActivity({ activity, completed, completing, onComplete }) {
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [checked, setChecked] = useState(false);
+  const scenarios = listOf(activity.scenarios);
+  const isMulti = scenarios.length > 0;
+  const activeScenarios = isMulti
+    ? scenarios
+    : [
+        {
+          id: "single",
+          scenario: activity.scenario,
+          options: listOf(activity.options),
+          best_answer: activity.best_answer || activity.bestAnswer || "B",
+          feedback: activity.feedback || {},
+        },
+      ];
 
-  const options = listOf(activity.options);
-  const bestAnswer = activity.best_answer || activity.bestAnswer || "B";
-  const feedback = activity.feedback || {};
+  const [stepIndex, setStepIndex] = useState(0);
+  const [selectedOptions, setSelectedOptions] = useState({});
+  const [checkedSteps, setCheckedSteps] = useState({});
+
+  const current = activeScenarios[stepIndex] || activeScenarios[0];
+  const currentKey = current?.id || String(stepIndex);
+  const selectedOption = selectedOptions[currentKey] || null;
+  const checked = Boolean(checkedSteps[currentKey]);
+
+  const options = listOf(current?.options);
+  const bestAnswer = current?.best_answer || current?.bestAnswer || "B";
+  const feedback = current?.feedback || {};
   const isCorrect = selectedOption === bestAnswer;
+  const allChecked = activeScenarios.every((s, idx) => Boolean(checkedSteps[s?.id || String(idx)]));
 
   const checkAnswer = () => {
     if (!selectedOption || checked) return;
-    setChecked(true);
+    setCheckedSteps((prev) => ({ ...prev, [currentKey]: true }));
   };
 
   const finishActivity = async () => {
-    if (!checked || completed || completing) return;
-    await onComplete(idOf(activity), "activity", { selectedOption });
+    if (!allChecked || completed || completing) return;
+    await onComplete(idOf(activity), "activity", {
+      selectedOption: isMulti ? undefined : selectedOption,
+      selectedOptions: isMulti ? selectedOptions : undefined,
+    });
   };
 
   return (
     <div className="scenario-choice-activity">
       <p className="scenario-choice-activity__instructions">{activity.instructions}</p>
-      <div className="scenario-choice-activity__scenario">
-        <span className="scenario-choice-activity__label">Situation</span>
-        <p>{activity.scenario}</p>
-      </div>
+      {isMulti && !completed && (
+        <p className="scenario-choice-activity__progress" style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "8px" }}>
+          Situation {stepIndex + 1} of {activeScenarios.length}
+        </p>
+      )}
+      {!completed && (
+        <div className="scenario-choice-activity__scenario">
+          <span className="scenario-choice-activity__label">Situation</span>
+          <p>{current?.scenario}</p>
+        </div>
+      )}
       {!completed && (
         <div className="scenario-choice-activity__options" aria-label="Answer choices">
           {options.map((option) => {
@@ -179,7 +213,9 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
                 type="button"
                 className={`scenario-choice-card ${selectedOption === optionId ? "is-selected" : ""}`}
                 key={optionId}
-                onClick={() => !checked && setSelectedOption(optionId)}
+                onClick={() =>
+                  !checked && setSelectedOptions((prev) => ({ ...prev, [currentKey]: optionId }))
+                }
                 disabled={checked}
                 aria-pressed={selectedOption === optionId}
               >
@@ -191,21 +227,32 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
         </div>
       )}
       {!completed && (
-        <button
-          type="button"
-          className="mini-button"
-          onClick={checkAnswer}
-          disabled={!selectedOption || checked}
-        >
-          Check Answer
-        </button>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="mini-button"
+            onClick={checkAnswer}
+            disabled={!selectedOption || checked}
+          >
+            Check Answer
+          </button>
+          {isMulti && checked && stepIndex < activeScenarios.length - 1 && (
+            <button
+              type="button"
+              className="mini-button"
+              onClick={() => setStepIndex((prev) => prev + 1)}
+            >
+              Next Situation →
+            </button>
+          )}
+        </div>
       )}
-      {checked && (
+      {checked && !completed && (
         <div
           className={`scenario-choice-feedback ${isCorrect ? "is-correct" : "is-incorrect"}`}
           role="status"
         >
-          <strong>{isCorrect ? "Correct" : "Try again"}</strong>
+          <strong>{isCorrect ? "Correct" : "Feedback"}</strong>
           <p>{feedback[selectedOption] || feedback[isCorrect ? "correct" : "incorrect"]}</p>
         </div>
       )}
@@ -213,11 +260,11 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
         <span>
           {completed
             ? "Activity completed"
-            : checked
-              ? "Answer checked"
+            : allChecked
+              ? "All situations checked"
               : "Choose an answer to continue"}
         </span>
-        {!completed && checked && (
+        {!completed && allChecked && (
           <button
             type="button"
             className="mini-button"
@@ -467,57 +514,116 @@ export function GuidedPracticeStepsActivity({ activity, completed, completing, o
   const [checkedSteps, setCheckedSteps] = useState({});
   const [responses, setResponses] = useState({});
 
-  const allStepsChecked = steps.every((_, i) => Boolean(checkedSteps[i]));
-  const allPromptsFilled = prompts.every((_, i) => Boolean((responses[i] || "").trim()));
-  const canFinish = (steps.length > 0 || prompts.length > 0) && allStepsChecked && allPromptsFilled;
+  const { canSubmit, guidance } = getGuidedPracticeValidation(activity, checkedSteps, responses);
+
+  const labelOf = (entry) =>
+    typeof entry === "string"
+      ? entry
+      : entry?.prompt || entry?.text || entry?.step || entry?.label || "";
+
+  const isOptionalItem = (entry, text) =>
+    (typeof entry === "object" && (entry?.optional === true || entry?.required === false))
+    || /\boptional\b/i.test(text);
 
   const handleSubmit = async () => {
-    if (!canFinish || completed || completing) return;
-    await onComplete(idOf(activity), "activity", { responses });
+    if (!canSubmit || completed || completing) return;
+    await onComplete(idOf(activity), "activity", {
+      checkedSteps,
+      completedSteps: steps.map((step, idx) => ({
+        step: labelOf(step),
+        checked: Boolean(checkedSteps[idx]),
+      })),
+      responses,
+    });
   };
 
   return (
     <div className="sensation-activity">
       <p className="sensation-activity__instructions">{activity.instructions}</p>
-      {!completed && (
-        <>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "12px" }}>
-            {steps.map((stepText, idx) => (
-              <label key={idx} style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+      {steps.length > 0 && (
+        <div
+          className="guided-practice-steps__list"
+          style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "12px" }}
+        >
+          {steps.map((step, idx) => {
+            const stepLabel = labelOf(step);
+            const isOpt = isOptionalItem(step, stepLabel);
+            const isChecked = completed || Boolean(checkedSteps[idx]);
+            return (
+              <label
+                key={idx}
+                className="guided-practice-steps__item"
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  alignItems: "flex-start",
+                  padding: "10px 12px",
+                  borderRadius: "10px",
+                  border: `1px solid ${isChecked ? "#a7f3d0" : "#e2e8f0"}`,
+                  background: isChecked ? "#ecfdf5" : "#f8fafc",
+                  cursor: completed || completing ? "default" : "pointer",
+                }}
+              >
                 <input
                   type="checkbox"
-                  checked={Boolean(checkedSteps[idx])}
+                  checked={isChecked}
+                  disabled={completed || completing}
+                  aria-label={`Step ${idx + 1}: ${stepLabel}`}
                   onChange={(e) =>
                     setCheckedSteps((prev) => ({ ...prev, [idx]: e.target.checked }))
                   }
+                  style={{
+                    width: "18px",
+                    height: "18px",
+                    minWidth: "18px",
+                    minHeight: "18px",
+                    flexShrink: 0,
+                    marginTop: "2px",
+                    accentColor: "#059669",
+                    appearance: "auto",
+                    cursor: completed || completing ? "default" : "pointer",
+                  }}
                 />
-                <span>{stepText}</span>
+                <span style={{ lineHeight: 1.5, color: "#1e293b" }}>
+                  {stepLabel}
+                  {isOpt && (
+                    <span style={{ marginLeft: "6px", fontSize: "0.8em", color: "#64748b" }}>(Optional)</span>
+                  )}
+                </span>
               </label>
-            ))}
-          </div>
-          {prompts.map((promptText, idx) => (
-            <div key={idx} className="sensation-activity__reflection">
-              <label htmlFor={`${idOf(activity)}-p-${idx}`}>{promptText}</label>
-              <input
-                id={`${idOf(activity)}-p-${idx}`}
-                type="text"
-                value={responses[idx] || ""}
-                onChange={(e) => setResponses((prev) => ({ ...prev, [idx]: e.target.value }))}
-                placeholder="Write your response..."
-                style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
-              />
-            </div>
-          ))}
-        </>
+            );
+          })}
+        </div>
       )}
+      {!completed && prompts.map((prompt, idx) => {
+        const promptLabel = labelOf(prompt);
+        const isOpt = isOptionalItem(prompt, promptLabel);
+        return (
+          <div key={idx} className="sensation-activity__reflection">
+            <label htmlFor={`${idOf(activity)}-p-${idx}`}>
+              {promptLabel}
+              {isOpt && <span style={{ marginLeft: "6px", fontSize: "0.8em", color: "#64748b" }}>(Optional)</span>}
+            </label>
+            <input
+              id={`${idOf(activity)}-p-${idx}`}
+              type="text"
+              value={responses[idx] || ""}
+              disabled={completing}
+              onChange={(e) => setResponses((prev) => ({ ...prev, [idx]: e.target.value }))}
+              placeholder="Write your response..."
+              style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+        );
+      })}
       <div className="sensation-activity__completion">
-        <span>{completed ? "Practice completed" : "Check each step and fill all prompts"}</span>
+        <span role="status">{completed ? "Practice completed" : guidance}</span>
         {!completed && (
           <button
             type="button"
             className="mini-button"
             onClick={handleSubmit}
-            disabled={!canFinish || completing}
+            disabled={!canSubmit || completing}
           >
             {completing ? "Saving..." : "Complete Practice"}
           </button>
@@ -527,31 +633,159 @@ export function GuidedPracticeStepsActivity({ activity, completed, completing, o
   );
 }
 
+const STRIP_COMPONENT_TAG_RE = /\s*\[(Heedfulness|Mindfulness|Awareness)\]/gi;
+
 export function InteractiveDialogueActivity({ activity, completed, completing, onComplete }) {
   const lines = listOf(activity.dialogue_lines);
   const breakdown = listOf(activity.breakdown_rows);
   const prompts = listOf(activity.prompts);
+  const components = listOf(activity.components).length > 0
+    ? listOf(activity.components)
+    : Array.from(new Set(breakdown.map((row) => row?.component).filter(Boolean)));
+  const isComponentIdentification = breakdown.length > 0 && components.length > 0 && prompts.length === 0;
+
   const [responses, setResponses] = useState({});
+  const [selections, setSelections] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const rowKeyOf = (row, idx) => row?.id || `moment-${idx}`;
+  const allMomentsSelected = isComponentIdentification
+    && breakdown.every((row, idx) => Boolean(selections[rowKeyOf(row, idx)]));
+  const correctCount = isComponentIdentification
+    ? breakdown.filter((row, idx) => selections[rowKeyOf(row, idx)] === row?.component).length
+    : 0;
+  const allCorrect = isComponentIdentification && allMomentsSelected && correctCount === breakdown.length;
 
   const allPromptsFilled = prompts.every((_, i) => Boolean((responses[i] || "").trim()));
-  const canFinish = prompts.length === 0 || allPromptsFilled;
+  const canFinish = isComponentIdentification
+    ? allMomentsSelected
+    : (prompts.length === 0 || allPromptsFilled);
 
   const handleSubmit = async () => {
     if (!canFinish || completed || completing) return;
+    if (isComponentIdentification) {
+      setSubmitted(true);
+      if (allCorrect) {
+        await onComplete(idOf(activity), "activity", {
+          selections,
+          correctCount,
+          total: breakdown.length,
+        });
+      }
+      return;
+    }
     await onComplete(idOf(activity), "activity", { responses });
   };
+
+  const handleRetry = () => {
+    setSelections({});
+    setSubmitted(false);
+  };
+
+  const showDebrief = isComponentIdentification && (completed || submitted);
 
   return (
     <div className="sensation-activity">
       <p className="sensation-activity__instructions">{activity.instructions}</p>
-      <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
-        {lines.map((ln, idx) => (
-          <div key={idx} style={{ padding: "6px 10px", background: "rgba(255,255,255,0.65)", borderRadius: "8px" }}>
-            <strong>{ln.speaker}:</strong> <span>{ln.text}</span>
-          </div>
-        ))}
-      </div>
-      {breakdown.length > 0 && (
+      {activity.context && (
+        <p style={{ fontSize: "0.9rem", color: "#475569", marginBottom: "8px", fontStyle: "italic" }}>
+          {activity.context}
+        </p>
+      )}
+      {lines.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
+          {lines.map((ln, idx) => {
+            const speaker = String(ln.speaker || "").replace(STRIP_COMPONENT_TAG_RE, "").trim();
+            const text = String(ln.text || "").replace(STRIP_COMPONENT_TAG_RE, "").trim();
+            const isThought = /thought/i.test(speaker);
+            const isOutcome = /^outcome$/i.test(speaker);
+            return (
+              <div
+                key={idx}
+                style={{
+                  padding: "8px 12px",
+                  background: isOutcome ? "#ecfdf5" : isThought ? "#f8fafc" : "rgba(255,255,255,0.85)",
+                  border: `1px solid ${isOutcome ? "#a7f3d0" : "#e2e8f0"}`,
+                  borderRadius: "8px",
+                  fontStyle: isThought ? "italic" : "normal",
+                }}
+              >
+                <strong>{speaker}:</strong> <span>{text}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {isComponentIdentification && !completed && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "14px" }}>
+          <strong style={{ fontSize: "0.95rem" }}>
+            Identify the ethical mindfulness component for each moment:
+          </strong>
+          {breakdown.map((row, idx) => {
+            const key = rowKeyOf(row, idx);
+            const selected = selections[key] || "";
+            const isRight = selected === row.component;
+            return (
+              <div
+                key={key}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  background: "#ffffff",
+                }}
+              >
+                <div style={{ marginBottom: "8px", fontWeight: 500 }}>{row.moment}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  {components.map((comp) => {
+                    const active = selected === comp;
+                    return (
+                      <button
+                        key={comp}
+                        type="button"
+                        className={`sensation-card ${active ? "is-dragging" : ""}`}
+                        aria-pressed={active}
+                        disabled={submitted || completing}
+                        onClick={() => setSelections((prev) => ({ ...prev, [key]: comp }))}
+                      >
+                        {comp}
+                      </button>
+                    );
+                  })}
+                </div>
+                {submitted && (
+                  <small style={{ display: "block", marginTop: "6px", color: isRight ? "#166534" : "#991b1b" }}>
+                    {isRight ? `✓ ${row.component}` : `✗ You chose ${selected} — Correct: ${row.component}`}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showDebrief && (
+        <div
+          style={{
+            marginBottom: "14px",
+            padding: "12px",
+            borderRadius: "8px",
+            background: "#f0fdf4",
+            border: "1px solid #bbf7d0",
+          }}
+          aria-label="Debrief"
+        >
+          <strong style={{ display: "block", marginBottom: "8px", color: "#166534" }}>Debrief</strong>
+          {breakdown.map((row, idx) => (
+            <div key={rowKeyOf(row, idx)} style={{ fontSize: "0.9rem", marginBottom: "6px" }}>
+              <strong>{row.component}:</strong> {row.moment} — {row.detail}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!isComponentIdentification && breakdown.length > 0 && (
         <div style={{ marginBottom: "12px" }}>
           {breakdown.map((row, idx) => (
             <div key={idx} style={{ fontSize: "0.9rem", marginBottom: "4px" }}>
@@ -560,6 +794,7 @@ export function InteractiveDialogueActivity({ activity, completed, completing, o
           ))}
         </div>
       )}
+
       {!completed && prompts.map((promptText, idx) => (
         <div key={idx} className="sensation-activity__reflection">
           <label htmlFor={`${idOf(activity)}-dlg-${idx}`}>{promptText}</label>
@@ -572,16 +807,34 @@ export function InteractiveDialogueActivity({ activity, completed, completing, o
           />
         </div>
       ))}
+
       <div className="sensation-activity__completion">
-        <span>{completed ? "Dialogue activity completed" : "Reflect and submit to complete"}</span>
-        {!completed && (
+        <span>
+          {completed
+            ? "Activity completed"
+            : isComponentIdentification
+              ? submitted
+                ? `${correctCount} of ${breakdown.length} correct`
+                : `${breakdown.filter((row, idx) => selections[rowKeyOf(row, idx)]).length} of ${breakdown.length} moments identified`
+              : "Reflect and submit to complete"}
+        </span>
+        {!completed && (!isComponentIdentification || !submitted) && (
           <button
             type="button"
             className="mini-button"
             onClick={handleSubmit}
             disabled={!canFinish || completing}
           >
-            {completing ? "Saving..." : "Submit Reflection"}
+            {completing
+              ? "Saving..."
+              : isComponentIdentification
+                ? "Submit Answers"
+                : "Submit Reflection"}
+          </button>
+        )}
+        {!completed && isComponentIdentification && submitted && !allCorrect && (
+          <button type="button" className="mini-button" onClick={handleRetry}>
+            Try Again
           </button>
         )}
       </div>

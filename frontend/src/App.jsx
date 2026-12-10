@@ -7,9 +7,9 @@ import DashboardPage from "./pages/DashboardPage";
 import ChatPage from "./pages/ChatPage";
 import GeneralEmpathyChatPage from "./pages/GeneralEmpathyChatPage";
 import ContentPage from "./pages/ContentPage";
+import StudyGuidePage from "./pages/StudyGuidePage";
 import AssessmentPage from "./pages/AssessmentPage";
 import QuizPage from "./pages/QuizPage";
-import ProgressPage from "./pages/ProgressPage";
 import ChatHistoryPage from "./pages/ChatHistoryPage";
 import SettingsPage from "./pages/SettingsPage";
 import Layout from "./components/common/Layout";
@@ -30,8 +30,8 @@ export default function App() {
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/general-empathy-chat" element={<Navigate to="/chat" replace />} />
             <Route path="/content" element={<ContentPage />} />
+            <Route path="/study-guide" element={<StudyGuidePage />} />
             <Route path="/quiz" element={<QuizPage />} />
-            <Route path="/progress" element={<ProgressPage />} />
             <Route path="/history" element={<ChatHistoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
@@ -51,9 +51,9 @@ import RegistrationPage from "./pages/RegistrationPage";
 import DashboardPage from "./pages/DashboardPage";
 import ChatPage from "./pages/ChatPage";
 import ContentPage from "./pages/ContentPage";
+import StudyGuidePage from "./pages/StudyGuidePage";
 import AssessmentPage from "./pages/AssessmentPage";
 import QuizPage from "./pages/QuizPage";
-import ProgressPage from "./pages/ProgressPage";
 import ChatHistoryPage from "./pages/ChatHistoryPage";
 import Layout from "./components/common/Layout";
 import PrivateRoute from "./components/common/PrivateRoute";
@@ -70,8 +70,8 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/content" element={<ContentPage />} />
+            <Route path="/study-guide" element={<StudyGuidePage />} />
             <Route path="/quiz" element={<QuizPage />} />
-            <Route path="/progress" element={<ProgressPage />} />
             <Route path="/history" element={<ChatHistoryPage />} />
           </Route>
         </Route>

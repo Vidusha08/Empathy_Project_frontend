@@ -1,15 +1,12 @@
 import { Sparkles } from "lucide-react";
+import { normalizeSuggestedQuestions } from "../../utils/suggestedQuestions";
 
 export default function SuggestedQuestions({
   questions,
   isLoading,
   onSelect,
 }) {
-  const uniqueQuestions = [...new Set(
-    (Array.isArray(questions) ? questions : [])
-      .filter((question) => typeof question === "string" && question.trim())
-      .map((question) => question.trim())
-  )].slice(0, 4);
+  const uniqueQuestions = normalizeSuggestedQuestions(questions, 4);
 
   if (isLoading || uniqueQuestions.length === 0) return null;
 

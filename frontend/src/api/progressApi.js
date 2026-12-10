@@ -79,7 +79,7 @@ const getAllSkillProgress = async (skillIds = []) => {
   }, {});
 };
 
-const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizPayload) => {
+const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizPayload, reflectionPayload) => {
   const normalizedSkillId = typeof skillId === 'object'
     ? skillId?.skill_id || skillId?.chapter_id || skillId?.id
     : skillId;
@@ -93,8 +93,20 @@ const completeItem = (skillId, itemId, itemType, source = 'skills_page', quizPay
     if (typeof quizPayload === 'object') {
       if (quizPayload.answers !== undefined) extra.answers = quizPayload.answers;
       else if (quizPayload.quiz_answers !== undefined) extra.answers = quizPayload.quiz_answers;
+      const inlineReflection = quizPayload.reflection_text ?? quizPayload.reflection;
+      if (typeof inlineReflection === 'string' && inlineReflection.trim()) {
+        extra.reflection_text = inlineReflection.trim();
+      }
     } else {
       extra.quiz_score = quizPayload;
+    }
+  }
+  if (reflectionPayload && typeof reflectionPayload === 'object') {
+    if (typeof reflectionPayload.reflection_text === 'string' && reflectionPayload.reflection_text.trim()) {
+      extra.reflection_text = reflectionPayload.reflection_text.trim();
+    }
+    if (Array.isArray(reflectionPayload.reflection_responses) && reflectionPayload.reflection_responses.length > 0) {
+      extra.reflection_responses = reflectionPayload.reflection_responses;
     }
   }
   const body = {

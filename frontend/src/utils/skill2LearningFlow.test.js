@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { filterContentPageSkill } from "./contentPageFilter.js";
+import { detectActivityRendererType, isActivityDataComplete } from "./embeddedActivityMeta.js";
+import { buildSkill2LearningSequence } from "./skill2Flow.js";
+import { getSkill2PostVideoRecommendations } from "./skill2VideoRecommendations.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const contentSkillsPath = path.resolve(
+  __dirname,
+  "../../../../New-Empathy-Project/Empathy-project New/output/content_skills.json",
+);
+
+function loadSkill2() {
+  const skills = JSON.parse(fs.readFileSync(contentSkillsPath, "utf8"));
+  return skills.find((s) => s.skill_id === "skill_02");
+}
+
+test("Skill 2 learning sequence places video_02_02, Late Assignment Submission, guided reflection, and Attention Stability in exact order", () => {
+  const skill2 = loadSkill2();
+  const filtered = filterContentPageSkill(skill2);
+  const flow = buildSkill2LearningSequence(filtered);
+
+  assert.ok(flow.video0202);
+  assert.ok(flow.lateAssignment);
+  assert.ok(flow.guidedReflection);
+  assert.ok(flow.attentionStability);
+
+  const stepTypes = flow.sequence.map((s) => s.stepType);
+  const videoIdx = stepTypes.indexOf("video_preview");
+  const actIdx = stepTypes.indexOf("scenario_activity");
+  const refIdx = stepTypes.indexOf("guided_reflection");
+  const attIdx = stepTypes.indexOf("attention_stability");
+
+  assert.ok(videoIdx > 0, "Existing learning content must precede video_02_02");
+  assert.equal(actIdx, videoIdx + 1, "Late Assignment Submission must immediately follow video_02_02");
+  assert.equal(refIdx, actIdx + 1, "Guided reflection must immediately follow Late Assignment Submission");
+  assert.equal(attIdx, refIdx + 1, "Attention Stability must immediately follow guided reflection");
+
+  const video0202Count = flow.sequence.filter((s) => s.item?.item_id === "video_02_02").length;
+  assert.equal(video0202Count, 1);
+});
+
+test("Late Assignment Submission is a Video-Based Activity without dialogue, with exact debrief & video-based reflection", () => {
+  const skill2 = loadSkill2();
+  const filtered = filterContentPageSkill(skill2);
+  const obj5 = filtered.objectives.find((o) => o.objective_id === "obj_02_05");
+  assert.ok(obj5);
+
+  const act = obj5.activities.find((a) => a.item_id === "activity_02_04_late_assignment");
+  assert.ok(act);
+  assert.equal(act.title, "Late Assignment Submission");
+  assert.equal(act.display_category, "Video-Based Activity");
+  assert.equal(act.requires_video, "video_02_02");
+  assert.equal(detectActivityRendererType(act), "interactive_dialogue");
+  assert.equal(isActivityDataComplete(act), true);
+  assert.equal(act.dialogue_lines, undefined);
+
+  assert.deepEqual(
+    act.breakdown_rows.map((r) => [r.component, r.detail]),
+    [
+      ["Heedfulness", "Notices the urge and the potential harm before acting."],
+      ["Mindfulness", "Recalls the value that should guide the reply."],
+      ["Awareness", "Monitors tone and words in the present moment and adjusts."],
+    ],
+  );
+
+  assert.equal(obj5.reflection?.item_id, "reflection_02_05");
+  assert.equal(obj5.reflection?.display_category, "Video-Based Activity");
+  assert.equal(obj5.reflection?.requires_video, "video_02_02");
+  assert.equal(
+    obj5.reflection?.question,
+    "You are participating in a team activity and notice that you are suddenly becoming overly aggressive and competitive. How will you apply awareness here?",
+  );
+  assert.equal(detectActivityRendererType({ ...obj5.reflection, type: "reflection" }), "reflection_text");
+});
+
+test("getSkill2PostVideoRecommendations gates activity and reflection behind video_02_02 completion like Skill 8", () => {
+  const skill2 = loadSkill2();
+  const obj5 = skill2.objectives.find((o) => o.objective_id === "obj_02_05");
+
+  const beforeVideo = getSkill2PostVideoRecommendations({
+    skillId: "skill_02",
+    completedItemIds: [],
+    activities: obj5.activities,
+    reflectionItem: obj5.reflection,
+  });
+  assert.deepEqual(beforeVideo, []);
+
+  const afterVideo = getSkill2PostVideoRecommendations({
+    skillId: "skill_02",
+    completedItemIds: ["video_02_02"],
+    activities: obj5.activities,
+    reflectionItem: obj5.reflection,
+  });
+  assert.deepEqual(
+    afterVideo.map((r) => [r.activityId, r.itemType, r.typeLabel]),
+    [
+      ["activity_02_04_late_assignment", "activity", "Video-Based Activity"],
+      ["reflection_02_05", "reflection", "Video-Based Activity"],
+    ],
+  );
+});
+
+test("Pause Before You Post reel (video_02_01) gates Video-Based_Activity_02_01 drag-and-drop questions", () => {
+  const skill2 = loadSkill2();
+  const obj1 = skill2.objectives.find((o) => o.objective_id === "obj_02_01");
+  assert.ok(obj1);
+
+  const reel = obj1.videos.find((v) => v.item_id === "video_02_01");
+  assert.equal(reel?.title, "Pause Before You Post");
+
+  const reelAct = obj1.activities.find((a) => a.item_id === "Video-Based_Activity_02_01");
+  assert.ok(reelAct);
+  assert.equal(reelAct.requires_video, "video_02_01");
+  assert.equal(reelAct.questions?.length, 3);
+  assert.equal(detectActivityRendererType(reelAct), "compassion_drag_drop");
+  assert.equal(isActivityDataComplete(reelAct), true);
+
+  const beforeReel = getSkill2PostVideoRecommendations({
+    skillId: "skill_02",
+    videoId: "video_02_01",
+    completedItemIds: [],
+    activities: obj1.activities,
+  });
+  assert.deepEqual(beforeReel, []);
+
+  const afterReel = getSkill2PostVideoRecommendations({
+    skillId: "skill_02",
+    videoId: "video_02_01",
+    completedItemIds: ["video_02_01"],
+    activities: obj1.activities,
+  });
+  assert.deepEqual(
+    afterReel.map((r) => [r.activityId, r.itemType, r.typeLabel]),
+    [["Video-Based_Activity_02_01", "activity", "Video-Based Activity"]],
+  );
+});
+
