@@ -38,7 +38,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Gentle Wind",
     backgroundImage: "/themes/cloudy.jpg.jpg",
     ambientSound: "/sounds/cloudy.mp3.mp3",
-    sidebarBg: "#039BE5",
+    sidebarBg: "#2E6F9E",
   },
   {
     themeId: "dreamy_night",
@@ -56,7 +56,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Forest Ambience",
     backgroundImage: "/themes/forest.jpg.jpg",
     ambientSound: "/sounds/forest.mp3.mp3",
-    sidebarBg: "#046307",
+    sidebarBg: "#274122",
   },
   {
     themeId: "lantern",
@@ -65,7 +65,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Warm Glow / Night Ambience",
     backgroundImage: "/themes/lantern.jpg.jpg",
     ambientSound: "/sounds/lantern.mp3.mp3",
-    sidebarBg: "#F5B332",
+    sidebarBg: "#58280C",
   },
   {
     themeId: "rainy",
@@ -74,7 +74,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Rainfall",
     backgroundImage: "/themes/rainy.jpg.jpg",
     ambientSound: "/sounds/rainy.mp3.mp3",
-    sidebarBg: "#C4A484",
+    sidebarBg: "#2F4B43",
   },
   {
     themeId: "rich_town",
@@ -92,7 +92,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Birds / Gentle Breeze",
     backgroundImage: "/themes/village.jpg.jpg",
     ambientSound: "/sounds/village.mp3.mp3",
-    sidebarBg: "#89A577",
+    sidebarBg: "#5F7D54",
   },
   {
     themeId: "winter",
@@ -110,7 +110,7 @@ export const THEME_CONFIGS = [
     soundLabel: "Peaceful Nature",
     backgroundImage: "/themes/zen-garden.jpg.jpg",
     ambientSound: "/sounds/zen-garden.mp3.mp3",
-    sidebarBg: "#C0403E",
+    sidebarBg: "#6B2B2E",
   },
 ];
 
