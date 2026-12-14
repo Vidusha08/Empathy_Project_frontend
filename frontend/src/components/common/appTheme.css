@@ -119,8 +119,8 @@
 [data-theme="cloudy"],
 .app-shell[data-theme="cloudy"] {
   --theme-color: #039BE5;
-  --theme-sidebar-bg: color-mix(in srgb, #039BE5 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #039BE5 75%, transparent);
+  --theme-sidebar-bg: color-mix(in srgb, #2E6F9E 82%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #2E6F9E 82%, transparent);
   --app-theme: cloudy;
   --app-accent: #039BE5;
   --app-accent-hover: #0288d1;
@@ -148,8 +148,8 @@
 [data-theme="forest"],
 .app-shell[data-theme="forest"] {
   --theme-color: #046307;
-  --theme-sidebar-bg: color-mix(in srgb, #046307 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #046307 75%, transparent);
+  --theme-sidebar-bg: color-mix(in srgb, #274122 80%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #274122 80%, transparent);
   --app-theme: forest;
   --app-accent: #046307;
   --app-accent-hover: #034f05;
@@ -163,8 +163,8 @@
 [data-theme="sunset"],
 .app-shell[data-theme="sunset"] {
   --theme-color: #F5B332;
-  --theme-sidebar-bg: color-mix(in srgb, #F5B332 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #F5B332 75%, transparent);
+  --theme-sidebar-bg: linear-gradient(135deg, rgba(24, 16, 12, 0.86) 0%, rgba(88, 40, 12, 0.82) 55%, rgba(122, 56, 14, 0.80) 100%);
+  --theme-topbar-bg: linear-gradient(135deg, rgba(24, 16, 12, 0.86) 0%, rgba(88, 40, 12, 0.82) 55%, rgba(122, 56, 14, 0.80) 100%);
   --app-theme: lantern;
   --app-accent: #F5B332;
   --app-accent-hover: #db9c22;
@@ -176,8 +176,8 @@
 [data-theme="rainy"],
 .app-shell[data-theme="rainy"] {
   --theme-color: #C4A484;
-  --theme-sidebar-bg: color-mix(in srgb, #C4A484 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #C4A484 75%, transparent);
+  --theme-sidebar-bg: color-mix(in srgb, #2F4B43 80%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #2F4B43 80%, transparent);
   --app-theme: rainy;
   --app-accent: #C4A484;
   --app-accent-hover: #af8d6b;
@@ -202,8 +202,8 @@
 [data-theme="village"],
 .app-shell[data-theme="village"] {
   --theme-color: #89A577;
-  --theme-sidebar-bg: color-mix(in srgb, #89A577 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #89A577 75%, transparent);
+  --theme-sidebar-bg: color-mix(in srgb, #5F7D54 82%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #5F7D54 82%, transparent);
   --app-theme: village;
   --app-accent: #89A577;
   --app-accent-hover: #739060;
@@ -230,8 +230,8 @@
 [data-theme="dreaming"],
 .app-shell[data-theme="dreaming"] {
   --theme-color: #C0403E;
-  --theme-sidebar-bg: color-mix(in srgb, #C0403E 75%, transparent);
-  --theme-topbar-bg: color-mix(in srgb, #C0403E 75%, transparent);
+  --theme-sidebar-bg: color-mix(in srgb, #6B2B2E 80%, transparent);
+  --theme-topbar-bg: color-mix(in srgb, #6B2B2E 80%, transparent);
   --app-theme: zen_garden;
   --app-accent: #C0403E;
   --app-accent-hover: #a53230;

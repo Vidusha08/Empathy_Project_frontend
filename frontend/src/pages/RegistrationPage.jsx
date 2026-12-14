@@ -283,7 +283,7 @@ export default function RegistrationPage() {
             {/* Gender */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Sex
+                Gender
               </label>
               <div className="relative">
                 <FieldIcon>
@@ -294,7 +294,7 @@ export default function RegistrationPage() {
                 <select name="gender" value={formData.gender} onChange={handleChange} className={selectCls}>
                   <option value="Female">Female</option>
                   <option value="Male">Male</option>
-                  <option value="Non-binary">Non-binary</option>
+                  {/*<option value="Non-binary">Non-binary</option>*/}
                   <option value="Prefer not to say">Prefer not to say</option>
                 </select>
                 <ChevronDown />
