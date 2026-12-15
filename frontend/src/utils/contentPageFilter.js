@@ -36,7 +36,6 @@ const HIDDEN_CONTENT_ITEM_IDS = new Set([
   "content_04_05",
   "content_04_06",
   "content_04_07",
-  "video_04_01",
   "video_04_02",
   "video_04_03",
   "video_04_04",
@@ -79,23 +78,6 @@ const HIDDEN_CONTENT_ITEM_IDS = new Set([
   "reflection_06_01",
   "reflection_06_02",
   "reflection_06_05",
-
-  // Skill 7
-  "content_07_01",
-  "content_07_02",
-  "content_07_03",
-  "content_07_04",
-  "content_07_05",
-  "content_07_06",
-  "video_07_01",
-  "video_07_02",
-  "video_07_03",
-  "video_07_04",
-  "video_07_05",
-  "video_07_06",
-  "reflection_07_01",
-  "reflection_07_02",
-  "reflection_07_03",
 ]);
 
 const HIDDEN_QUIZ_QUESTION_IDS = new Set([
@@ -105,10 +87,6 @@ const HIDDEN_QUIZ_QUESTION_IDS = new Set([
   // Skill 6
   "q_06_01_01",
   "q_06_02_01",
-
-  // Skill 7
-  "q_07_01_01",
-  "q_07_02_01",
 ]);
 
 const HIDDEN_CONTENT_CATEGORIES = new Set([
@@ -239,7 +217,7 @@ export function filterContentPageSkill(detail) {
   if (!detail || typeof detail !== "object") return detail;
 
   const skillId = detail?.skill?.skill_id || detail?.skill_id || detail?.chapter_id;
-  if (skillId === "skill_08" || skillId === "skill_05") {
+  if (skillId === "skill_08" || skillId === "skill_07" || skillId === "skill_05") {
     return detail;
   }
 

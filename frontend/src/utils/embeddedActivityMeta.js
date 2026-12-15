@@ -25,13 +25,142 @@ export const isSensationActivity = (item) =>
 export const isScenarioChoiceActivity = (item) =>
   idOf(item) === "activity_01_02" || item?.activity_mode === "scenario_choice";
 
-export const normalizeEmbeddedActivity = (item) =>
-  isSensationActivity(item)
-    ? {
-        ...item,
-        categories: listOf(item.categories).length ? item.categories : DEFAULT_SENSATION_CATEGORIES,
-      }
-    : item;
+export const normalizeEmbeddedActivity = (item) => {
+  if (!item || typeof item !== "object") return item;
+  let next = item;
+
+  if (isSensationActivity(next)) {
+    next = {
+      ...next,
+      categories: listOf(next.categories).length ? next.categories : DEFAULT_SENSATION_CATEGORIES,
+    };
+  }
+
+  // Normalize grounding practices whose instructions are an array of steps
+  const normType = String(next.type || next.item_type || "").toLowerCase();
+  const normCategory = String(next.category || "").toLowerCase();
+  if (
+    (normType === "grounding" || normCategory === "grounding" || normCategory === "grounding_practice")
+    && Array.isArray(next.instructions)
+    && !Array.isArray(next.steps)
+  ) {
+    next = {
+      ...next,
+      steps: next.instructions,
+      instructions: "Follow each grounding step below at your own pace.",
+      category: "grounding_practice",
+      optional: next.optional ?? true,
+    };
+  }
+
+  // Normalize statement + options sorting activities (e.g. Myth or Fact, Emotion or Trait)
+  if (
+    Array.isArray(next.options) && next.options.length > 0
+    && Array.isArray(next.statements) && next.statements.length > 0
+    && next.statements.some((s) => s?.correct_answer || s?.correct_type)
+    && !Array.isArray(next.buckets)
+  ) {
+    next = {
+      ...next,
+      buckets: next.options,
+      items: next.statements.map((s, idx) => ({
+        id: s.id || `stmt-${idx}`,
+        text: s.text,
+        correct_bucket: s.correct_answer || s.correct_type,
+        reason: s.explanation || "",
+      })),
+    };
+  }
+
+  // Normalize statement matching activities (e.g. Thinking Traps, Naikan Video Drag & Drop)
+  if (
+    Array.isArray(next.statements) && next.statements.length > 0
+    && next.statements.some((s) => s?.correct_meaning || s?.correct_purpose)
+    && !Array.isArray(next.pairs)
+  ) {
+    next = {
+      ...next,
+      pairs: next.statements.map((s, idx) => ({
+        pair_id: s.id || `pair-${idx}`,
+        term: s.term || s.text,
+        correct_meaning: s.correct_meaning || s.correct_purpose,
+      })),
+    };
+  }
+
+  // Normalize statement + components sorting activities (e.g. Beneficial vs Harmful Mental States)
+  const itemId = idOf(next);
+  if (
+    itemId !== "Activity_08_02"
+    && itemId !== "Video-Based_Activity_02_01"
+    && Array.isArray(next.components) && next.components.length > 0
+    && Array.isArray(next.statements) && next.statements.length > 0
+    && next.statements.some((s) => s?.correct_component)
+    && !Array.isArray(next.buckets)
+  ) {
+    next = {
+      ...next,
+      buckets: next.components,
+      items: next.statements.map((s, idx) => ({
+        id: s.id || `stmt-${idx}`,
+        text: s.text,
+        correct_bucket: s.correct_component,
+        reason: s.reason || "",
+      })),
+    };
+  }
+
+  // Normalize multi-question MCQ activities (non-quiz) into scenarios for ScenarioChoiceActivity
+  if (
+    normType !== "quiz"
+    && normType !== "assessment"
+    && !Array.isArray(next.scenarios)
+    && Array.isArray(next.questions) && next.questions.length > 0
+    && next.questions.some((q) => q && typeof q === "object" && Array.isArray(q.options) && q.options.length > 0 && !q.purpose)
+  ) {
+    next = {
+      ...next,
+      question_label: "Question",
+      scenarios: next.questions.map((q, qIdx) => {
+        const rawOptions = listOf(q.options);
+        const mappedOptions = rawOptions.map((opt, optIdx) => {
+          if (opt && typeof opt === "object") {
+            return {
+              id: opt.id || opt.key || String.fromCharCode(65 + optIdx),
+              text: opt.text || opt.value || String(opt.id || ""),
+            };
+          }
+          return {
+            id: String.fromCharCode(65 + optIdx),
+            text: String(opt),
+          };
+        });
+        let bestAnswer = q.best_answer || q.bestAnswer || "";
+        if (!bestAnswer && q.answer !== undefined) {
+          const matched = mappedOptions.find(
+            (opt) => opt.text === q.answer || opt.id === q.answer,
+          );
+          bestAnswer = matched ? matched.id : (mappedOptions[0]?.id || "A");
+        }
+        const feedback = q.feedback && typeof q.feedback === "object"
+          ? q.feedback
+          : {
+              correct: q.explanation ? `Correct! ${q.explanation}` : "Correct!",
+              incorrect: q.explanation ? `Not quite. ${q.explanation}` : "Not quite. Try reviewing the concept.",
+            };
+        return {
+          id: q.question_id || q.id || `q-${qIdx}`,
+          scenario: q.question,
+          options: mappedOptions,
+          best_answer: bestAnswer,
+          feedback,
+        };
+      }),
+    };
+  }
+
+  return next;
+};
 
 export function getActivityFeedback(activity, selectedOption) {
   const feedback = activity?.feedback;
@@ -77,7 +206,11 @@ export function detectActivityRendererType(activity) {
   if (!activity || typeof activity !== "object") return "unsupported";
 
   const normalizedType = String(activity.type || activity.item_type || "").toLowerCase();
-  if (normalizedType === "video" && playableVideoUrlOf(activity)) {
+  const resolvedId = idOf(activity);
+  if (
+    normalizedType === "video"
+    && (playableVideoUrlOf(activity) || resolvedId === "video_06_01" || resolvedId === "video_03_01")
+  ) {
     return "video";
   }
 
@@ -85,23 +218,55 @@ export function detectActivityRendererType(activity) {
     return "quiz";
   }
 
-  const resolvedId = idOf(activity);
-  if (resolvedId === "Video-Based_Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
+  if (resolvedId === "Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
     return "compassion_drag_drop";
+  }
+
+  if (
+    resolvedId === "activity_04_01"
+    || activity.activity_mode === "interactive_html"
+    || (typeof activity.asset_path === "string" && activity.asset_path.trim().endsWith(".html"))
+  ) {
+    return "interactive_html";
   }
 
   const mode = activity.activity_mode;
   const hasOptions = Array.isArray(activity.options) && activity.options.length > 0;
-  const hasBucketsAndItems = Array.isArray(activity.buckets) && activity.buckets.length > 0
-    && Array.isArray(activity.items) && activity.items.length > 0;
+  const hasBucketsAndItems = (
+    Array.isArray(activity.buckets) && activity.buckets.length > 0
+    && Array.isArray(activity.items) && activity.items.length > 0
+  ) || (
+    hasOptions && Array.isArray(activity.statements) && activity.statements.some((s) => s?.correct_answer || s?.correct_type)
+  );
   const hasBodyPartsAndSensations = Array.isArray(activity.body_parts) && activity.body_parts.length > 0
     && Array.isArray(activity.sensations) && activity.sensations.length > 0;
   const hasStatementsAndComponents = Array.isArray(activity.statements) && activity.statements.length > 0
     && Array.isArray(activity.components) && activity.components.length > 0;
   const hasDialogueLines = Array.isArray(activity.dialogue_lines) && activity.dialogue_lines.length > 0;
-  const hasPairs = Array.isArray(activity.pairs) && activity.pairs.length > 0;
-  const hasSteps = Array.isArray(activity.steps) && activity.steps.length > 0;
+  const hasPairs = (Array.isArray(activity.pairs) && activity.pairs.length > 0)
+    || (Array.isArray(activity.statements) && activity.statements.some((s) => s?.correct_meaning || s?.correct_purpose));
+  const hasNaikanQuestions = Array.isArray(activity.questions)
+    && activity.questions.some((q) => q && typeof q === "object" && q.question && q.purpose);
+  const hasRolesExample = Array.isArray(activity.roles_example) && activity.roles_example.length > 0;
+  const hasStrategies = Array.isArray(activity.strategies) && activity.strategies.length > 0;
+  const hasSteps = (Array.isArray(activity.steps) && activity.steps.length > 0)
+    || (
+      (normalizedType === "grounding" || String(activity.category || "").toLowerCase() === "grounding")
+      && Array.isArray(activity.instructions) && activity.instructions.length > 0
+    );
+  const hasStagesOrder = Array.isArray(activity.stages) && activity.stages.length > 0
+    && Array.isArray(activity.correct_order) && activity.correct_order.length > 0;
   const hasPrompts = Array.isArray(activity.prompts) && activity.prompts.length > 0;
+
+  if (hasNaikanQuestions) {
+    return "naikan_practice";
+  }
+  if (hasRolesExample) {
+    return "interdependence_meal";
+  }
+  if (hasStrategies) {
+    return "strategy_selection";
+  }
 
   if (mode === "body_map_sensation" || hasBodyPartsAndSensations) {
     return "body_map_sensation";
@@ -127,6 +292,9 @@ export function detectActivityRendererType(activity) {
   }
   if (mode === "interactive_dialogue" || hasDialogueLines) {
     return "interactive_dialogue";
+  }
+  if (mode === "sequence_ordering" || hasStagesOrder) {
+    return "sequence_ordering";
   }
   if (mode === "guided_practice_steps" || (hasSteps && mode !== "structured_prompts")) {
     return "guided_practice_steps";
@@ -168,12 +336,25 @@ export function isActivityDataComplete(activity) {
     return hasScenarioOrQuestion && Array.isArray(activity.options) && activity.options.length > 0;
   }
   if (rendererType === "matching_pairs") {
-    return Array.isArray(activity.pairs) && activity.pairs.length > 0 && activity.pairs.every(
-      (p) => typeof p?.term === "string" && p.term.trim() && typeof p?.correct_meaning === "string" && p.correct_meaning.trim(),
+    if (Array.isArray(activity.pairs) && activity.pairs.length > 0) {
+      return activity.pairs.every(
+        (p) => typeof p?.term === "string" && p.term.trim() && typeof p?.correct_meaning === "string" && p.correct_meaning.trim(),
+      );
+    }
+    return Array.isArray(activity.statements) && activity.statements.length > 0 && activity.statements.every(
+      (s) => typeof (s?.term || s?.text) === "string" && (s.term || s.text).trim()
+        && typeof (s?.correct_meaning || s?.correct_purpose) === "string" && (s.correct_meaning || s.correct_purpose).trim(),
     );
   }
   if (rendererType === "video") {
-    return Boolean(playableVideoUrlOf(activity));
+    return Boolean(
+      playableVideoUrlOf(activity)
+      || ((idOf(activity) === "video_06_01" || idOf(activity) === "video_03_01") && activity.description),
+    );
+  }
+  if (rendererType === "sequence_ordering") {
+    return Array.isArray(activity.stages) && activity.stages.length > 0
+      && Array.isArray(activity.correct_order) && activity.correct_order.length > 0;
   }
   if (rendererType === "reflection_text") {
     return Boolean(

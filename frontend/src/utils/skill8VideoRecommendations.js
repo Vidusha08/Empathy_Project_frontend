@@ -1,7 +1,7 @@
 export const SKILL_8_ID = "skill_08";
 export const SKILL_8_VIDEO_ID = "video_08_01";
 export const SKILL_8_MCQ_ACTIVITY_ID = "Video-Based_Activity_08_03";
-export const SKILL_8_DRAG_DROP_ACTIVITY_ID = "Video-Based_Activity_08_02";
+export const SKILL_8_DRAG_DROP_ACTIVITY_ID = "Activity_08_02";
 
 const itemIdOf = (item) =>
   typeof item === "string"
@@ -18,7 +18,7 @@ const toIdSet = (completedItemIds) => {
  * Returns the ordered post-video activity recommendations for Skill 8
  * ("Kind and Firm") only after `video_08_01` has been completed.
  *
- * Uses the existing `Video-Based_Activity_08_03` and `Video-Based_Activity_08_02` activity objects
+ * Uses the existing `Video-Based_Activity_08_03` and `Activity_08_02` activity objects
  * without duplicating content or affecting any other skill.
  */
 export function getSkill8PostVideoRecommendations({

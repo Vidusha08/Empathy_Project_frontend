@@ -378,7 +378,7 @@ test("universal activity type detection maps all 8 skills activities to their co
   );
   assert.equal(
     detectActivityRendererType({
-      id: "Video-Based_Activity_08_02",
+      id: "Activity_08_02",
       components: ["Noticing suffering"],
       statements: [{ id: "s1", text: "Statement", correct_component: "Noticing suffering" }],
     }),

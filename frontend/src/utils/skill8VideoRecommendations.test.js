@@ -61,14 +61,14 @@ test("1. Before completing Skill 8 video, recommendations are not displayed", ()
   assert.deepEqual(
     getSkill8PostVideoRecommendations({
       skillId: SKILL_8_ID,
-      completedItemIds: ["Video-Based_Activity_08_02", "quiz_08_final"],
+      completedItemIds: ["Activity_08_02", "quiz_08_final"],
       activities,
     }),
     [],
   );
 });
 
-test("2, 3, 4. After completing Skill 8 video, both Video-Based_Activity_08_03 (MCQ) and Video-Based_Activity_08_02 (Drag & Drop) are recommended", () => {
+test("2, 3, 4. After completing Skill 8 video, both Video-Based_Activity_08_03 (MCQ) and Activity_08_02 (Drag & Drop) are recommended", () => {
   const activities = loadSkillActivities(SKILL_8_ID);
 
   const recs = getSkill8PostVideoRecommendations({
@@ -92,7 +92,7 @@ test("2, 3, 4. After completing Skill 8 video, both Video-Based_Activity_08_03 (
   assert.equal(dragDropRec.activityId, SKILL_8_DRAG_DROP_ACTIVITY_ID);
   assert.equal(dragDropRec.typeLabel, "Video-Based Activity");
   assert.equal(dragDropRec.completed, false);
-  assert.equal(dragDropRec.activity.item_id, "Video-Based_Activity_08_02");
+  assert.equal(dragDropRec.activity.item_id, "Activity_08_02");
   assert.equal(dragDropRec.activity.type, "activity");
   assert.equal(dragDropRec.activity.category, "activity");
   assert.equal(dragDropRec.activity.display_category, "Video-Based Activity");
@@ -116,7 +116,7 @@ test("5. Prevents duplicate recommendations and tracks activity completion state
   assert.equal(recs.length, 2);
   assert.equal(recs[0].activityId, "Video-Based_Activity_08_03");
   assert.equal(recs[0].completed, true);
-  assert.equal(recs[1].activityId, "Video-Based_Activity_08_02");
+  assert.equal(recs[1].activityId, "Activity_08_02");
   assert.equal(recs[1].completed, false);
 });
 
@@ -130,4 +130,31 @@ test("6. Other skills remain unaffected even if video_08_01 is completed", () =>
     });
     assert.deepEqual(recs, []);
   }
+});
+
+test("7. Activity_08_02 maps to Skill 08 Lumi HTML activity with explanation bubbles and completion hook", () => {
+  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
+  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
+  assert.match(compassionSrc, /["']Activity_08_02["']/);
+  assert.match(
+    compassionSrc,
+    /Activity_08_02:\s*["']\/Lumi\/skill_08\/Activity_08_02\.html["']/,
+  );
+
+  const oldHtmlPath = path.resolve(
+    __dirname,
+    "../../public/activity/Video-Based_Activity_08_02.html",
+  );
+  assert.equal(fs.existsSync(oldHtmlPath), false, "Old Video-Based_Activity_08_02.html must be removed");
+
+  const htmlPath = path.resolve(
+    __dirname,
+    "../../public/Lumi/skill_08/Activity_08_02.html",
+  );
+  assert.equal(fs.existsSync(htmlPath), true, "Skill 08 Lumi Activity_08_02.html must exist");
+  const htmlSrc = fs.readFileSync(htmlPath, "utf8");
+  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
+  assert.match(htmlSrc, /Activity_08_02/);
+  assert.match(htmlSrc, /explanation-bubbles/);
+  assert.match(htmlSrc, /@media \(max-width:\s*720px\)/);
 });

@@ -8,26 +8,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import {
+  SKILL8_HTML_ACTIVITY_IDS,
+  resolveHtmlActivityUrl,
+} from "../../utils/activityPreview";
 import "./CompassionInAction.css";
 
-export const SKILL8_HTML_ACTIVITY_IDS = new Set([
-  "activity_01_04_choose_regulation_tool",
-  "Video-Based_Activity_02_01",
-  "activity_02_03_sorting",
-  "activity_02_04_late_assignment",
-  "activity_05_02",
-  "activity_08_02_thinking_traps",
-  "Video-Based_Activity_08_02",
-  "Video-Based_Activity_08_03",
-  "activity_08_03_compassion_or_weakness",
-  "activity_08_05_compassionate_action",
-]);
-
-const HTML_ACTIVITY_SRC_BY_ID = {
-  activity_01_04_choose_regulation_tool: "/Lumi/skill_01/activity_01_04.html",
-  activity_02_03_sorting: "/Lumi/skill_02/activity_02_01.html",
-  activity_05_02: "/Lumi/skill_05/activity_05_01.html",
-};
+export { SKILL8_HTML_ACTIVITY_IDS };
 
 export function Skill8HtmlActivityFrame({
   activity,
@@ -39,6 +26,7 @@ export function Skill8HtmlActivityFrame({
   const activityId =
     propActivityId || activity?.item_id || activity?.activity_id || "";
   const completionRequested = useRef(false);
+  const iframeRef = useRef(null);
 
   useEffect(() => {
     completionRequested.current = false;
@@ -46,36 +34,95 @@ export function Skill8HtmlActivityFrame({
 
   useEffect(() => {
     if (!activityId) return undefined;
+    const triggerComplete = () => {
+      if (completed || completing || completionRequested.current) return;
+      completionRequested.current = true;
+      onComplete?.(activityId);
+    };
+
     const handleMessage = (event) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data;
       if (
         data?.type === "SKILL8_ACTIVITY_COMPLETE" &&
-        data?.itemId === activityId &&
-        !completed &&
-        !completing &&
-        !completionRequested.current
+        data?.itemId === activityId
       ) {
-        completionRequested.current = true;
-        onComplete?.(activityId);
+        triggerComplete();
       }
     };
     window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
+
+    let cancelled = false;
+    let timerId = null;
+    let attachedDispatcher = null;
+    const xapiHandler = (event) => {
+      const verb = event && typeof event.getVerb === "function" ? event.getVerb() : "";
+      const result = event?.data?.statement?.result;
+      if (
+        (verb === "completed" || verb === "answered") &&
+        (!result || result.completion !== false)
+      ) {
+        triggerComplete();
+      }
+    };
+
+    const attachH5PListener = () => {
+      try {
+        const dispatcher = iframeRef.current?.contentWindow?.H5P?.externalDispatcher;
+        if (!dispatcher || typeof dispatcher.on !== "function") {
+          return false;
+        }
+        if (attachedDispatcher === dispatcher) return true;
+        dispatcher.on("xAPI", xapiHandler);
+        attachedDispatcher = dispatcher;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const tryAttach = () => {
+      if (cancelled || attachH5PListener()) return;
+      let attempts = 0;
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        attempts += 1;
+        if (cancelled || attachH5PListener() || attempts >= 24) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }, 250);
+    };
+
+    const iframeEl = iframeRef.current;
+    iframeEl?.addEventListener("load", tryAttach);
+    tryAttach();
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearInterval(timerId);
+      iframeEl?.removeEventListener("load", tryAttach);
+      try {
+        attachedDispatcher?.off?.("xAPI", xapiHandler);
+      } catch {
+        // Ignore cross-origin or torn-down iframe errors on cleanup.
+      }
+      window.removeEventListener("message", handleMessage);
+    };
   }, [activityId, completed, completing, onComplete]);
 
   if (!activityId) return null;
 
-  const iframeSrc =
-    HTML_ACTIVITY_SRC_BY_ID[activityId] ||
-    `/activity/${encodeURIComponent(activityId)}.html`;
+  const iframeSrc = resolveHtmlActivityUrl(activity, activityId);
 
   return (
     <div className="skill8-iframe-wrap" data-testid={`skill8-iframe-${activityId}`}>
       <iframe
+        ref={iframeRef}
         src={iframeSrc}
         title={activity?.title || activityId}
         className="skill8-activity-iframe"
+        allowFullScreen
       />
       {(completed || completing) && (
         <div className="skill8-iframe-status">
@@ -94,7 +141,7 @@ export default function CompassionInActionSection({
   completingId,
   onComplete,
 }) {
-  const dragDropId = dragDropActivity?.item_id || "Video-Based_Activity_08_02";
+  const dragDropId = dragDropActivity?.item_id || "Activity_08_02";
   const mcqId = mcqActivity?.item_id || "Video-Based_Activity_08_03";
   const dragDropDone = completedIds?.has(dragDropId) || false;
   const mcqDone = completedIds?.has(mcqId) || false;

@@ -68,7 +68,7 @@ const REMOVED_IDS = [
   "reflection_03_01", "reflection_03_02", "reflection_03_05",
   "quiz_03_01", "quiz_03_02", "quiz_03_03",
   "content_04_01", "content_04_02", "content_04_03", "content_04_04", "content_04_05", "content_04_06", "content_04_07",
-  "video_04_01", "video_04_02", "video_04_03", "video_04_04", "video_04_05", "video_04_06", "video_04_07",
+  "video_04_02", "video_04_03", "video_04_04", "video_04_05", "video_04_06", "video_04_07",
   "reflection_04_01", "reflection_04_02", "reflection_04_05",
   "content_05_01", "content_05_02", "content_05_03", "content_05_04", "content_05_05",
   "video_05_01", "video_05_02", "video_05_03", "video_05_04", "video_05_05",
@@ -110,13 +110,15 @@ test("filterContentPageSkill hides all listed IDs and duplicates while preservin
   }
 
   // Verify unlisted activities & quizzes remain visible, while reflections/grounding/tracking are hidden for Skills 1-7
-  assert.equal(afterSet.has("Video-Based_Activity_08_02"), true);
+  assert.equal(afterSet.has("Activity_08_02"), true);
   assert.equal(afterSet.has("Video-Based_Activity_08_03"), true);
   assert.equal(afterSet.has("reflection_08_01"), true);
   assert.equal(afterSet.has("grounding_08_01"), true);
   assert.equal(afterSet.has("activity_01_05_viva_bodymap"), true);
   assert.equal(afterSet.has("video_01_01"), true);
   assert.equal(afterSet.has("video_08_01"), true);
+  assert.equal(afterSet.has("activity_04_01"), true);
+  assert.equal(afterSet.has("video_04_01"), false);
   assert.equal(afterSet.has("activity_01_04"), false);
   assert.equal(afterSet.has("activity_01_07_tracking"), false);
   assert.equal(afterSet.has("activity_02_01"), false);

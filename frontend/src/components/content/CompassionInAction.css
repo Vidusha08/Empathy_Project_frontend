@@ -112,11 +112,15 @@
 .skill8-iframe-wrap {
   display: grid;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .skill8-activity-iframe {
+  display: block;
   width: 100%;
-  min-height: 540px;
+  height: clamp(500px, 68vh, 760px);
+  min-height: 500px;
   border: 1px solid var(--progress-line, #e2e8f0);
   border-radius: 12px;
   background: #f8f5f0;
@@ -224,7 +228,8 @@
 }
 
 .skill8-activity-modal {
-  width: min(760px, 100%);
+  width: min(88vw, 1160px);
+  max-width: 1160px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -236,11 +241,12 @@
 }
 
 .skill8-activity-modal__header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--progress-line, #e2e8f0);
 }
 
@@ -269,16 +275,47 @@
 }
 
 .skill8-activity-modal__body {
-  padding: 18px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px 24px;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+@media (max-width: 1024px) {
+  .skill8-activity-modal {
+    width: 92vw;
+    max-width: 92vw;
+  }
 }
 
 @media (max-width: 720px) {
   .post-video-recommendations__grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 640px) {
+  .skill8-activity-modal-backdrop {
+    padding: 8px;
+  }
 
   .skill8-activity-modal {
+    width: 96vw;
+    max-width: 96vw;
     max-height: 94vh;
+  }
+
+  .skill8-activity-modal__header {
+    padding: 14px 16px;
+  }
+
+  .skill8-activity-modal__body {
+    padding: 16px;
+  }
+
+  .skill8-activity-iframe {
+    height: clamp(400px, 64vh, 600px);
+    min-height: 400px;
   }
 }
