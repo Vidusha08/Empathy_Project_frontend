@@ -17,13 +17,13 @@ export const FUNCTION_OPTIONS = [
 ];
  
 export const PHQ9_ITEMS = [
-  "Little interest or pleasure in doing things",
+  "Less interest or pleasure in doing things you usually enjoy",
   "Feeling down, depressed, or hopeless",
   "Trouble falling or staying asleep, or sleeping too much",
-  "Feeling tired or having little energy",
+  "Feeling tired or having less energy",
   "Poor appetite or overeating",
   "Feeling bad about yourself, or that you are a failure or have let yourself or your family down",
-  "Trouble concentrating on things",
+  "Difficulty enjoying activities that usually bring you happiness, such as reading or watching television.",
   "Moving or speaking so slowly that others noticed, or being so fidgety or restless that you move around a lot more than usual",
   "Thoughts that you would be better off dead, or of hurting yourself in some way",
 ];
@@ -34,7 +34,7 @@ export const PHQ9_FUNCTION_TEXT =
 export const GAD7_ITEMS = [
   "Feeling nervous, anxious, or on edge",
   "Not being able to stop or control worrying",
-  "Worrying too much about different things",
+  "Worrying too much about various aspects of your life",
   "Trouble relaxing",
   "Being so restless that it's hard to sit still",
   "Becoming easily annoyed or irritable",
@@ -42,10 +42,10 @@ export const GAD7_ITEMS = [
 ];
  
 export const ASQ_ITEMS = [
-  "In the past few weeks, have you wished you were dead?",
-  "In the past few weeks, have you felt that you or your family would be better off if you were dead?",
-  "In the past week, have you been having thoughts about killing yourself?",
-  "Have you ever tried to kill yourself?",
+  "In the past few weeks, have you wished you had never been born?",
+  "In the past few weeks, have you felt that you or your family would be better off if you were no longer alive?",
+  "In the past week, have you been having thoughts about harming yourself?",
+  "Have you ever tried to harm yourself?",
 ];
  
 export const ASQ_NOW_TEXT = "Are you having thoughts of killing yourself right now?";
@@ -79,7 +79,7 @@ export const CONTEXT_ITEMS = [
       { value: "often", label: "Often" },
     ],
   },
-  {
+  /*{
     id: "feels_safe",
     text: "Do you feel safe in your current living situation?",
     options: [
@@ -87,7 +87,7 @@ export const CONTEXT_ITEMS = [
       { value: "no", label: "No" },
       { value: "prefer_not", label: "Prefer not to say" },
     ],
-  },
+  },*/
 ];
  
 // VERIFY every number below with the service before shipping.

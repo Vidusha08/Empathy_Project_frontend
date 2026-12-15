@@ -10,10 +10,10 @@ import { Question, CrisisPanel, ModalShell, primaryBtn, ghostBtn, plainBtn } fro
 const STEPS = ["intro", "phq9", "gad7", "asq", "context"];
 
 const STEP_INFO = {
-  phq9: { title: "Mood", sub: "Over the last 2 weeks, how often have you been bothered by the following?" },
-  gad7: { title: "Worry and tension", sub: "Over the last 2 weeks, how often have you been bothered by the following?" },
+  phq9: { title: "Mood", sub: "Over the past 2 weeks, how often have you experienced the following?" },
+  gad7: { title: "Worry and tension", sub: "Over the past 2 weeks, how often have you been bothered by the following?" },
   asq: { title: "Safety", sub: "These questions are about thoughts of harming yourself. Please answer honestly." },
-  context: { title: "A little context", sub: "These are optional. Skip any you'd rather not answer." },
+  context: { title: "A little context" /*, sub: "These are optional. Skip any you'd rather not answer." */},
 };
 
 /**
@@ -44,7 +44,10 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
     setAnswers((p) => ({ ...p, context: { ...p.context, [id]: value } }));
 
   const phqTotal = answers.phq9.reduce((a, v) => a + (v ?? 0), 0);
+  const showSafety = answers.phq9[8] !== null && answers.phq9[8] >= 1;
   const anyAsqYes = answers.asq.some((v) => v === true);
+
+  const steps = showSafety ? STEPS : STEPS.filter((s) => s !== "asq");
 
   const complete = {
     phq9: answers.phq9.every((v) => v !== null) && (phqTotal === 0 || answers.functional !== null),
@@ -53,7 +56,7 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
     context: true,
   };
 
-  const key = STEPS[step];
+  const key = steps[step];
 
   const next = () => {
     if (key === "intro") {
@@ -64,14 +67,19 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
     }
     setShowErrors(false);
 
-    // All scored questions are done after the Safety step.
+    const effectiveAnswers = showSafety
+      ? answers
+      : { ...answers, asq: Array(4).fill(false), asqNow: null };
+
+    // All scored questions are done after the Safety step (or Worry and tension if Safety is skipped).
     // Not suitable -> show counseling support. No API call, no 2nd test.
-    if (key === "asq" && isNotSuitable(answers)) {
+    const lastScoredStep = showSafety ? "asq" : "gad7";
+    if (key === lastScoredStep && isNotSuitable(effectiveAnswers)) {
       setSupportView(true);
       return;
     }
 
-    if (key === "context") { onComplete(answers); return; }
+    if (key === "context") { onComplete(effectiveAnswers); return; }
     setStep((s) => s + 1);
   };
 
@@ -90,9 +98,10 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
         }
       >
         <p className="text-sm text-gray-600 leading-relaxed">
-          Thank you for answering honestly. Based on your answers, we recommend that you speak with a
-          counselor before using this learning program. You don't have to handle this alone.
-          Please contact one of these services.
+          Thank you for answering honestly.Based on your responses, we recognize that you may benefit from additional psychological support. 
+          Therefore, we recommend speaking with your student counsellor before proceeding with this learning programme.
+          You don't have to go through this alone. Support is available, and reaching out is an important step. 
+          Please consider contacting one of the following support services.
         </p>
         <CrisisPanel />
         <p className="text-sm text-gray-600 leading-relaxed">
@@ -108,8 +117,8 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
   return (
     <ModalShell
       title="A few quick questions"
-      subtitle={`Part 1 of 2 · Step ${step + 1} of ${STEPS.length}`}
-      progress={(step / (STEPS.length - 1)) * 100}
+      subtitle={`Part 1 of 2 · Step ${step + 1} of ${steps.length}`}
+      progress={(step / (steps.length - 1)) * 100}
       scrollKey={step}
       footer={
         <div className="flex items-center justify-between gap-3">
