@@ -143,7 +143,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   const isSkill01 = skillId === "skill_01";
   const isSkill04 = skillId === "skill_04";
   const objectives = detailList(detail, ["objectives", "learning_objectives"]);
-  const finalQuiz = (isSkill01 || isSkill04) ? null : (skill?.quiz || skill?.final_quiz || detail?.quiz || detail?.final_quiz);
+  const finalQuiz = skill?.quiz || skill?.final_quiz || detail?.quiz || detail?.final_quiz;
   const completedIds = new Set(progress?.completed_item_ids || []);
   const completedObjectiveIds = new Set(progress?.completed_objective_ids || []);
   const savedReflections = progress?.reflections || {};
