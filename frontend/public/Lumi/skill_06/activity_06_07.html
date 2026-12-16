@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three reflection questions</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f1;--card:#fff;--ink:#17322f;--line:#9fb8b2;--a:#1f6f66;--on:#fff;--ok:#cdeccb;--no:#f8d0cc}
+@media(prefers-color-scheme:dark){:root{--bg:#10201e;--card:#1a302d;--ink:#e8f1ee;--line:#44655f;--a:#7fd0c2;--on:#10201e;--ok:#285436;--no:#6b302d}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Verdana,sans-serif}
+main{max-width:820px;margin:auto;padding:16px}
+h1{font:700 1.9rem/1.2 Georgia,serif;margin:.3em 0}
+#bank{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:2px solid var(--a);max-height:42vh;overflow:auto}
+.group{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;min-height:44px}
+button{font:inherit;min-height:42px;border-radius:8px;cursor:pointer;padding:6px 14px;border:2px solid var(--a);background:var(--card);color:var(--ink)}
+.chip{touch-action:none;cursor:grab}.chip.sel,.act{background:var(--a);color:var(--on)}
+.row{background:var(--card);border-radius:10px;padding:12px;margin:12px 0}
+.slots{display:grid;grid-template-columns:1fr;gap:8px}
+.slot{border:2px dashed var(--line);border-radius:8px;min-height:52px;display:flex;align-items:center;justify-content:center;padding:4px;cursor:pointer;text-align:center;font-size:.9rem}
+.slot.ok{background:var(--ok);border-style:solid}.slot.no{background:var(--no);border-style:solid}
+.ghost{position:fixed;pointer-events:none;z-index:9;opacity:.9;max-width:240px}
+</style></head><body><main>
+<h1>Match each question to its purpose</h1>
+<p>Drag each question to its purpose. You can also tap a card, then tap a box. Tap a filled box to empty it.</p>
+<div id="bank"><div class="group" id="exp"></div></div>
+<div id="rows"></div>
+<p><button class="act" id="check">Check answers</button> <button id="reset">Try again</button></p>
+<p id="score" role="status" aria-live="polite"></p>
+</main><script>
+const R=[["Builds gratitude by noticing benefits", "What have I received?"], ["Shows how much we owe and how little we repay", "What have I given in return?"], ["Builds humility and understanding", "What troubles have I caused?"]],$=id=>document.getElementById(id);let sel=null,drag=null,api=null;
+try{let w=window;for(let i=0;i<8&&w;i++){if(w.API){api=w.API;break}w=w.parent!==w?w.parent:w.opener}if(api)api.LMSInitialize("")}catch(e){api=null}
+function chip(t,k){const b=document.createElement("button");b.className="chip";b.textContent=t;b.dataset.k=k;
+b.onpointerdown=e=>{drag={b,x:e.clientX,y:e.clientY,g:null};b.setPointerCapture(e.pointerId)};
+b.onpointermove=e=>{if(!drag||drag.b!==b)return;if(!drag.g&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+if(!drag.g){drag.g=b.cloneNode(true);drag.g.classList.add("ghost");document.body.append(drag.g)}
+drag.g.style.left=e.clientX-40+"px";drag.g.style.top=e.clientY-20+"px";
+if(e.clientY>innerHeight-60)scrollBy(0,14)};
+b.onpointerup=e=>{if(drag&&drag.g){drag.g.remove();const s=document.elementFromPoint(e.clientX,e.clientY)?.closest(".slot");if(s)place(s,b);b.dataset.moved=1}drag=null};
+b.onpointercancel=()=>{drag?.g?.remove();drag=null};
+b.onclick=()=>{if(b.dataset.moved){delete b.dataset.moved;return}const was=sel===b;pick(was?null:b)};
+return b}
+function pick(b){sel?.classList.remove("sel");sel=b;b?.classList.add("sel")}
+function clearMarks(){document.querySelectorAll(".slot").forEach(s=>s.classList.remove("ok","no"));$("score").textContent=""}
+function empty(s){const v=s.dataset.v;if(!v)return;if(s.dataset.k==="e")$("exp").append(chip(v,"e"));delete s.dataset.v;s.textContent=s.dataset.ph}
+function place(s,b){if(s.dataset.k!==b.dataset.k)return;clearMarks();empty(s);s.dataset.v=s.textContent=b.textContent;if(b.dataset.k==="e")b.remove();pick(null)}
+function init(){sel=null;clearMarks();
+$("exp").replaceChildren(...R.map(r=>r[1]).sort(()=>Math.random()-.5).map(t=>chip(t,"e")));
+$("rows").replaceChildren(...R.map((r,i)=>{const d=document.createElement("div");d.className="row";d.innerHTML="<p></p><div class=slots></div>";d.firstChild.textContent=(i+1)+". "+r[0];
+for(const [k,ph] of [["e","Drop the question here"]]){const s=document.createElement("div");s.className="slot";s.tabIndex=0;s.dataset.k=k;s.dataset.ph=s.textContent=ph;
+s.onclick=()=>{if(sel)place(s,sel);else{clearMarks();empty(s)}};
+s.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();s.click()}};d.lastChild.append(s)}return d}))}
+$("check").onclick=()=>{let n=0;document.querySelectorAll(".row").forEach((d,i)=>d.querySelectorAll(".slot").forEach((s,j)=>{const ok=s.dataset.v===R[i][j+1];n+=ok;s.classList.remove("ok","no");s.classList.add(ok?"ok":"no");s.textContent=(ok?"✓ ":"✗ ")+(s.dataset.v||s.dataset.ph)}));
+$("score").textContent="You scored "+n+" out of "+R.length+".";
+if(n===R.length&&window.parent!==window){window.parent.postMessage({type:"SKILL8_ACTIVITY_COMPLETE",itemId:"activity_06_07"},window.location.origin)}
+if(api){try{api.LMSSetValue("cmi.core.score.raw",String(Math.round(n*100/R.length)));api.LMSSetValue("cmi.core.lesson_status","completed");api.LMSCommit("")}catch(e){}}};
+$("reset").onclick=init;addEventListener("pagehide",()=>{try{api?.LMSFinish("")}catch(e){}});init();
+</script></body></html>

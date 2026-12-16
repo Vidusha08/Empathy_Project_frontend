@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empathy Sorting: Affective or Cognitive?</title>
+<meta name="claude:search" content="An interactive card-sorting activity about empathy. Players drag or tap four illustrated statement cards into Affective or Cognitive empathy bins, then check their answers to see correct or incorrect marks and explanation speech bubbles. Similar to a classroom sorting quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf7f2;--surface:#fff;--text:#2b2733;--muted:#6b6577;--line:#e4ddd0;--aff:#e0527a;--affbg:#fde8ee;--cog:#3f7bd9;--cogbg:#e6effc;--ok:#2e9e62;--bad:#d9534f;--bub:#fff6d6;--bubline:#e8cf7a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1922;--surface:#27242f;--text:#f1eef6;--muted:#a49eb3;--line:#3b3746;--aff:#ff7da0;--affbg:#3a2230;--cog:#7aa8f5;--cogbg:#1f2a40;--ok:#4cc783;--bad:#ff7b76;--bub:#3a3420;--bubline:#7a6a2c}}
+:root[data-theme="dark"]{--bg:#1b1922;--surface:#27242f;--text:#f1eef6;--muted:#a49eb3;--line:#3b3746;--aff:#ff7da0;--affbg:#3a2230;--cog:#7aa8f5;--cogbg:#1f2a40;--ok:#4cc783;--bad:#ff7b76;--bub:#3a3420;--bubline:#7a6a2c}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Nunito","Segoe UI",system-ui,sans-serif;line-height:1.45}
+main{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.7rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+h2{font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 8px}
+.pool{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;min-height:60px;padding:12px;border:2px dashed var(--line);border-radius:16px}
+.pool:empty::after{content:"All cards sorted!";color:var(--muted);padding:8px}
+.bins{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.bins{grid-template-columns:1fr}}
+.bin{border:2px solid var(--line);border-radius:18px;padding:12px;min-height:180px;background:var(--surface);cursor:pointer;transition:.15s}
+.bin.aff{border-color:var(--aff);background:var(--affbg)}
+.bin.cog{border-color:var(--cog);background:var(--cogbg)}
+.bin.over,.bin.ready{box-shadow:0 0 0 4px color-mix(in srgb,var(--text) 15%,transparent)}
+.bin-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bin-head svg{width:44px;height:44px;flex:none}
+.bin-head b{display:block;font-size:1.05rem}
+.bin-head span{font-size:.85rem;color:var(--muted)}
+.drops{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px;cursor:grab;user-select:none;display:flex;flex-direction:column;gap:8px;transition:.15s}
+.card:hover{transform:translateY(-2px)}
+.card.sel{border-color:var(--text);box-shadow:0 0 0 3px color-mix(in srgb,var(--text) 20%,transparent)}
+.card.dragging{opacity:.4}
+.card.right{border-color:var(--ok)}
+.card.wrong{border-color:var(--bad)}
+.art{height:64px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;gap:6px}
+.card p{margin:0;font-size:.93rem}
+.mark{font-weight:800;font-size:.85rem}
+.right .mark{color:var(--ok)}.wrong .mark{color:var(--bad)}
+.bubble{position:relative;background:var(--bub);border:2px solid var(--bubline);border-radius:16px;padding:10px 12px;font-size:.88rem;margin-top:6px;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+.bubble::before{content:"";position:absolute;top:-10px;left:26px;width:16px;height:16px;background:var(--bub);border-left:2px solid var(--bubline);border-top:2px solid var(--bubline);transform:rotate(45deg)}
+.bubble b{display:block;margin-bottom:2px}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.bar{display:flex;gap:10px;align-items:center;margin-top:22px;flex-wrap:wrap}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;background:var(--text);color:var(--bg);cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--text);border:2px solid var(--line)}
+.score{font-weight:800}
+.hint{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Empathy sorting: affective or cognitive?</h1>
+<p class="sub">Drag each card into a bin (or tap a card, then tap a bin). When every card is sorted, check your answers to see the reasons.</p>
+
+<h2>Cards</h2>
+<div class="pool" id="pool"></div>
+
+<h2>Sort them</h2>
+<div class="bins">
+  <div class="bin aff" id="bin-affective" data-bin="affective">
+    <div class="bin-head">
+      <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="var(--aff)"/><path d="M22 33C10 25 10 15 16.5 13.5c3-.7 5 1 5.5 2.500.5-1.500 2.500-3.200 5.500-2.500C34 15 34 25 22 33z" fill="#fff"/></svg>
+      <div><b>Affective empathy</b><span>Feeling with someone</span></div>
+    </div>
+    <div class="drops" id="drops-affective"></div>
+  </div>
+  <div class="bin cog" id="bin-cognitive" data-bin="cognitive">
+    <div class="bin-head">
+      <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="var(--cog)"/><path d="M22 10c-5 0-9 3.500-9 8 0 2 .8 3.500 2 4.800V28c0 1 .8 2 2 2h1v3h8v-3h1c1.200 0 2-1 2-2v-5.200c1.200-1.300 2-2.800 2-4.800 0-4.500-4-8-9-8z" fill="#fff"/><path d="M22 14v14M18 18h8M18 23h8" stroke="var(--cog)" stroke-width="1.600"/></svg>
+      <div><b>Cognitive empathy</b><span>Understanding someone</span></div>
+    </div>
+    <div class="drops" id="drops-cognitive"></div>
+  </div>
+</div>
+
+<div class="bar">
+  <button id="check" disabled>Check my answers</button>
+  <button id="reset" class="ghost">Start over</button>
+  <span class="score" id="score"></span>
+  <span class="hint" id="hint"></span>
+</div>
+</main>
+
+<script>
+var CARDS=[
+{id:1,text:"“My friend is crying, and I feel a lump in my own throat.”",type:"affective",reason:"Emotionally connecting, as if sharing the pain.",art:"😢🫂",bg:"#fde8ee"},
+{id:2,text:"“I can see why the new student is anxious about finding her way around campus, although I don’t feel anxious.”",type:"cognitive",reason:"Using thinking to understand someone’s situation.",art:"🗺️🎓",bg:"#e6effc"},
+{id:3,text:"“When my roommate was nervous about her interview, I felt nervous too.”",type:"affective",reason:"Sharing the feeling.",art:"😰💼",bg:"#fff0dc"},
+{id:4,text:"“If I were in his shoes, living far from home, I would also feel isolated.”",type:"cognitive",reason:"Putting yourself in someone else’s shoes.",art:"👟🏠",bg:"#e8f5ea"}
+];
+var NAMES={affective:"Affective empathy",cognitive:"Cognitive empathy"};
+var placed={},selected=null,checked=false;
+CARDS.sort(function(){return Math.random()-.5});
+
+var pool=document.getElementById("pool"),checkBtn=document.getElementById("check");
+
+function cardEl(c){
+  var d=document.createElement("div");
+  d.className="card";d.draggable=!checked;d.dataset.id=c.id;
+  if(selected===c.id)d.classList.add("sel");
+  d.innerHTML='<div class="art" style="background:'+c.bg+'">'+c.art+'</div><p>'+c.text+'</p>';
+  if(checked){
+    var ok=placed[c.id]===c.type;
+    d.classList.add(ok?"right":"wrong");
+    var m=document.createElement("div");m.className="mark";
+    m.textContent=ok?"✓ Correct":"✗ Not quite";d.appendChild(m);
+    var b=document.createElement("div");b.className="bubble";
+    b.innerHTML="<b>"+NAMES[c.type]+"</b>"+c.reason;d.appendChild(b);
+  }
+  d.addEventListener("click",function(e){
+    e.stopPropagation();
+    if(checked)return;
+    if(placed[c.id]){delete placed[c.id];selected=null;}
+    else selected=(selected===c.id?null:c.id);
+    render();
+  });
+  d.addEventListener("dragstart",function(e){e.dataTransfer.setData("text/plain",c.id);d.classList.add("dragging")});
+  d.addEventListener("dragend",function(){d.classList.remove("dragging")});
+  return d;
+}
+
+function render(){
+  pool.innerHTML="";
+  document.getElementById("drops-affective").innerHTML="";
+  document.getElementById("drops-cognitive").innerHTML="";
+  CARDS.forEach(function(c){
+    var host=placed[c.id]?document.getElementById("drops-"+placed[c.id]):pool;
+    host.appendChild(cardEl(c));
+  });
+  document.querySelectorAll(".bin").forEach(function(b){b.classList.toggle("ready",selected!==null)});
+  var n=Object.keys(placed).length;
+  checkBtn.disabled=checked||n<CARDS.length;
+  var hint=document.getElementById("hint");
+  hint.textContent=checked?"":(selected!==null?"Now tap a bin to place the card.":n+" of "+CARDS.length+" sorted");
+  if(checked){
+    var s=CARDS.filter(function(c){return placed[c.id]===c.type}).length;
+    document.getElementById("score").textContent="You got "+s+" of "+CARDS.length+" right"+(s===CARDS.length?" 🎉":"");
+  }else document.getElementById("score").textContent="";
+}
+
+function place(id,bin){
+  if(checked)return;
+  placed[id]=bin;selected=null;render();
+}
+
+document.querySelectorAll(".bin").forEach(function(b){
+  b.addEventListener("click",function(){if(selected!==null)place(selected,b.dataset.bin)});
+  b.addEventListener("dragover",function(e){e.preventDefault();b.classList.add("over")});
+  b.addEventListener("dragleave",function(){b.classList.remove("over")});
+  b.addEventListener("drop",function(e){
+    e.preventDefault();b.classList.remove("over");
+    place(parseInt(e.dataTransfer.getData("text/plain"),10),b.dataset.bin);
+  });
+});
+pool.addEventListener("dragover",function(e){e.preventDefault()});
+pool.addEventListener("drop",function(e){
+  e.preventDefault();
+  if(checked)return;
+  delete placed[parseInt(e.dataTransfer.getData("text/plain"),10)];render();
+});
+
+checkBtn.addEventListener("click",function(){
+  checked=true;
+  render();
+  var allOk=CARDS.every(function(c){return placed[c.id]===c.type});
+  if(allOk&&window.parent!==window){
+    window.parent.postMessage({type:"SKILL8_ACTIVITY_COMPLETE",itemId:"activity_07_02"},window.location.origin);
+  }
+});
+document.getElementById("reset").addEventListener("click",function(){
+  placed={};selected=null;checked=false;
+  CARDS.sort(function(){return Math.random()-.5});render();
+});
+render();
+</script>
+</body>
+</html>
