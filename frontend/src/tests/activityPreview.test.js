@@ -11,7 +11,7 @@ import {
   resolveHtmlActivityUrl,
   saveActivityPreviewSnapshot,
   SKILL8_HTML_ACTIVITY_IDS,
-} from "./activityPreview.js";
+} from "../utils/activityPreview.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../../public");
@@ -28,8 +28,13 @@ test("HTML-based activities across Skill 01-08 resolve to existing public HTML U
       `Expected public HTML file to exist for ${activityId} at ${fullPath}`,
     );
 
-    // buildActivityPreviewUrl returns the direct public HTML URL for HTML activities
-    assert.equal(buildActivityPreviewUrl({ id: activityId, skill_id: "skill_04" }), url);
+    // buildActivityPreviewUrl routes HTML/Lumi activities through /activity-preview with assetPath
+    const previewUrl = buildActivityPreviewUrl({ id: activityId, skill_id: "skill_04" });
+    assert.ok(previewUrl.startsWith("/activity-preview?"), `Expected /activity-preview route, got ${previewUrl}`);
+    const parsed = new URL(previewUrl, "http://localhost");
+    assert.equal(parsed.searchParams.get("activityId"), activityId);
+    assert.equal(parsed.searchParams.get("skillId"), "skill_04");
+    assert.equal(parsed.searchParams.get("assetPath"), url);
   }
 });
 
@@ -40,7 +45,12 @@ test("explicit asset_path ending in .html resolves to public HTML URL", () => {
     skill_id: "skill_02",
   };
   assert.equal(resolveHtmlActivityUrl(activity), "/activity/reflection_02_05.html");
-  assert.equal(buildActivityPreviewUrl(activity), "/activity/reflection_02_05.html");
+  const previewUrl = buildActivityPreviewUrl(activity);
+  assert.ok(previewUrl.startsWith("/activity-preview?"));
+  const parsed = new URL(previewUrl, "http://localhost");
+  assert.equal(parsed.searchParams.get("activityId"), "reflection_02_05");
+  assert.equal(parsed.searchParams.get("skillId"), "skill_02");
+  assert.equal(parsed.searchParams.get("assetPath"), "/activity/reflection_02_05.html");
   assert.ok(HTML_ACTIVITY_SRC_BY_ID.activity_04_01.includes("Skill%2004"));
 });
 

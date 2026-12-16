@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,7 @@ import {
   detectActivityRendererType,
   isActivityDataComplete,
   resolveContentActivityFromSkill,
-} from "./embeddedActivityMeta.js";
+} from "../utils/embeddedActivityMeta.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(
@@ -35,7 +35,7 @@ test("Skill 04 obj_04_01 replaces video_04_01 with interactive Lumi activity_04_
   const activity = (obj1.activities || []).find((a) => a.item_id === "activity_04_01");
   assert.ok(activity, "activity_04_01 must exist in obj_04_01.activities");
   assert.equal(activity.type, "activity");
-  assert.equal(activity.title, "Two Voices – A Bad Quiz Result");
+  assert.equal(activity.title, "Two Voices â€“ A Bad Quiz Result");
   assert.equal(activity.category, "interactive");
   assert.equal(activity.asset_path, "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html");
   assert.ok(obj1.required_items.includes("activity_04_01"));

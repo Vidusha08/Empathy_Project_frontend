@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import {
   findActiveQuickCheckMessage,
   isQuickCheckResponse,
   verifyQuickCheckAnswer,
-} from "./quickCheck.js";
+} from "../utils/quickCheck.js";
 
 function createQuickCheckHarness({ completeObjectiveFn, recommendNextFn, sendMessageFn }) {
   const state = {

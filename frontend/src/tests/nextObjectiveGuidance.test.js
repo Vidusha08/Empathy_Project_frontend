@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildIncompleteObjectiveGuidance,
   findNextObjective,
   validateNextObjectiveResponse,
-} from "./nextObjective.js";
+} from "../utils/nextObjective.js";
 
 test("completing activity_03_01 with missing quiz keeps obj_03_01 incomplete and guides to quiz", () => {
   const objective = {

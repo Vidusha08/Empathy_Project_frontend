@@ -1,11 +1,11 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectActivityRendererType, isActivityDataComplete, playableVideoUrlOf } from "./embeddedActivityMeta.js";
-import { filterContentPageSkill } from "./contentPageFilter.js";
-import { computeSkill1Stats, getSkill1ObjectiveSections } from "./skill1Restructure.js";
+import { detectActivityRendererType, isActivityDataComplete, playableVideoUrlOf } from "../utils/embeddedActivityMeta.js";
+import { filterContentPageSkill } from "../utils/contentPageFilter.js";
+import { computeSkill1Stats, getSkill1ObjectiveSections } from "../utils/skill1Restructure.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(

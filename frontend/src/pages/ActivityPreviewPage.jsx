@@ -23,6 +23,8 @@ export default function ActivityPreviewPage() {
   const paramSkillId = searchParams.get("skillId") || "";
   const paramObjectiveId = searchParams.get("objectiveId") || "";
   const paramItemType = searchParams.get("itemType") || "";
+  const paramAssetPath = searchParams.get("assetPath") || "";
+  const paramTitle = searchParams.get("title") || "";
 
   const [activity, setActivity] = useState(null);
   const [skillId, setSkillId] = useState(paramSkillId);
@@ -119,10 +121,30 @@ export default function ActivityPreviewPage() {
 
         if (cancelled) return;
 
+        if (!currentActivity && paramAssetPath && /\.html(?:[?#].*)?$/i.test(paramAssetPath.trim())) {
+          currentActivity = {
+            id: activityId,
+            item_id: activityId,
+            skill_id: currentSkillId || undefined,
+            objective_id: resolvedObjectiveId || undefined,
+            type: resolvedItemType || "activity",
+            title: paramTitle || "Interactive Activity",
+            activity_mode: "interactive_html",
+            asset_path: paramAssetPath.trim(),
+          };
+        }
+
         if (!currentActivity) {
           setLoadError("Unable to load this activity. Please return to the learning page and try again.");
           setIsLoading(false);
           return;
+        }
+
+        if (paramAssetPath && !currentActivity.asset_path) {
+          currentActivity = { ...currentActivity, asset_path: paramAssetPath.trim() };
+        }
+        if (paramTitle && !currentActivity.title) {
+          currentActivity = { ...currentActivity, title: paramTitle };
         }
 
         setActivity(currentActivity);
@@ -151,7 +173,7 @@ export default function ActivityPreviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [activityId, paramSkillId, paramObjectiveId, paramItemType]);
+  }, [activityId, paramSkillId, paramObjectiveId, paramItemType, paramAssetPath, paramTitle]);
 
   const resolvedId = getActivityId(activity) || activityId;
   const rendererType = detectActivityRendererType(activity);
@@ -235,7 +257,7 @@ export default function ActivityPreviewPage() {
 
       if (isQuiz) {
         const questionsCount = Array.isArray(activity?.questions) ? activity.questions.length : 0;
-        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 90;
+        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 80;
         return {
           ok: true,
           quizResult: {
@@ -244,6 +266,8 @@ export default function ActivityPreviewPage() {
             score: saved?.quiz_score ?? saved?.score ?? 0,
             passingScore,
             completed: saved?.quiz_passed === true,
+            skillCompleted: saved?.skill_completed === true,
+            isSkillQuiz: Boolean(saved?.final_quiz),
             objectiveCompleted: saved?.objective_completed === true,
             completedObjective: saved?.completed_objective,
             nextObjective: saved?.next_incomplete_objective,

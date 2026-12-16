@@ -118,9 +118,11 @@ export default function ActivityRunner({
       setQuizResult(response.quizResult);
       if (response.quizResult.completed) {
         setCompletedFeedback(
-          response.quizResult.objectiveCompleted
-            ? `${response.quizResult.completedObjective?.title || "Learning objective"} completed! Score: ${response.quizResult.score}%`
-            : `Quiz passed with ${response.quizResult.score}%!`,
+          response.quizResult.skillCompleted
+            ? `Skill completed! Quiz passed with ${response.quizResult.score}%!`
+            : response.quizResult.objectiveCompleted
+              ? `${response.quizResult.completedObjective?.title || "Learning objective"} completed! Score: ${response.quizResult.score}%`
+              : `Quiz passed with ${response.quizResult.score}%!`,
         );
       }
     } else if (response === true) {
@@ -403,7 +405,7 @@ export default function ActivityRunner({
           ? quizResult.passingScore
           : Number.isFinite(activity?.passing_score)
             ? activity.passing_score
-            : 90;
+            : 80;
         const missingActivity = quizResult?.missingCompletionItems?.find(
           (item) => ["activity", "practice"].includes(item?.type),
         );
@@ -432,7 +434,15 @@ export default function ActivityRunner({
                   Score: {quizResult.score}% ({quizResult.correct}/{quizResult.total})
                 </strong>
                 {quizResult.completed ? (
-                  quizResult.objectiveCompleted ? (
+                  quizResult.skillCompleted || quizResult.isSkillQuiz ? (
+                    <div className="mt-1 text-emerald-700">
+                      <p>
+                        {quizResult.skillCompleted
+                          ? "Skill quiz passed and saved! This skill is now completed."
+                          : "Skill quiz passed and saved! Your skill progress has been updated."}
+                      </p>
+                    </div>
+                  ) : quizResult.objectiveCompleted ? (
                     <div className="mt-1 text-emerald-700">
                       <p>{quizResult.completedObjective?.title || "Learning objective"} completed. Both its activity and quiz are saved.</p>
                       {quizResult.nextObjective?.title ? (

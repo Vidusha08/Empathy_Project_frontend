@@ -1,7 +1,7 @@
 //pages/ContentPage.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, ExternalLink, MessageCircle } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getSkill, getSkills } from "../api/contentApi";
 import progressApi from '../api/progressApi';
 import ActivityPopupModal from "../components/chat/ActivityPopupModal";
@@ -116,6 +116,17 @@ function ChatbotLink({ skillId }) {
   </Link>;
 }
 
+function BackToSkillsButton({ onClick }) {
+  return (
+    <div className="content-back-bar">
+      <button type="button" className="content-back" onClick={onClick} aria-label="Back to Skills">
+        <ArrowLeft size={16} strokeWidth={2.25} aria-hidden="true" />
+        <span>Back to Skills</span>
+      </button>
+    </div>
+  );
+}
+
 const SKILL_1_VIDEO_ID = "video_01_01";
 const SKILL_1_BODYMAP_ID = "activity_01_01_viva_bodymap";
 const SKILL_3_VIDEO_ID = "video_03_01";
@@ -123,7 +134,7 @@ const SKILL_3_VIDEO_ACTIVITY_ID = "Video-Based_Activity_03_01";
 const SKILL_6_VIDEO_ID = "video_06_01";
 const SKILL_6_VIDEO_ACTIVITY_ID = "Video-Based_Activity_06_01";
 
-function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComplete, onOpenActivity, completingId }) {
+function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOpenActivity, completingId }) {
   const skill = detail?.skill || detail;
   const skillId = idOf(skill) || "skill_08";
   const isSkill08 = skillId === "skill_08";
@@ -236,10 +247,6 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComple
 
   return (
     <div className="skill-detail">
-      <button type="button" className="content-back" onClick={onBack}>
-        <ArrowLeft size={16} /> Back to skills
-      </button>
-
       <header className="skill-detail__hero">
         <div className="skill-detail__headline">
           <p className="content-page__eyebrow">Learning skill</p>
@@ -698,7 +705,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onBack, onComple
   );
 }
 
-function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onBack, onComplete, onOpenActivity }) {
+function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onComplete, onOpenActivity }) {
   const [expandedConcept, setExpandedConcept] = useState(null);
   const rawSkillId = idOf(detail?.skill || detail);
   if (rawSkillId === "skill_08" || rawSkillId === "skill_07" || rawSkillId === "skill_06" || rawSkillId === "skill_05" || rawSkillId === "skill_04" || rawSkillId === "skill_03" || rawSkillId === "skill_02" || rawSkillId === "skill_01") {
@@ -708,7 +715,6 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onB
         progress={progress}
         justCompletedVideoId={justCompletedVideoId}
         completingId={completingId}
-        onBack={onBack}
         onComplete={onComplete}
         onOpenActivity={onOpenActivity}
       />
@@ -785,8 +791,6 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onB
 
   return (
     <div className="skill-detail">
-      <button type="button" className="content-back" onClick={onBack}><ArrowLeft size={16} /> Back to skills</button>
-
       <header className="skill-detail__hero">
         <div className="skill-detail__headline">
           <p className="content-page__eyebrow">Learning skill</p>
@@ -1128,8 +1132,12 @@ const EMPTY_MODAL_STATE = {
 };
 
 const ContentPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const selectedSkillId = searchParams.get("skill") || null;
+  const normalizedSkillEntryRef = useRef(null);
   const [skills, setSkills] = useState([]);
-  const [selectedSkillId, setSelectedSkillId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [progressBySkill, setProgressBySkill] = useState({});
   const [overallProgress, setOverallProgress] = useState(null);
@@ -1161,10 +1169,83 @@ const ContentPage = () => {
 
   useEffect(() => { void Promise.resolve().then(() => loadSkills()); }, []);
 
-  const selectSkill = async (skillId) => {
+  useEffect(() => {
+    if (!selectedSkillId) {
+      setDetail(null);
+      setDetailLoading(false);
+      setJustCompletedVideoId(null);
+      setModalState(EMPTY_MODAL_STATE);
+      return undefined;
+    }
+
+    let cancelled = false;
     setJustCompletedVideoId(null);
     setModalState(EMPTY_MODAL_STATE);
-    try { setSelectedSkillId(skillId); setDetailLoading(true); setError(''); setDetail(await getSkill(skillId)); } catch (loadError) { setError(loadError.message || 'Unable to load this skill.'); } finally { setDetailLoading(false); }
+    setDetailLoading(true);
+    setError('');
+
+    getSkill(selectedSkillId)
+      .then((loadedDetail) => {
+        if (!cancelled) {
+          setDetail(loadedDetail);
+        }
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          setDetail(null);
+          setError(loadError.message || 'Unable to load this skill.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setDetailLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSkillId]);
+
+  useEffect(() => {
+    if (!selectedSkillId) {
+      normalizedSkillEntryRef.current = null;
+      return;
+    }
+    if (location.state?.fromSkillsList) {
+      return;
+    }
+    const entrySignature = `${location.key}:${selectedSkillId}`;
+    if (normalizedSkillEntryRef.current === entrySignature) {
+      return;
+    }
+    normalizedSkillEntryRef.current = entrySignature;
+
+    const listParams = new URLSearchParams(searchParams);
+    listParams.delete("skill");
+    const listSearch = listParams.toString();
+    const listUrl = listSearch ? `/content?${listSearch}` : "/content";
+    const skillUrl = `/content?${searchParams.toString()}`;
+
+    navigate(listUrl, { replace: true });
+    navigate(skillUrl, { state: { fromSkillsList: true } });
+  }, [selectedSkillId, location.key, location.state, searchParams, navigate]);
+
+  const selectSkill = (skillId) => {
+    if (!skillId) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("skill", skillId);
+    setSearchParams(nextParams, { state: { fromSkillsList: true } });
+  };
+
+  const handleBackToSkills = () => {
+    setError('');
+    setDetail(null);
+    setModalState(EMPTY_MODAL_STATE);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("skill");
+    const nextSearch = nextParams.toString();
+    navigate(nextSearch ? `/content?${nextSearch}` : "/content");
   };
 
   const markComplete = async (itemId, itemType, activityPayload) => {
@@ -1375,6 +1456,7 @@ const ContentPage = () => {
 
   if (selectedSkillId) return (
     <div className="content-page">
+      <BackToSkillsButton onClick={handleBackToSkills} />
       {error && <p className="content-page__error">{error}</p>}
       {detailLoading ? (
         <p className="content-page__loading">Loading skill details...</p>
@@ -1385,11 +1467,6 @@ const ContentPage = () => {
           progress={progressBySkill[selectedSkillId]}
           justCompletedVideoId={justCompletedVideoId}
           completingId={completingId}
-          onBack={() => {
-            setSelectedSkillId(null);
-            setDetail(null);
-            setModalState(EMPTY_MODAL_STATE);
-          }}
           onComplete={markComplete}
           onOpenActivity={openActivityModal}
         />

@@ -57,7 +57,7 @@
 .content-page {
   min-height: 100%;
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow: visible;
   padding: clamp(24px, 4vw, 48px);
   color: var(--progress-ink);
   background: transparent;
@@ -332,18 +332,61 @@
   gap: 22px;
 }
 
+.content-back-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  width: min(100%, 980px);
+  margin: 0 auto 16px;
+  display: flex;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+
 .content-back {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0;
-  color: var(--progress-accent-dark);
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--progress-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
-  background: none;
-  border: 0;
+  font-weight: 700;
+  line-height: 1;
+  background: color-mix(in srgb, var(--progress-panel) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--progress-accent) 28%, var(--progress-line));
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
   cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.content-back:hover {
+  color: #ffffff;
+  background: var(--progress-accent-dark);
+  border-color: var(--progress-accent-dark);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  transform: translateY(-1px);
+}
+
+.content-back:focus-visible {
+  outline: 3px solid var(--app-focus-ring, rgba(129, 140, 248, 0.55));
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .content-back-bar {
+    top: 8px;
+    margin-bottom: 12px;
+  }
+
+  .content-back {
+    padding: 9px 14px;
+    font-size: 12.5px;
+  }
 }
 
 .skill-detail__hero,

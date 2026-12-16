@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeSuggestedQuestions } from "./suggestedQuestions.js";
+import { normalizeSuggestedQuestions } from "../utils/suggestedQuestions.js";
 
 // Simulate SuggestedQuestions rendering & click submission logic
 function renderAndClickSuggestedQuestions(questions, { isLoading = false, onSelect } = {}) {

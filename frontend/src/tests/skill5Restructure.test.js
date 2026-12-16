@@ -1,10 +1,10 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { filterContentPageSkill } from "./contentPageFilter.js";
-import { detectActivityRendererType, isActivityDataComplete } from "./embeddedActivityMeta.js";
+import { filterContentPageSkill } from "../utils/contentPageFilter.js";
+import { detectActivityRendererType, isActivityDataComplete } from "../utils/embeddedActivityMeta.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(

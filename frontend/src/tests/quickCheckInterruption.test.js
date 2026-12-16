@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import {
   findActiveQuickCheckMessage,
   isQuickCheckResponse,
   resolveQuickCheckSubmission,
   verifyQuickCheckAnswer,
-} from "./quickCheck.js";
+} from "../utils/quickCheck.js";
 
 function makeTrueFalseQuickCheck(overrides = {}) {
   return {

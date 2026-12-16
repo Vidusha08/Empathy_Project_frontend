@@ -225,7 +225,9 @@ export function detectActivityRendererType(activity) {
   if (
     resolvedId === "activity_04_01"
     || activity.activity_mode === "interactive_html"
-    || (typeof activity.asset_path === "string" && activity.asset_path.trim().endsWith(".html"))
+    || activity.activity_mode === "lumi_html"
+    || normalizedType === "lumi_html"
+    || (typeof activity.asset_path === "string" && /\.html(?:[?#].*)?$/i.test(activity.asset_path.trim()))
   ) {
     return "interactive_html";
   }

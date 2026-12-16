@@ -1,12 +1,12 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { filterContentPageSkill } from "./contentPageFilter.js";
-import { detectActivityRendererType, isActivityDataComplete } from "./embeddedActivityMeta.js";
-import { buildSkill2LearningSequence } from "./skill2Flow.js";
-import { getSkill2PostVideoRecommendations } from "./skill2VideoRecommendations.js";
+import { filterContentPageSkill } from "../utils/contentPageFilter.js";
+import { detectActivityRendererType, isActivityDataComplete } from "../utils/embeddedActivityMeta.js";
+import { buildSkill2LearningSequence } from "../utils/skill2Flow.js";
+import { getSkill2PostVideoRecommendations } from "../utils/skill2VideoRecommendations.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(

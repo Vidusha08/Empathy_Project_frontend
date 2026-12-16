@@ -74,18 +74,12 @@ export function resolveHtmlActivityUrl(activity, explicitActivityId = "") {
 }
 
 /**
- * Builds the standalone URL to open an activity in a new browser tab:
- * - Public HTML URL for HTML-based activities
- * - Standalone /activity-preview route for React-based activities
+ * Builds the standalone /activity-preview URL to open an activity in a new browser tab.
+ * Includes assetPath for HTML / Lumi activities so ActivityPreviewPage can render them in an iframe.
  */
 export function buildActivityPreviewUrl(activity, options = {}) {
   const activityId = options.activityId || getActivityId(activity);
   if (!activityId) return "";
-
-  const htmlUrl = resolveHtmlActivityUrl(activity, activityId);
-  if (htmlUrl) {
-    return htmlUrl;
-  }
 
   const params = new URLSearchParams();
   params.set("activityId", activityId);
@@ -98,6 +92,16 @@ export function buildActivityPreviewUrl(activity, options = {}) {
 
   const itemType = options.itemType || activity?.type || activity?.item_type || "";
   if (itemType) params.set("itemType", itemType);
+
+  const htmlUrl = resolveHtmlActivityUrl(activity, activityId);
+  if (htmlUrl) {
+    params.set("assetPath", htmlUrl);
+  }
+
+  const title = options.title || activity?.title || "";
+  if (title && title !== "No activity selected") {
+    params.set("title", title);
+  }
 
   return `/activity-preview?${params.toString()}`;
 }

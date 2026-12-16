@@ -1,7 +1,7 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { useChatStore, generateConversationId } from "../store/chatStore.js";
-import api from "./axiosInstance.js";
+import api from "../utils/axiosInstance.js";
 import { sendMessage } from "../api/chatApi.js";
 import { sendGeneralEmpathyMessage, getLearningRecommendations } from "../api/generalEmpathyApi.js";
 

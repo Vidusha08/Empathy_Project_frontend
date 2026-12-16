@@ -1,7 +1,7 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { parseGeneralEmpathyResponse } from "../api/generalEmpathyApi.js";
-import { getSafetyGateMode, isSafetyBlocked } from "./safetyStatus.js";
+import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus.js";
 
 // =====================================================================
 // GENERAL EMPATHY CHAT: SAFETY & FRONTEND COMPATIBILITY TESTS
@@ -83,7 +83,7 @@ test("immediate risk red-flag response preserves urgent guidance and contacts", 
     restriction_active: false,
     screening_required: false,
     message:
-      "I’m really sorry you’re facing this. Your immediate safety matters more than continuing this chat.",
+      "Iâ€™m really sorry youâ€™re facing this. Your immediate safety matters more than continuing this chat.",
     urgent_guidance:
       "Please call emergency services or go to the nearest emergency department now, and stay with someone you trust.",
     counsellor_contacts: [

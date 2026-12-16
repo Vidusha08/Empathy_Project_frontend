@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import {
   isActivityDataComplete,
   normalizeEmbeddedActivity,
   resolveContentActivityFromSkill,
-} from "./embeddedActivityMeta.js";
+} from "../utils/embeddedActivityMeta.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT_SKILLS_PATH = path.resolve(

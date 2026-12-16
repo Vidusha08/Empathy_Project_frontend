@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { hasPotentialSafetyCue, resolveActivityModalAction } from "./activitySafety.js";
+import { hasPotentialSafetyCue, resolveActivityModalAction } from "../utils/activitySafety.js";
 
 function makeActivityMessage(overrides = {}) {
   return {

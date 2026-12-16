@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canSubmitActivityModal,
@@ -8,8 +8,8 @@ import {
   isActivityDataComplete,
   isScenarioChoiceActivity,
   resolveModalActivity,
-} from "./embeddedActivityMeta.js";
-import { findActiveQuickCheckMessage, verifyQuickCheckAnswer } from "./quickCheck.js";
+} from "../utils/embeddedActivityMeta.js";
+import { findActiveQuickCheckMessage, verifyQuickCheckAnswer } from "../utils/quickCheck.js";
 
 const APPROVED_ACTIVITY_01_02 = {
   id: "activity_01_02",

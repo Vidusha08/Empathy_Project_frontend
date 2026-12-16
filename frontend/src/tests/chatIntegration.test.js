@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyQuickCheckAnswer } from "./quickCheck.js";
+import { verifyQuickCheckAnswer } from "../utils/quickCheck.js";
 
 // Test suite verifying frontend integration with Empathy Guru Agentic AI backend
 

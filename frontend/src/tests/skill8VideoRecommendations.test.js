@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,8 +9,8 @@ import {
   SKILL_8_MCQ_ACTIVITY_ID,
   SKILL_8_VIDEO_ID,
   getSkill8PostVideoRecommendations,
-} from "./skill8VideoRecommendations.js";
-import { filterContentPageSkill } from "./contentPageFilter.js";
+} from "../utils/skill8VideoRecommendations.js";
+import { filterContentPageSkill } from "../utils/contentPageFilter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(

@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import {
   detectActivityRendererType,
   getGuidedPracticeValidation,
   isActivityDataComplete,
   resolveContentActivityFromSkill,
-} from "./embeddedActivityMeta.js";
+} from "../utils/embeddedActivityMeta.js";
 
 const SAMPLE_SKILL_DETAIL = {
   skill_id: "skill_08",
