@@ -36,7 +36,6 @@ const HIDDEN_CONTENT_ITEM_IDS = new Set([
   "content_04_05",
   "content_04_06",
   "content_04_07",
-  "video_04_01",
   "video_04_02",
   "video_04_03",
   "video_04_04",
@@ -79,23 +78,6 @@ const HIDDEN_CONTENT_ITEM_IDS = new Set([
   "reflection_06_01",
   "reflection_06_02",
   "reflection_06_05",
-
-  // Skill 7
-  "content_07_01",
-  "content_07_02",
-  "content_07_03",
-  "content_07_04",
-  "content_07_05",
-  "content_07_06",
-  "video_07_01",
-  "video_07_02",
-  "video_07_03",
-  "video_07_04",
-  "video_07_05",
-  "video_07_06",
-  "reflection_07_01",
-  "reflection_07_02",
-  "reflection_07_03",
 ]);
 
 const HIDDEN_QUIZ_QUESTION_IDS = new Set([
@@ -105,10 +87,6 @@ const HIDDEN_QUIZ_QUESTION_IDS = new Set([
   // Skill 6
   "q_06_01_01",
   "q_06_02_01",
-
-  // Skill 7
-  "q_07_01_01",
-  "q_07_02_01",
 ]);
 
 const HIDDEN_CONTENT_CATEGORIES = new Set([
@@ -167,6 +145,38 @@ export function filterQuizItem(item) {
   };
 }
 
+const playableVideoUrlOf = (item) => {
+  const url = typeof item?.url === "string" ? item.url.trim() : "";
+  return url && (/^(https?:|blob:|data:)/i.test(url) || url.startsWith("/")) ? url : "";
+};
+
+function filterSkill01Objective(objective) {
+  if (!objective || typeof objective !== "object") return objective;
+  const next = { ...objective };
+
+  if (Array.isArray(next.videos)) {
+    next.videos = next.videos.filter((video) => Boolean(playableVideoUrlOf(video)));
+  }
+
+  for (const key of ["items", "learning_items"]) {
+    if (Array.isArray(next[key])) {
+      next[key] = next[key].filter((item) => {
+        const type = String(item?.item_type || item?.type || "").toLowerCase();
+        if (type === "quiz" || type === "assessment") return false;
+        if (type === "video" && !playableVideoUrlOf(item)) return false;
+        return true;
+      });
+    }
+  }
+
+  next.quiz = null;
+  next.required_items = Array.isArray(next.required_items)
+    ? next.required_items.filter((id) => !String(id).startsWith("quiz_01_"))
+    : next.required_items;
+
+  return next;
+}
+
 function filterObjectiveItems(list) {
   if (!Array.isArray(list)) return list;
   const result = [];
@@ -207,8 +217,26 @@ export function filterContentPageSkill(detail) {
   if (!detail || typeof detail !== "object") return detail;
 
   const skillId = detail?.skill?.skill_id || detail?.skill_id || detail?.chapter_id;
-  if (skillId === "skill_08") {
+  if (skillId === "skill_08" || skillId === "skill_07" || skillId === "skill_05") {
     return detail;
+  }
+
+  if (skillId === "skill_01") {
+    const filterSkill01Target = (obj) => {
+      if (!obj || typeof obj !== "object") return obj;
+      const next = { ...obj, quiz: null, final_quiz: null, quizzes: [] };
+      for (const key of ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]) {
+        if (Array.isArray(next[key])) {
+          next[key] = next[key].map(filterSkill01Objective);
+        }
+      }
+      return next;
+    };
+    const filtered = filterSkill01Target(detail);
+    if (filtered.skill && typeof filtered.skill === "object") {
+      filtered.skill = filterSkill01Target(filtered.skill);
+    }
+    return filtered;
   }
 
   const filterTarget = (obj) => {
@@ -219,7 +247,7 @@ export function filterContentPageSkill(detail) {
     }
     for (const key of ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]) {
       if (Array.isArray(next[key])) {
-        next[key] = next[key].map(filterObjective);
+        next[key] = next[key].map((objective) => filterObjective(objective));
       }
     }
     return next;

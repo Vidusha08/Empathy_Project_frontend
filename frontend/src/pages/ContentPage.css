@@ -9,10 +9,55 @@
   --progress-accent-dark: var(--app-accent-hover, #4338ca);
 }
 
+.activity-popup-modal {
+  width: min(88vw, 1160px);
+  max-width: 1160px;
+  max-height: 90vh;
+}
+
+.activity-popup-modal__body {
+  scrollbar-width: thin;
+  scrollbar-color: #c8d8cf #f7f9f8;
+}
+
+.activity-popup-modal__body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.activity-popup-modal__body::-webkit-scrollbar-track {
+  background: #f7f9f8;
+}
+
+.activity-popup-modal__body::-webkit-scrollbar-thumb {
+  background-color: #c8d8cf;
+  border-radius: 999px;
+  border: 2px solid #f7f9f8;
+}
+
+.activity-popup-modal__body::-webkit-scrollbar-thumb:hover {
+  background-color: #9ed1bd;
+}
+
+@media (max-width: 1024px) {
+  .activity-popup-modal {
+    width: 92vw;
+    max-width: 92vw;
+    max-height: 90vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .activity-popup-modal {
+    width: 96vw;
+    max-width: 96vw;
+    max-height: 94vh;
+  }
+}
+
 .content-page {
   min-height: 100%;
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow: visible;
   padding: clamp(24px, 4vw, 48px);
   color: var(--progress-ink);
   background: transparent;
@@ -287,18 +332,61 @@
   gap: 22px;
 }
 
+.content-back-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  width: min(100%, 980px);
+  margin: 0 auto 16px;
+  display: flex;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+
 .content-back {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0;
-  color: var(--progress-accent-dark);
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--progress-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
-  background: none;
-  border: 0;
+  font-weight: 700;
+  line-height: 1;
+  background: color-mix(in srgb, var(--progress-panel) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--progress-accent) 28%, var(--progress-line));
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
   cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.content-back:hover {
+  color: #ffffff;
+  background: var(--progress-accent-dark);
+  border-color: var(--progress-accent-dark);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  transform: translateY(-1px);
+}
+
+.content-back:focus-visible {
+  outline: 3px solid var(--app-focus-ring, rgba(129, 140, 248, 0.55));
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .content-back-bar {
+    top: 8px;
+    margin-bottom: 12px;
+  }
+
+  .content-back {
+    padding: 9px 14px;
+    font-size: 12.5px;
+  }
 }
 
 .skill-detail__hero,
@@ -674,31 +762,31 @@
 
 .sensation-activity {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .sensation-activity__instructions,
 .sensation-activity__completion {
   margin: 0;
   color: var(--progress-muted);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
 .sensation-activity__items,
 .sensation-activity__categories {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.sensation-activity__items {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  min-width: 0;
 }
 
 .sensation-card {
-  padding: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+  word-break: break-word;
   color: var(--progress-ink);
   font: inherit;
   font-size: 13px;
@@ -721,12 +809,17 @@
 }
 
 .sensation-drop-zone {
-  min-height: 100px;
-  padding: 12px;
+  min-height: 120px;
+  min-width: 0;
+  padding: 14px;
   background: #f8faff;
   border: 1px dashed #a5b4fc;
   border-radius: 12px;
   transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.activity-popup-modal .sensation-drop-zone {
+  min-height: 136px;
 }
 
 .sensation-drop-zone.is-ready {
@@ -792,6 +885,7 @@
   display: grid;
   gap: 14px;
   grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .scenario-choice-activity__instructions,

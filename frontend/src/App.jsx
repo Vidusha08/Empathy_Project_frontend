@@ -8,6 +8,7 @@ import ChatPage from "./pages/ChatPage";
 import GeneralEmpathyChatPage from "./pages/GeneralEmpathyChatPage";
 import ContentPage from "./pages/ContentPage";
 import StudyGuidePage from "./pages/StudyGuidePage";
+import ActivityPreviewPage from "./pages/ActivityPreviewPage";
 import AssessmentPage from "./pages/AssessmentPage";
 import QuizPage from "./pages/QuizPage";
 import ChatHistoryPage from "./pages/ChatHistoryPage";
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="/assessment" element={<AssessmentPage />} />
+          <Route path="/activity-preview" element={<ActivityPreviewPage />} />
         </Route>
  
         {/* Unknown URLs go to the landing page */}
@@ -52,6 +54,7 @@ import DashboardPage from "./pages/DashboardPage";
 import ChatPage from "./pages/ChatPage";
 import ContentPage from "./pages/ContentPage";
 import StudyGuidePage from "./pages/StudyGuidePage";
+import ActivityPreviewPage from "./pages/ActivityPreviewPage";
 import AssessmentPage from "./pages/AssessmentPage";
 import QuizPage from "./pages/QuizPage";
 import ChatHistoryPage from "./pages/ChatHistoryPage";
