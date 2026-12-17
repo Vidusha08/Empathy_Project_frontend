@@ -5,6 +5,7 @@ import {
   detectActivityRendererType,
   getActivityFeedback,
   isActivityDataComplete,
+  normalizeEmbeddedActivity,
   playableVideoUrlOf,
 } from "../../utils/embeddedActivityMeta";
 import { resolveActivityModalAction } from "../../utils/activitySafety";
@@ -34,7 +35,7 @@ export default function ActivityRunner({
   isCompleted = false,
   isSubmitting = false,
   submitError = "",
-  continueLabel = "Continue to Quick Check",
+  continueLabel = "Continue",
   closeLabel = "Close",
   savedReflection = "",
   quizScore = null,
@@ -52,6 +53,7 @@ export default function ActivityRunner({
   const [retryingInReview, setRetryingInReview] = useState(false);
   const [reviewNotice, setReviewNotice] = useState("");
   const [quizAnswers, setQuizAnswers] = useState({});
+  const [videoAnswers, setVideoAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
 
   const activityId = getActivityId(activity);
@@ -83,9 +85,46 @@ export default function ActivityRunner({
       : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
-  const instructions = activity?.instructions || activity?.content || activity?.description || activity?.question || "";
+  const rawInstructions = activity?.instructions || activity?.content || activity?.description || "";
+  const trimmedQuestion = typeof activity?.question === "string" ? activity.question.trim() : "";
+  const instructions = rawInstructions && rawInstructions.trim() !== trimmedQuestion
+    ? rawInstructions
+    : "";
+  const reflectionSkillTitle = String(activity?.skill_title || activity?.skillTitle || "").trim();
+  const reflectionObjectiveTitle = String(activity?.objective_title || activity?.objectiveTitle || "").trim();
+  const reflectionQuestionsList = (() => {
+    const seen = new Set();
+    const items = [];
+    const pushUnique = (value) => {
+      const text = typeof value === "string" ? value.trim() : "";
+      if (!text || seen.has(text)) return;
+      seen.add(text);
+      items.push(text);
+    };
+    if (trimmedQuestion) pushUnique(trimmedQuestion);
+    if (Array.isArray(activity?.questions)) {
+      activity.questions.forEach(pushUnique);
+    }
+    return items;
+  })();
   const effectiveCompleted = Boolean(completedFeedback) || (isCompleted && !retryingInReview);
-  const canSubmit = canSubmitActivityModal(activity, {
+  const rawVideoCheckQuestions = activity?.completion_check?.questions || activity?.questions;
+  const videoCheckQuestions = activity?.completion_policy === "video_check"
+    && Array.isArray(rawVideoCheckQuestions)
+    ? rawVideoCheckQuestions.filter((question) => (
+        question
+        && typeof question === "object"
+        && Array.isArray(question.options)
+        && ["answer", "correct_answer", "correctAnswer", "correct_option", "best_answer", "bestAnswer"]
+          .some((key) => question[key] !== undefined && question[key] !== null)
+      ))
+    : [];
+  const canSubmit = rendererType === "video"
+    ? videoCheckQuestions.length > 0
+      && videoCheckQuestions.every((_, index) => videoAnswers[index] !== undefined)
+      && !isSubmitting
+      && !effectiveCompleted
+    : canSubmitActivityModal(activity, {
     selectedOption,
     reflectionText,
     practiceConfirmed,
@@ -173,6 +212,8 @@ export default function ActivityRunner({
     if (!canSubmit) {
       if (!hasCompleteData) {
         setValidationError("The approved activity content is incomplete and cannot be submitted.");
+      } else if (rendererType === "video") {
+        setValidationError("Playback alone does not complete a video. Answer its server-authored knowledge check.");
       } else if (rendererType === "scenario_choice" && !selectedOption) {
         setValidationError("Please choose an option before submitting.");
       } else if (rendererType === "reflection_text" && !reflectionText.trim()) {
@@ -197,13 +238,19 @@ export default function ActivityRunner({
         activityConfirmation: true,
         activityResponse: submissionText,
         selectedOption,
+        completionEvidencePayload: { selectedOption },
       };
     } else if (rendererType === "video") {
-      submissionText = `I've watched "${title}".`;
+      submissionText = `Answered the knowledge check for "${title}".`;
+      const answers = videoCheckQuestions.reduce((result, question, index) => {
+        result[question.question_id || question.id || String(index)] = videoAnswers[index];
+        return result;
+      }, {});
       options = {
         activitySubmission: true,
         activityConfirmation: true,
         activityResponse: submissionText,
+        completionEvidencePayload: { answers },
       };
     } else if (rendererType === "reflection_text") {
       const trimmed = reflectionText.trim();
@@ -255,8 +302,64 @@ export default function ActivityRunner({
     };
 
     const htmlActivityId = activity?.item_id || activity?.activity_id || activity?.id || activity?.progress_item_id;
+    const requiresHtmlReflection =
+      activityMode === "reflective"
+      || activityMode === "combined"
+      || activity?.completion_policy === "reflection_receipt";
+    const renderHtmlWithOptionalReflection = (targetId) => (
+      <div className="space-y-4">
+        <Skill8HtmlActivityFrame {...commonProps} activityId={targetId} />
+        {requiresHtmlReflection && (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const trimmed = reflectionText.trim();
+              if (!trimmed) {
+                setValidationError("Please write a short reflection after completing the interactive activity.");
+                return;
+              }
+              setValidationError("");
+              await handleEmbeddedComplete(targetId, "activity", { reflection: trimmed });
+            }}
+            className="space-y-2.5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5"
+          >
+            <label
+              htmlFor={`html-activity-reflection-${targetId}`}
+              className="block text-sm font-medium text-gray-900"
+            >
+              {activity?.reflection_prompt || "After completing the activity above, write a brief reflection on what you noticed."}
+            </label>
+            <textarea
+              id={`html-activity-reflection-${targetId}`}
+              value={reflectionText}
+              onChange={(event) => {
+                setReflectionText(event.target.value);
+                setValidationError("");
+              }}
+              disabled={isSubmitting || commonProps.completed}
+              rows={3}
+              maxLength={1000}
+              placeholder="Write your reflection..."
+              className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm leading-6 text-gray-800 focus:border-indigo-400 focus:outline-none"
+            />
+            {!commonProps.completed && (
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !reflectionText.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {isSubmitting ? "Submitting..." : "Submit Activity"}
+                </button>
+              </div>
+            )}
+          </form>
+        )}
+      </div>
+    );
+
     if (htmlActivityId && SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId)) {
-      return <Skill8HtmlActivityFrame {...commonProps} activityId={htmlActivityId} />;
+      return renderHtmlWithOptionalReflection(htmlActivityId);
     }
 
     switch (rendererType) {
@@ -268,9 +371,18 @@ export default function ActivityRunner({
         return <MultiBucketDragDropActivity {...commonProps} />;
       case "matching_pairs":
         return <MatchingPairsActivity {...commonProps} />;
-      case "compassion_drag_drop":
-      case "interactive_html":
+      case "compassion_drag_drop": {
+        const normalized = normalizeEmbeddedActivity(activity);
+        if (
+          Array.isArray(normalized?.buckets)
+          && Array.isArray(normalized?.items)
+        ) {
+          return <MultiBucketDragDropActivity {...commonProps} activity={normalized} />;
+        }
         return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
+      }
+      case "interactive_html":
+        return renderHtmlWithOptionalReflection(activityId);
       case "scenario_choice":
         return <ScenarioChoiceActivity {...commonProps} />;
       case "interactive_dialogue":
@@ -578,7 +690,7 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {activity.question && !activity.scenario && (
+          {rendererType !== "reflection_text" && activity.question && !activity.scenario && (
             <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
               <p className="text-sm font-medium leading-relaxed text-gray-900">
                 {activity.question}
@@ -586,7 +698,7 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {instructions && (
+          {rendererType !== "reflection_text" && instructions && (
             <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
               {instructions}
             </p>
@@ -634,10 +746,6 @@ export default function ActivityRunner({
                   className="w-full max-h-[62vh] rounded-xl border border-gray-200 bg-black object-contain"
                   controls
                   preload="metadata"
-                  onEnded={() => {
-                    setPracticeConfirmed(true);
-                    setValidationError("");
-                  }}
                   aria-label={title}
                 >
                   <source src={playableVideoUrlOf(activity)} type="video/mp4" />
@@ -659,29 +767,78 @@ export default function ActivityRunner({
                   )}
                 </div>
               )}
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={practiceConfirmed}
-                  onChange={(event) => {
-                    setPracticeConfirmed(event.target.checked);
-                    setValidationError("");
-                  }}
-                  disabled={isSubmitting || effectiveCompleted}
-                />
-                I&apos;ve watched this video
-              </label>
+              {videoCheckQuestions.length > 0 ? (
+                <div className="space-y-4" aria-label="Video knowledge check">
+                  {videoCheckQuestions.map((question, questionIndex) => (
+                    <fieldset key={question.question_id || question.id || questionIndex} className="rounded-xl border border-indigo-100 p-3">
+                      <legend className="px-1 text-sm font-medium text-gray-800">{question.question}</legend>
+                      <div className="mt-2 space-y-2">
+                        {question.options.map((option, optionIndex) => {
+                          const optionValue = option?.id || option?.key || option?.label || option;
+                          const optionText = option?.text || option?.value || optionValue;
+                          return (
+                            <label key={optionValue || optionIndex} className="flex items-center gap-2 text-sm text-gray-700">
+                              <input
+                                type="radio"
+                                name={`video-check-${activityId}-${questionIndex}`}
+                                value={optionValue}
+                                checked={videoAnswers[questionIndex] === optionValue}
+                                disabled={isSubmitting || effectiveCompleted}
+                                onChange={() => {
+                                  setVideoAnswers((current) => ({ ...current, [questionIndex]: optionValue }));
+                                  setValidationError("");
+                                }}
+                              />
+                              <span>{optionText}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+                  Playback alone cannot complete this video. A server-authored knowledge check is not available yet.
+                </p>
+              )}
             </div>
           )}
 
           {rendererType === "reflection_text" && (
             <div className="space-y-3">
-              {Array.isArray(activity.questions) && activity.questions.length > 0 && (
-                <ul className="list-disc pl-5 space-y-1 text-xs leading-5 text-gray-600">
-                  {activity.questions.map((q, idx) => (
+              {(reflectionSkillTitle || reflectionObjectiveTitle) && (
+                <div className="space-y-1">
+                  {reflectionSkillTitle && (
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                      {reflectionSkillTitle}
+                    </p>
+                  )}
+                  {reflectionObjectiveTitle && reflectionObjectiveTitle !== reflectionSkillTitle && (
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      {reflectionObjectiveTitle}
+                    </h3>
+                  )}
+                </div>
+              )}
+              {reflectionQuestionsList.length === 1 && (
+                <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                  <p className="text-sm font-medium leading-relaxed text-gray-900">
+                    {reflectionQuestionsList[0]}
+                  </p>
+                </div>
+              )}
+              {reflectionQuestionsList.length > 1 && (
+                <ul className="list-disc pl-5 space-y-1.5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 pl-8 text-sm font-medium leading-relaxed text-gray-900">
+                  {reflectionQuestionsList.map((q, idx) => (
                     <li key={idx}>{q}</li>
                   ))}
                 </ul>
+              )}
+              {instructions && !reflectionQuestionsList.includes(instructions.trim()) && (
+                <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                  {instructions}
+                </p>
               )}
               <label className="sr-only" htmlFor={`modal-activity-response-${activityId}`}>
                 Your reflection

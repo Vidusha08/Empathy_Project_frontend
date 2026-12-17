@@ -1,35 +1,24 @@
 export const SKILL8_HTML_ACTIVITY_IDS = new Set([
-  "activity_01_04_choose_regulation_tool",
   "Video-Based_Activity_02_01",
-  "activity_02_03_sorting",
-  "activity_02_04_late_assignment",
   "activity_03_03",
   "activity_04_01",
   "activity_04_03",
-  "activity_05_02",
   "activity_06_01",
   "activity_06_05",
   "activity_06_07",
-  "activity_07_02",
   "activity_08_02_thinking_traps",
-  "Activity_08_02",
   "Video-Based_Activity_08_03",
   "activity_08_03_compassion_or_weakness",
   "activity_08_05_compassionate_action",
 ]);
 
 export const HTML_ACTIVITY_SRC_BY_ID = {
-  activity_01_04_choose_regulation_tool: "/Lumi/skill_01/activity_01_04.html",
-  activity_02_03_sorting: "/Lumi/skill_02/activity_02_01.html",
   activity_03_03: "/Lumi/skill_03/activity_03_03.html",
   activity_04_01: "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html",
   activity_04_03: "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html",
-  activity_05_02: "/Lumi/skill_05/activity_05_01.html",
   activity_06_01: "/Lumi/skill_06/activity_06_01.html",
   activity_06_05: "/Lumi/skill_06/activity_06_05.html",
   activity_06_07: "/Lumi/skill_06/activity_06_07.html",
-  activity_07_02: "/Lumi/skill_07/skill%207%20Empathy%20Sorting_%20Affective%20or%20Cognitive_.html",
-  Activity_08_02: "/Lumi/skill_08/Activity_08_02.html",
 };
 
 const PREVIEW_STORAGE_PREFIX = "empathy_activity_preview:";

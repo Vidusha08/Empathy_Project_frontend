@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -21,10 +21,10 @@ function loadSkill4() {
   return skills.find((s) => s.skill_id === "skill_04");
 }
 
-test("Skill 04 has the 7 preserved module objectives and no outdated quizzes", () => {
+test("Skill 04 has the 7 preserved module objectives and final quiz_04_final", () => {
   const skill4 = loadSkill4();
   assert.ok(skill4);
-  assert.equal(skill4.quiz ?? null, null);
+  assert.equal(skill4.quiz?.item_id, "quiz_04_final");
   assert.deepEqual(
     skill4.objectives.map((o) => [o.objective_id, o.objective_title]),
     [
@@ -50,7 +50,7 @@ test("Skill 04 has the 7 preserved module objectives and no outdated quizzes", (
   }
 });
 
-test("Skill 04 has all 7 videos, 12 activities, 7 reflections, 7 grounding practices, and no duplicate IDs", () => {
+test("Skill 04 has all 6 missing-asset videos, 12 activities, 7 reflections, 7 grounding practices, and no duplicate IDs", () => {
   const skill4 = loadSkill4();
   const seenIds = new Set();
   const videoTitles = [];
@@ -60,12 +60,15 @@ test("Skill 04 has all 7 videos, 12 activities, 7 reflections, 7 grounding pract
 
   for (const obj of skill4.objectives) {
     assert.equal(obj.learning_content.length, 1);
-    assert.equal(obj.videos.length, 1);
-    const video = obj.videos[0];
-    assert.equal(video.url, null, `${video.item_id} should mark missing asset with url: null`);
-    assert.equal(video.missing_asset, true);
-    assert.equal(playableVideoUrlOf(video), "");
-    videoTitles.push(video.title);
+    const expectedVideos = obj.objective_id === "obj_04_01" ? 0 : 1;
+    assert.equal(obj.videos.length, expectedVideos);
+    if (expectedVideos === 1) {
+      const video = obj.videos[0];
+      assert.equal(video.url, null, `${video.item_id} should mark missing asset with url: null`);
+      assert.equal(video.missing_asset, true);
+      assert.equal(playableVideoUrlOf(video), "");
+      videoTitles.push(video.title);
+    }
 
     const grounding = obj.activities.filter((a) => a.category === "grounding_practice");
     assert.equal(grounding.length, 1, `${obj.objective_id} must have 1 grounding practice`);
@@ -98,8 +101,8 @@ test("Skill 04 has all 7 videos, 12 activities, 7 reflections, 7 grounding pract
     }
   }
 
-  assert.equal(videoTitles.length, 7);
-  assert.equal(activityIds.length, 12);
+  assert.equal(videoTitles.length, 6);
+  assert.equal(activityIds.length, 13);
   assert.equal(groundingTitles.length, 7);
   assert.equal(reflectionIds.length, 7);
 

@@ -132,14 +132,16 @@ test("6. Other skills remain unaffected even if video_08_01 is completed", () =>
   }
 });
 
-test("7. Activity_08_02 maps to Skill 08 Lumi HTML activity with explanation bubbles and completion hook", () => {
+test("7. Activity_08_02 uses the native drag-and-drop renderer for verifiable placements", () => {
   const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
   const compassionSrc = fs.readFileSync(compassionPath, "utf8");
   assert.match(compassionSrc, /["']Activity_08_02["']/);
-  assert.match(
-    compassionSrc,
-    /Activity_08_02:\s*["']\/Lumi\/skill_08\/Activity_08_02\.html["']/,
-  );
+  assert.match(compassionSrc, /MultiBucketDragDropActivity/);
+  assert.match(compassionSrc, /normalizeEmbeddedActivity\(dragDropActivity\)/);
+
+  const previewPath = path.resolve(__dirname, "../utils/activityPreview.js");
+  const previewSrc = fs.readFileSync(previewPath, "utf8");
+  assert.doesNotMatch(previewSrc, /Activity_08_02:\s*["']\/Lumi\/skill_08\/Activity_08_02\.html["']/);
 
   const oldHtmlPath = path.resolve(
     __dirname,
@@ -147,14 +149,4 @@ test("7. Activity_08_02 maps to Skill 08 Lumi HTML activity with explanation bub
   );
   assert.equal(fs.existsSync(oldHtmlPath), false, "Old Video-Based_Activity_08_02.html must be removed");
 
-  const htmlPath = path.resolve(
-    __dirname,
-    "../../public/Lumi/skill_08/Activity_08_02.html",
-  );
-  assert.equal(fs.existsSync(htmlPath), true, "Skill 08 Lumi Activity_08_02.html must exist");
-  const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
-  assert.match(htmlSrc, /Activity_08_02/);
-  assert.match(htmlSrc, /explanation-bubbles/);
-  assert.match(htmlSrc, /@media \(max-width:\s*720px\)/);
 });

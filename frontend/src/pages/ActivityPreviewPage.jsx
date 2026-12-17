@@ -181,7 +181,9 @@ export default function ActivityPreviewPage() {
     ? activity.title
     : isLoading
       ? "Loading activity..."
-      : "Activity Preview";
+      : rendererType === "reflection_text"
+        ? "Reflection"
+        : "Activity Preview";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
   const badge = rendererType === "video"
@@ -191,6 +193,7 @@ export default function ActivityPreviewPage() {
       : activityMode === "reflective"
         ? "Reflection"
         : "Try this";
+  const showBadge = badge.toLowerCase() !== title.toLowerCase();
 
   const handleSubmit = async (_submissionText, submissionOptions = {}) => {
     const targetSkillId = skillId || activity?.skill_id || activity?.chapter_id;
@@ -219,7 +222,16 @@ export default function ActivityPreviewPage() {
         const reflectionText = submissionOptions.activityReflectionText
           || submissionOptions.activityDetails?.reflection
           || (rendererType === "reflection_text" ? submissionOptions.activityResponse : "");
-        const reflectionResponses = submissionOptions.activityReflectionResponses;
+        const detailResponses =
+          submissionOptions.activityDetails?.responses && typeof submissionOptions.activityDetails.responses === "object"
+            ? Object.values(submissionOptions.activityDetails.responses)
+                .filter((v) => typeof v === "string" && v.trim())
+                .map((v) => v.trim())
+            : [];
+        const reflectionResponses =
+          Array.isArray(submissionOptions.activityReflectionResponses) && submissionOptions.activityReflectionResponses.length > 0
+            ? submissionOptions.activityReflectionResponses
+            : detailResponses;
         if ((typeof reflectionText === "string" && reflectionText.trim()) || (Array.isArray(reflectionResponses) && reflectionResponses.length > 0)) {
           reflectionPayload = {
             ...(typeof reflectionText === "string" && reflectionText.trim() ? { reflection_text: reflectionText.trim() } : {}),
@@ -239,6 +251,12 @@ export default function ActivityPreviewPage() {
         "activity_preview",
         quizPayload,
         reflectionPayload,
+        {
+          objectiveId: paramObjectiveId || activity?.objective_id,
+          completionItem: activity,
+          completionEvidencePayload: submissionOptions.activityDetails
+            || submissionOptions.completionEvidencePayload,
+        },
       );
 
       const nextCompleted = isQuiz ? saved?.quiz_passed === true : true;
@@ -312,9 +330,11 @@ export default function ActivityPreviewPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                    {badge}
-                  </span>
+                  {showBadge && (
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                      {badge}
+                    </span>
+                  )}
                   {activity?.duration && (
                     <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
                       <Clock size={11} />

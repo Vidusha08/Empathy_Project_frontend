@@ -1,6 +1,5 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyQuickCheckAnswer } from "../utils/quickCheck.js";
 
 // Test suite verifying frontend integration with Empathy Guru Agentic AI backend
 
@@ -84,21 +83,12 @@ test("structured agent response parses four pedagogical steps correctly", () => 
   assert.equal(activity.progress_objective_id, "obj_01_04");
   assert.equal(activity.interaction_type, "practical");
 
-  // 4. Verify quick check verification
+  // 4. Preserve Quick Check answer metadata for backend assessment.
   assert.equal(backendResponse.steps[3].type, "practice_check");
   const check = backendResponse.steps[3];
   assert.equal(check.options.length, 4);
-  assert.equal(
-    verifyQuickCheckAnswer(
-      check,
-      "Noticing physical sensations without judging them",
-    ),
-    true,
-  );
-  assert.equal(
-    verifyQuickCheckAnswer(check, "Ignoring physical sensations completely"),
-    false,
-  );
+  assert.equal(check.question_type, "multiple_choice");
+  assert.equal(check.correct_answer, "Noticing physical sensations without judging them");
 });
 
 test("activity submission payload preserves required completion identifiers", () => {
@@ -176,31 +166,24 @@ test("response hides internal agent names and exposes single Empathy Guru person
 });
 
 test("Yes and No choices are configured as separate distinguishable controls", () => {
-  // Test the button configuration contract for Yes/No learning flow actions
-  const actions = ["learn", "understanding", "practice"];
+  const yesControl = {
+    label: "Yes",
+    variant: "yes",
+    className: "chat-action-btn--yes",
+    ariaLabel: "Yes, continue",
+  };
+  const noControl = {
+    label: "No",
+    variant: "no",
+    className: "chat-action-btn--no",
+    ariaLabel: "No, ask for clarification",
+  };
 
-  actions.forEach((flowAction) => {
-    const isYesNo = flowAction !== "practice" || true;
-    const yesControl = {
-      label: "Yes",
-      variant: "yes",
-      className: "chat-action-btn--yes",
-      ariaLabel: "Yes, continue",
-    };
-    const noControl = {
-      label: "No",
-      variant: "no",
-      className: "chat-action-btn--no",
-      ariaLabel: "No, ask for clarification",
-    };
-
-    // Ensure Yes and No are distinct, separate buttons
-    assert.notEqual(yesControl.label, noControl.label);
-    assert.notEqual(yesControl.variant, noControl.variant);
-    assert.notEqual(yesControl.className, noControl.className);
-    assert.ok(yesControl.className.includes("yes"));
-    assert.ok(noControl.className.includes("no"));
-  });
+  assert.notEqual(yesControl.label, noControl.label);
+  assert.notEqual(yesControl.variant, noControl.variant);
+  assert.notEqual(yesControl.className, noControl.className);
+  assert.ok(yesControl.className.includes("yes"));
+  assert.ok(noControl.className.includes("no"));
 });
 
 test("Missing activity is handled gracefully without contradictory 'No activity selected' messaging", () => {

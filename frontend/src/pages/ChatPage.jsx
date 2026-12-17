@@ -5,7 +5,7 @@ import ChatWindow from "../components/chat/ChatWindow";
 import useAuthStore from "../store/authStore";
 import useChatStore from "../store/chatStore";
 import { createConversation, getConversation, getSafetyStatus, sendMessage, submitSafetyScreening } from "../api/chatApi";
-import { completeItem, completeObjective, getProgress } from "../api/progressApi";
+import { completeItem, getProgress } from "../api/progressApi";
 import { getSkill, getSkills } from "../api/contentApi";
 import {
   buildIncompleteObjectiveGuidance,
@@ -15,19 +15,19 @@ import {
   validateNextObjectiveResponse,
 } from "../utils/nextObjective";
 import {
+  findActiveQuickCheckMessage,
+  isTrueFalseQuickCheck,
   resolveQuickCheckSubmission,
-  verifyQuickCheckAnswer,
 } from "../utils/quickCheck";
+import { findVerifiedReflectionAssessment } from "../utils/reflectionAssessment";
 import {
   AlignJustify,
   AlignLeft,
   ChevronDown,
   ChevronUp,
-  Maximize2,
   MessageSquare,
   MessageSquarePlus,
   Mic,
-  Minimize2,
   Paperclip,
   Send,
 } from "lucide-react";
@@ -60,6 +60,9 @@ function fallbackObjectiveQuestions(objective) {
     `Which part of ${objectiveTitle} would you like to understand better?`,
   ];
 }
+
+const ts = () =>
+  new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 // Redesigned Slim Message Composer with integrated Short/Long controls
 function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyleChange }) {
@@ -200,6 +203,7 @@ export default function ChatPage() {
   const [startedActivityIds, setStartedActivityIds] = useState(() => new Set());
   const recommendationKeys = useRef(new Set());
   const activityCompletionInFlight = useRef(new Set());
+  const pendingReflectionCompletions = useRef(new Map());
   const requestInFlight = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((state) => state.user);
@@ -258,6 +262,9 @@ export default function ChatPage() {
               timestamp: itemTime,
               emotion: item.detected_emotion || "calm",
               status: item.status,
+              assessment: item.assessment_result || undefined,
+              assessmentSubmissionType: item.assessment_result?.metadata?.submission_type,
+              interactionId: item.interaction_id || null,
               skill: item.selected_skill || null,
               learningObjective: item.learning_objective || null,
               recommendedActivity: item.recommended_activity || null,
@@ -303,6 +310,10 @@ export default function ChatPage() {
   useEffect(() => {
     if (firstName) setGreetingName(firstName);
   }, [firstName, setGreetingName]);
+
+  useEffect(() => {
+    pendingReflectionCompletions.current.clear();
+  }, [conversationId]);
 
   useEffect(() => {
     let active = true;
@@ -354,9 +365,6 @@ export default function ChatPage() {
     }
   };
 
-  const ts = () =>
-    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
   const createId = () => Date.now() + Math.random();
 
   const addUserMessage = (content) => {
@@ -374,7 +382,9 @@ export default function ChatPage() {
       || null;
     const progressRecommendation = learningContext.progress_recommendation
       || learningContext.progressRecommendation;
-    const steps = Array.isArray(res.steps) ? res.steps : [];
+    const steps = Array.isArray(res.steps)
+      ? res.steps.filter((step) => !isTrueFalseQuickCheck(step))
+      : [];
     const hasLearningFlow = steps.length > 0 && Boolean(skill?.id);
 
     addMessage({
@@ -388,6 +398,9 @@ export default function ChatPage() {
       emotion: res.emotion ?? "calm",
       status: res.status,
       activeAgent: res.active_agent,
+      assessment: res.assessment,
+      assessmentStatus: res.assessment_status || learningContext.status,
+      duplicateSubmission: res.duplicate_submission === true,
       skill,
       topic: learningContext.topic,
       learningObjective,
@@ -405,13 +418,82 @@ export default function ChatPage() {
         ?? res.progressItemType
         ?? null,
       sourcePage: learningContext.source_page || learningContext.sourcePage,
-      interactionId: res.interactionId,
+      interactionId: res.interactionId || res.interaction_id,
       flowAction: hasLearningFlow ? "learn" : undefined,
       flowIndex: hasLearningFlow ? 0 : undefined,
       learningSteps: hasLearningFlow ? steps : undefined,
     });
 
     return learningObjective;
+  };
+
+  const addAssessmentResponse = (
+    res,
+    sourceMessage = null,
+    submittedAnswer = "",
+    isQuickCheckSubmission = false,
+  ) => {
+    if (sourceMessage) {
+      markMessageHandled(sourceMessage.id);
+      if (isQuickCheckSubmission) {
+        setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: submittedAnswer }));
+      }
+    }
+
+    const assessment = res.assessment;
+    const canRetry = Boolean(
+      isQuickCheckSubmission
+      && sourceMessage
+      && assessment
+      && assessment.suggested_next_step === "retry"
+      && ["incorrect", "partially_correct"].includes(assessment.outcome),
+    );
+    const responseMessage = {
+      id: createId(),
+      role: "assistant",
+      content: res.message || res.response || res.educational_response || "",
+      timestamp: ts(),
+      activeAgent: res.active_agent,
+      assessment,
+      assessmentStatus: res.assessment_status || res.learning_context?.status,
+      assessmentSubmissionType: res.assessment_submission_type
+        || assessment?.metadata?.submission_type
+        || null,
+      interactionId: res.interactionId || res.interaction_id || null,
+      duplicateSubmission: res.duplicate_submission === true,
+    };
+
+    if (canRetry) {
+      responseMessage.skill = sourceMessage.skill;
+      responseMessage.step = sourceMessage.step;
+      responseMessage.flowAction = "practice";
+      responseMessage.flowIndex = sourceMessage.flowIndex;
+      responseMessage.learningSteps = sourceMessage.learningSteps;
+      responseMessage.learningObjective = sourceMessage.learningObjective;
+      responseMessage.interactionId = sourceMessage.interactionId;
+      responseMessage.progressItemId = sourceMessage.progressItemId;
+      responseMessage.progressObjectiveId = sourceMessage.progressObjectiveId;
+      responseMessage.progressItemType = sourceMessage.progressItemType;
+    }
+    if (
+      !isQuickCheckSubmission
+      && sourceMessage
+      && assessment?.suggested_next_step === "continue_to_practice_check"
+    ) {
+      const nextIndex = (sourceMessage.flowIndex ?? -1) + 1;
+      const nextStep = sourceMessage.learningSteps?.[nextIndex];
+      if (nextStep?.type === "practice_check" && !isTrueFalseQuickCheck(nextStep)) {
+        responseMessage.skill = sourceMessage.skill;
+        responseMessage.step = nextStep;
+        responseMessage.flowAction = "practice";
+        responseMessage.flowIndex = nextIndex;
+        responseMessage.learningSteps = sourceMessage.learningSteps;
+        responseMessage.learningObjective = sourceMessage.learningObjective;
+        responseMessage.interactionId = sourceMessage.interactionId;
+      }
+    }
+
+    addMessage(responseMessage);
   };
 
   const getNextObjective = async (sourceMessage) => {
@@ -560,7 +642,7 @@ export default function ChatPage() {
         validateNextObjectiveResponse(response, targetObjectiveId);
 
         const responseQuestions = normalizeSuggestedQuestions(response.suggested_questions);
-        setSuggestedQuestions(responseQuestions);
+        setSuggestedQuestions(responseQuestions.length > 0 ? responseQuestions : fallbackQuestions);
         addLearningResponse(response, feedback);
       } catch (error) {
         console.error("[chatbot-next-objective] guidance generation failed", error);
@@ -592,18 +674,29 @@ export default function ChatPage() {
     }
   };
 
-  const handleSend = async (text, style = answerStyle) => {
+  const handleSend = async (
+    text,
+    style = answerStyle,
+    assessmentSource = null,
+    assessmentSubmissionType = null,
+  ) => {
     const question = text?.trim();
-    if (!question || requestInFlight.current || isLoading || isSafetyBlocked(safetyStatus)) return;
+    if (!question || requestInFlight.current || isLoading || isSafetyBlocked(safetyStatus)) return null;
 
-    const submission = resolveQuickCheckSubmission(messages, question);
-    if (submission.mode === "quick_check" && submission.activeQuickCheck) {
+    const submission = assessmentSource
+      ? null
+      : resolveQuickCheckSubmission(messages, question);
+    if (submission?.mode === "quick_check" && submission.activeQuickCheck) {
       await handleFlowMessage(question, "practice", submission.activeQuickCheck);
-      return;
+      return null;
     }
 
     requestInFlight.current = true;
     setSuggestedQuestions([]);
+    const isQuickCheckSubmission = assessmentSubmissionType === "quick_check";
+    if (assessmentSource && isQuickCheckSubmission) {
+      setSelectedAnswers((prev) => ({ ...prev, [assessmentSource.id]: question }));
+    }
     addUserMessage(question);
     setLoading(true);
 
@@ -617,6 +710,13 @@ export default function ChatPage() {
 
       const res = await sendMessage(question, style, historyPayload, conversationId);
       if (res.safety) {
+        if (assessmentSource && isQuickCheckSubmission) {
+          setSelectedAnswers((prev) => {
+            const next = { ...prev };
+            delete next[assessmentSource.id];
+            return next;
+          });
+        }
         addMessage({
           id: createId(),
           role: "assistant",
@@ -637,17 +737,32 @@ export default function ChatPage() {
             urgent_guidance: res.urgentGuidance,
           });
         }
-        return;
+        return null;
       }
-      const context = res.learning_context || res;
-
       setSuggestedQuestions(normalizeSuggestedQuestions(res.suggested_questions));
-      addLearningResponse(res);
+      const isQuickCheckAssessment = isQuickCheckSubmission
+        || res.assessment?.metadata?.submission_type === "quick_check"
+        || res.assessment_submission_type === "quick_check";
+      const sourceMessage = assessmentSource
+        || (isQuickCheckAssessment ? findActiveQuickCheckMessage(messages) : null);
+      if (res.assessment || res.active_agent === "assessment_agent") {
+        addAssessmentResponse(res, sourceMessage, question, isQuickCheckAssessment);
+      } else {
+        addLearningResponse(res);
+      }
+      return res;
     } catch (err) {
       setSuggestedQuestions([]);
       const isUnauth = err?.response?.status === 401;
       const status = err?.response?.status;
-        if (status === 423) {
+      if (status === 423) {
+        if (assessmentSource && isQuickCheckSubmission) {
+          setSelectedAnswers((prev) => {
+            const next = { ...prev };
+            delete next[assessmentSource.id];
+            return next;
+          });
+        }
         const safetyPayload = err?.response?.data || {};
         setSafetyStatus({
           message: safetyPayload.message,
@@ -661,7 +776,14 @@ export default function ChatPage() {
           counsellor_contacts: safetyPayload.counsellor_contacts,
           urgent_guidance: safetyPayload.urgent_guidance,
         });
-        return;
+        return null;
+      }
+      if (assessmentSource && isQuickCheckSubmission) {
+        setSelectedAnswers((prev) => {
+          const next = { ...prev };
+          delete next[assessmentSource.id];
+          return next;
+        });
       }
       addMessage({
         id:        createId(),
@@ -672,6 +794,7 @@ export default function ChatPage() {
         timestamp: ts(),
         emotion:   "calm",
       });
+      return null;
     } finally {
       requestInFlight.current = false;
       setLoading(false);
@@ -686,6 +809,11 @@ export default function ChatPage() {
       || isLoading
     ) return;
 
+    if (action === "practice") {
+      await handleSend(text, answerStyle, sourceMessage, "quick_check");
+      return;
+    }
+
     const activityMode = sourceMessage.step?.activity?.interaction_type
       || (sourceMessage.step?.activity?.type === "reflection" ? "reflective" : "practical");
     const hasActivityResponse = typeof options.activityResponse === "string"
@@ -698,9 +826,115 @@ export default function ChatPage() {
         || (activityMode === "reflective" && hasActivityResponse)
         || (activityMode === "combined" && hasActivityResponse && options.activityConfirmation === true)
       );
-    if (isActivitySubmission) {
-      if (activityCompletionInFlight.current.has(sourceMessage.id)) return;
+    const isConversationalReflection = action === "activity"
+      && !sourceMessage.recommendedActivity?.id
+      && !sourceMessage.recommended_activity?.id
+      && hasActivityResponse;
+    if (isConversationalReflection) {
+      await handleSend(`Reflection: ${options.activityResponse.trim()}`, answerStyle, sourceMessage, "reflection");
+      return;
+    }
+    const activityReflectionResponses = Array.isArray(options.activityReflectionResponses)
+      ? options.activityReflectionResponses.filter(
+        (response) => typeof response === "string" && response.trim(),
+      )
+      : [];
+    const modalReflectionText = (
+      typeof options.activityReflectionText === "string"
+      && options.activityReflectionText.trim()
+    )
+      ? options.activityReflectionText.trim()
+      : activityReflectionResponses.join("\n")
+        || (
+          !options.selectedOption
+          && ["reflective", "combined"].includes(activityMode)
+          && hasActivityResponse
+            ? options.activityResponse.trim()
+            : ""
+        );
+    const assessModalReflection = isActivitySubmission && Boolean(modalReflectionText);
+    let reflectionAssessmentSubmitted = false;
+    let reflectionAssessmentInteractionId = null;
+    if (assessModalReflection) {
+      if (activityCompletionInFlight.current.has(sourceMessage.id)) return false;
       activityCompletionInFlight.current.add(sourceMessage.id);
+      const sourceActivity = sourceMessage.recommendedActivity
+        || sourceMessage.recommended_activity
+        || {};
+      const reflectionItemId = sourceMessage.progressItemId
+        || sourceActivity.progress_item_id
+        || sourceActivity.id;
+      const reflectionSkillId = sourceMessage.skill?.id
+        || sourceMessage.skill?.skill_id
+        || sourceMessage.skill?.chapter_id;
+      const reflectionObjectiveId = sourceMessage.progressObjectiveId
+        || sourceActivity.progress_objective_id
+        || idOf(sourceMessage.learningObjective);
+      let verifiedReflection = pendingReflectionCompletions.current.get(sourceMessage.id);
+      if (
+        verifiedReflection
+        && verifiedReflection.reflectionText !== modalReflectionText
+      ) {
+        setActivityModalError(
+          "This reflection was already verified. Resubmit the same response to retry saving progress.",
+        );
+        activityCompletionInFlight.current.delete(sourceMessage.id);
+        return false;
+      }
+
+      if (!verifiedReflection) {
+        verifiedReflection = findVerifiedReflectionAssessment(messages, {
+          reflectionText: modalReflectionText,
+          itemId: reflectionItemId,
+          skillId: reflectionSkillId,
+          objectiveId: reflectionObjectiveId,
+        });
+      }
+
+      let reflectionResult = null;
+      if (!verifiedReflection) {
+        reflectionResult = await handleSend(
+          `Reflection: ${modalReflectionText}`,
+          answerStyle,
+          null,
+          "reflection",
+        );
+        const assessment = reflectionResult?.assessment;
+        const interactionId = reflectionResult?.interactionId
+          || reflectionResult?.interaction_id;
+        if (
+          assessment?.verified === true
+          && assessment.objective_completed === false
+          && assessment.objective_completion_eligible === false
+          && typeof interactionId === "string"
+          && interactionId
+        ) {
+          verifiedReflection = {
+            reflectionText: modalReflectionText,
+            interactionId,
+            assessment,
+          };
+        }
+      }
+      if (
+        !verifiedReflection
+      ) {
+        setActivityModalError(
+          reflectionResult?.assessment?.feedback
+            || "The reflection could not be assessed yet. Please try again.",
+        );
+        activityCompletionInFlight.current.delete(sourceMessage.id);
+        return false;
+      }
+      pendingReflectionCompletions.current.set(sourceMessage.id, verifiedReflection);
+      reflectionAssessmentInteractionId = verifiedReflection.interactionId;
+      reflectionAssessmentSubmitted = true;
+    }
+    if (isActivitySubmission) {
+      if (!reflectionAssessmentSubmitted) {
+        if (activityCompletionInFlight.current.has(sourceMessage.id)) return;
+        activityCompletionInFlight.current.add(sourceMessage.id);
+      }
       setLoading(true);
     } else {
       const hasRecommendedActivity = Boolean(
@@ -765,6 +999,10 @@ export default function ChatPage() {
     const rawItemType = sourceMessage.progressItemType
       || recommendedActivity.progress_item_type;
     const itemType = { practice: "activity", assessment: "quiz" }[rawItemType] || rawItemType;
+    const completionObjectiveId = sourceMessage.progressObjectiveId
+      || recommendedActivity.progress_objective_id
+      || recommendedActivity.objective_id
+      || idOf(sourceMessage.learningObjective);
 
     const flowSteps = sourceMessage.learningSteps || [];
     const nextIndex = (sourceMessage.flowIndex ?? -1) + 1;
@@ -811,7 +1049,10 @@ export default function ChatPage() {
           source: completionPayload.source,
         });
         const reflectionPayload = {};
-        if (typeof options.activityReflectionText === "string" && options.activityReflectionText.trim()) {
+        if (reflectionAssessmentSubmitted) {
+          reflectionPayload.reflection_text = modalReflectionText;
+          reflectionPayload.assessment_interaction_id = reflectionAssessmentInteractionId;
+        } else if (typeof options.activityReflectionText === "string" && options.activityReflectionText.trim()) {
           reflectionPayload.reflection_text = options.activityReflectionText.trim();
         } else if (
           !options.selectedOption
@@ -821,7 +1062,11 @@ export default function ChatPage() {
         ) {
           reflectionPayload.reflection_text = options.activityResponse.trim();
         }
-        if (Array.isArray(options.activityReflectionResponses) && options.activityReflectionResponses.length > 0) {
+        if (
+          !reflectionAssessmentSubmitted
+          && Array.isArray(options.activityReflectionResponses)
+          && options.activityReflectionResponses.length > 0
+        ) {
           reflectionPayload.reflection_responses = options.activityReflectionResponses;
         }
         const hasReflectionPayload = Object.keys(reflectionPayload).length > 0;
@@ -833,6 +1078,12 @@ export default function ChatPage() {
           "chatbot",
           undefined,
           hasReflectionPayload ? reflectionPayload : undefined,
+          {
+            objectiveId: completionObjectiveId,
+            completionItem: sourceMessage.step?.activity || recommendedActivity,
+            completionEvidencePayload: options.activityDetails
+              || options.completionEvidencePayload,
+          },
         );
         console.info("[chatbot-progress] completion response", completionResponse);
         if (completionResponse?.safety === true) {
@@ -871,15 +1122,20 @@ export default function ChatPage() {
         if (isActivitySubmission) {
           markMessageHandled(sourceMessage.id);
           setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: text }));
-          addUserMessage(
-            options.selectedOption
-              ? text
-              : hasActivityResponse
-                ? `Reflection: ${options.activityResponse.trim()}`
-                : text,
-          );
+          if (!reflectionAssessmentSubmitted) {
+            addUserMessage(
+              options.selectedOption
+                ? text
+                : hasActivityResponse
+                  ? `Reflection: ${options.activityResponse.trim()}`
+                  : text,
+            );
+          }
           activityCompletionInFlight.current.delete(sourceMessage.id);
           setLoading(false);
+        }
+        if (reflectionAssessmentSubmitted) {
+          pendingReflectionCompletions.current.delete(sourceMessage.id);
         }
         if (
           !completionResponse.objective_completed
@@ -910,9 +1166,6 @@ export default function ChatPage() {
         }
         if (error?.status === 423) {
           const safetyPayload = error?.data || {};
-          if (isActivitySubmission) {
-            setActiveActivityMessage(null);
-          }
           setSafetyStatus({
             message: safetyPayload.message,
             error: safetyPayload.error,
@@ -959,77 +1212,12 @@ export default function ChatPage() {
     }
 
     if (!nextStep) {
-      const result = verifyQuickCheckAnswer(sourceMessage.step, text);
-
-      if (action === "practice") {
-        if (result === null) {
-          addMessage({
-            id: createId(),
-            role: "assistant",
-            content: "I couldn't verify that answer, so I won't mark the objective complete. Let's keep practising.",
-            timestamp: ts(),
-          });
-          return;
-        }
-        if (result === true) {
-          try {
-            await completeObjective(
-              skillId,
-              idOf(sourceMessage.learningObjective),
-              {
-                source: "chatbot",
-                interaction_id: sourceMessage.interactionId,
-                quick_check_answer: typeof sourceMessage.step?.correct_answer === "string"
-                  ? text.trim()
-                  : ["true", "yes"].includes(text.trim().toLowerCase()),
-              },
-            );
-          } catch (error) {
-            console.error("[chatbot-progress] objective completion failed", error);
-            addMessage({
-              id: createId(),
-              role: "assistant",
-              content: error.message || "I could not save your learning objective progress yet.",
-              timestamp: ts(),
-            });
-            return;
-          }
-        } else {
-          const conceptStep = flowSteps.find(
-            (step) => step?.type === "learning_objective",
-          );
-          addMessage({
-            id: createId(),
-            role: "assistant",
-            content: `Not quite. Let's explain the idea another way:\n\n${conceptStep?.content || "Review the concept once more, then try the check again."}`,
-            timestamp: ts(),
-            skill: sourceMessage.skill,
-            step: sourceMessage.step,
-            flowAction: "practice",
-            flowIndex: sourceMessage.flowIndex,
-            learningSteps: flowSteps,
-            recommendedActivity: sourceMessage.recommendedActivity,
-            learningObjective: sourceMessage.learningObjective,
-            interactionId: sourceMessage.interactionId,
-            progressItemId: sourceMessage.progressItemId,
-            progressObjectiveId: sourceMessage.progressObjectiveId,
-            progressItemType: sourceMessage.progressItemType,
-          });
-          return;
-        }
-        await recommendNextObjective(sourceMessage, result);
-      } else {
-        addMessage({
-          id: createId(),
-          role: "assistant",
-          content: result === null
-            ? "I couldn't verify that answer yet. Let's keep practising together."
-            : result
-              ? "Correct! Great job. Let's continue learning."
-              : "Not quite. The correct answer is worth remembering, and we can keep practicing together.",
-          timestamp: ts(),
-        });
-      }
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: "Thanks for completing this step. You can continue chatting whenever you're ready.",
+        timestamp: ts(),
+      });
       return;
     }
 
@@ -1165,7 +1353,8 @@ export default function ChatPage() {
                     .flatMap((obj) => obj?.items || [])
                     .find((item) => item?.item_id === activityId || item?.id === activityId);
                   if (matchedItem) {
-                    const { best_answer: _ignored, ...safeItem } = matchedItem;
+                    const safeItem = { ...matchedItem };
+                    delete safeItem.best_answer;
                     const enriched = {
                       ...baseActivity,
                       ...safeItem,

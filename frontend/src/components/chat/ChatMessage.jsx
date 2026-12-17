@@ -8,34 +8,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import robotWelcoming from "../../assets/images/robot_welcoming.png";
-import robotRelaxing from "../../assets/images/robot_relaxing.png";
-import robotListening from "../../assets/images/robot_listening.png";
-import robotComforting from "../../assets/images/robot_comforting.png";
-import robotCelebrating from "../../assets/images/robot_celebrating.png";
 import { getActivityButtonState } from "../../utils/embeddedActivityMeta";
-
-function getRobotExpression(message) {
-  if (message.id === 1 || message.id === "welcome") {
-    return { image: robotWelcoming, label: "welcoming" };
-  }
-
-  const emotion = String(message.emotion || "").trim().toLowerCase();
-
-  if (["happy", "joy", "joyful", "excited", "proud", "grateful", "celebrating"].includes(emotion)) {
-    return { image: robotCelebrating, label: "celebrating" };
-  }
-  if (["anxious", "stressed", "tense", "nervous", "worried", "afraid"].includes(emotion)) {
-    return { image: robotRelaxing, label: "relaxing" };
-  }
-  if (["sad", "concerned", "angry", "fearful", "lonely", "upset", "overwhelmed", "disappointed"].includes(emotion)) {
-    return { image: robotComforting, label: "comforting" };
-  }
-  if (["calm", "neutral"].includes(emotion)) {
-    return { image: robotRelaxing, label: "relaxing" };
-  }
-  return { image: robotListening, label: "listening" };
-}
+import {
+  getAssessmentPresentation,
+  getAssessmentStatusLabel,
+  isTrueFalseQuickCheck,
+} from "../../utils/quickCheck";
 
 function ActionButton({
   children,
@@ -50,7 +28,7 @@ function ActionButton({
   buttonType = "button",
   className = "",
 }) {
-  let styleClasses = "";
+  let styleClasses;
 
   if (isChosen) {
     styleClasses = "bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-400 ring-offset-1";
@@ -128,6 +106,7 @@ function StepContent({ step, skill }) {
   }
 
   if (step?.type === "question" || step?.type === "practice_check") {
+    if (isTrueFalseQuickCheck(step)) return null;
     const answerMatch = step.question?.match(/\bAnswer:\s*(true|false)\b/i);
     const question = answerMatch ? step.question.slice(0, answerMatch.index).trim() : step.question;
 
@@ -157,11 +136,28 @@ export default function ChatMessage({
 }) {
   const [activityResponse, setActivityResponse] = useState("");
   const [activityConfirmed, setActivityConfirmed] = useState(false);
-  const { role, content, timestamp, flowAction, step, skill, flowHandled } = message;
+  const {
+    role,
+    content,
+    timestamp,
+    flowAction,
+    step,
+    skill,
+    flowHandled,
+    assessment,
+    assessmentStatus,
+    duplicateSubmission,
+  } = message;
   const isUser = role === "user";
+  const visibleFlowAction = flowAction === "practice" && isTrueFalseQuickCheck(step)
+    ? undefined
+    : flowAction;
   const selectedAnswer = selectedAnswers?.[message.id];
   const hasChosen = Boolean(selectedAnswer);
-  const emit = (text, options) => onFlowMessage?.(text, flowAction, message, options);
+  const assessmentPresentation = getAssessmentPresentation(assessment, duplicateSubmission);
+  const assessmentStatusLabel = getAssessmentStatusLabel(assessmentStatus);
+  const isAssessmentSubmitting = visibleFlowAction === "practice" && hasChosen && isLoading;
+  const emit = (text, options) => onFlowMessage?.(text, visibleFlowAction, message, options);
   const normalizedQuestionType = String(step?.question_type ?? "")
     .trim()
     .toLowerCase()
@@ -184,8 +180,6 @@ export default function ChatMessage({
     );
   }
 
-  const robotExpression = getRobotExpression(message);
-
   return (
     <div className="flex justify-start items-start gap-2 sm:gap-2.5 px-3 sm:px-4 py-2">
       <div
@@ -197,11 +191,42 @@ export default function ChatMessage({
       <div className="chat-bubble-ai w-full min-w-0 max-w-[86%] sm:max-w-[74%] rounded-2xl rounded-tl-xs backdrop-blur-md text-gray-800 shadow-sm overflow-hidden">
         {content && <div className="px-4 pt-4"><p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{content}</p></div>}
         <div className="px-4 pb-4">
+          {isAssessmentSubmitting && (
+            <p className="mt-3 text-xs font-medium text-indigo-600" role="status" aria-live="polite">
+              Checking your answer…
+            </p>
+          )}
+          {assessmentPresentation && (
+            <div
+              className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3"
+              data-assessment-outcome={assessmentPresentation.outcome}
+              role="status"
+              aria-live="polite"
+            >
+              <p className="text-xs font-semibold text-indigo-700">{assessmentPresentation.title}</p>
+              {assessmentPresentation.detail && (
+                <p className="mt-1 whitespace-pre-line text-sm leading-6 text-gray-700">
+                  {assessmentPresentation.detail}
+                </p>
+              )}
+              {assessmentPresentation.objectiveCompleted && (
+                <p className="mt-2 text-xs font-semibold text-emerald-700">Learning objective completed.</p>
+              )}
+              {assessmentPresentation.duplicateSubmission && (
+                <p className="mt-2 text-xs text-gray-600">This result was already recorded.</p>
+              )}
+            </div>
+          )}
+          {assessmentStatusLabel && (
+            <p className="mt-3 text-xs text-gray-600" role="status">
+              {assessmentStatusLabel}
+            </p>
+          )}
           <StepContent step={step} skill={skill} />
 
-          {flowAction === "learn" && <p className="mt-4 text-sm font-medium text-gray-800">Does this answer your question so far? Choose Yes to explore the learning objective, or No to ask for clarification.</p>}
-          {flowAction === "understanding" && <p className="mt-4 text-sm font-medium text-gray-800">Does this explanation make sense so far? Choose Yes to continue, or No to ask for clarification.</p>}
-          {(flowAction === "learn" || flowAction === "understanding") && (
+          {visibleFlowAction === "learn" && <p className="mt-4 text-sm font-medium text-gray-800">Does this answer your question so far? Choose Yes to explore the learning objective, or No to ask for clarification.</p>}
+          {visibleFlowAction === "understanding" && <p className="mt-4 text-sm font-medium text-gray-800">Does this explanation make sense so far? Choose Yes to continue, or No to ask for clarification.</p>}
+          {(visibleFlowAction === "learn" || visibleFlowAction === "understanding") && (
             <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Confirmation choices">
               <ActionButton
                 disabled={flowHandled || hasChosen || isLoading}
@@ -230,7 +255,7 @@ export default function ChatMessage({
             </div>
           )}
 
-          {flowAction === "activity" && (
+          {visibleFlowAction === "activity" && (
             <p className="mt-4 text-sm font-medium text-gray-800">
               {hasApprovedActivity
                 ? flowHandled || hasChosen
@@ -239,7 +264,7 @@ export default function ChatMessage({
                 : "Think about the prompt and share a short reflection."}
             </p>
           )}
-          {flowAction === "activity" && hasApprovedActivity && (() => {
+          {visibleFlowAction === "activity" && hasApprovedActivity && (() => {
             const btnState = getActivityButtonState(
               { ...message, flowHandled: Boolean(flowHandled || hasChosen) },
               startedActivityIds,
@@ -257,7 +282,7 @@ export default function ChatMessage({
               </div>
             );
           })()}
-          {flowAction === "activity"
+          {visibleFlowAction === "activity"
             && !hasApprovedActivity && (
               <form
                 className="mt-4 space-y-3"
@@ -319,17 +344,17 @@ export default function ChatMessage({
               </form>
             )}
 
-          {flowAction === "complete" && (
+          {visibleFlowAction === "complete" && (
             <ActionButton disabled={flowHandled || isLoading} onClick={() => emit("I've completed it.")}><CheckCircle2 size={14} />I&apos;ve completed it</ActionButton>
           )}
 
-          {flowAction === "objective" && (
+          {visibleFlowAction === "objective" && (
             <ActionButton disabled={flowHandled || isLoading} onClick={() => emit("Explore next objective")}>
               <Sparkles size={14} />Explore next objective
             </ActionButton>
           )}
 
-          {flowAction === "practice" && (
+          {visibleFlowAction === "practice" && (
             isMultipleChoiceQuestion ? (
               <div className="mt-4 flex flex-col gap-2" role="group" aria-label="Multiple-choice answer">
                 {(Array.isArray(step?.options) ? step.options : []).map((option) => (

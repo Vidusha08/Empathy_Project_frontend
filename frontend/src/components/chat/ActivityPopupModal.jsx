@@ -25,7 +25,7 @@ function ActivityPopupModalContent({
   isCompleted = false,
   isSubmitting = false,
   submitError = "",
-  continueLabel = "Continue to Quick Check",
+  continueLabel = "Continue",
   savedReflection = "",
   quizScore = null,
   onSubmit,
@@ -59,7 +59,9 @@ function ActivityPopupModalContent({
     ? activity.title
     : isLoading
       ? "Loading activity..."
-      : "Activity";
+      : rendererType === "reflection_text"
+        ? "Reflection"
+        : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
   const badge = rendererType === "video"
@@ -69,6 +71,7 @@ function ActivityPopupModalContent({
       : activityMode === "reflective"
         ? "Reflection"
         : "Try this";
+  const showBadge = badge.toLowerCase() !== title.toLowerCase();
 
   const previewUrl = !isLoading && !loadError && activityId
     ? buildActivityPreviewUrl(activity, { activityId })
@@ -110,9 +113,11 @@ function ActivityPopupModalContent({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                  {badge}
-                </span>
+                {showBadge && (
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                    {badge}
+                  </span>
+                )}
                 {activity?.duration && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
                     <Clock size={11} />

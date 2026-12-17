@@ -12,9 +12,17 @@ import {
   SKILL8_HTML_ACTIVITY_IDS,
   resolveHtmlActivityUrl,
 } from "../../utils/activityPreview";
+import { MultiBucketDragDropActivity } from "./EmbeddedActivities";
+import { normalizeEmbeddedActivity } from "../../utils/embeddedActivityMeta";
 import "./CompassionInAction.css";
 
 export { SKILL8_HTML_ACTIVITY_IDS };
+
+export const SKILL4_HTML_ACTIVITY_IDS = ["activity_04_01", "activity_04_03"];
+export const SKILL4_HTML_ACTIVITY_SRC_BY_ID = {
+  activity_04_01: "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html",
+  activity_04_03: "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html",
+};
 
 export function Skill8HtmlActivityFrame({
   activity,
@@ -26,7 +34,6 @@ export function Skill8HtmlActivityFrame({
   const activityId =
     propActivityId || activity?.item_id || activity?.activity_id || "";
   const completionRequested = useRef(false);
-  const iframeRef = useRef(null);
 
   useEffect(() => {
     completionRequested.current = false;
@@ -34,10 +41,31 @@ export function Skill8HtmlActivityFrame({
 
   useEffect(() => {
     if (!activityId) return undefined;
-    const triggerComplete = () => {
+    const triggerComplete = (evidencePayload) => {
       if (completed || completing || completionRequested.current) return;
+      const interactionType = String(activity?.interaction_type || "").toLowerCase();
+      if (
+        activity?.completion_policy === "reflection_receipt"
+        || interactionType === "reflective"
+        || interactionType === "combined"
+      ) {
+        return;
+      }
+      if (
+        !evidencePayload
+        || typeof evidencePayload !== "object"
+        || Array.isArray(evidencePayload)
+        || (evidencePayload.version !== undefined && typeof evidencePayload.kind !== "string")
+      ) {
+        return;
+      }
       completionRequested.current = true;
-      onComplete?.(activityId);
+      const request = onComplete?.(activityId, "activity", evidencePayload);
+      if (request && typeof request.then === "function") {
+        request.then((saved) => {
+          if (saved === false) completionRequested.current = false;
+        });
+      }
     };
 
     const handleMessage = (event) => {
@@ -47,66 +75,12 @@ export function Skill8HtmlActivityFrame({
         data?.type === "SKILL8_ACTIVITY_COMPLETE" &&
         data?.itemId === activityId
       ) {
-        triggerComplete();
+        triggerComplete(data.completionEvidencePayload);
       }
     };
     window.addEventListener("message", handleMessage);
 
-    let cancelled = false;
-    let timerId = null;
-    let attachedDispatcher = null;
-    const xapiHandler = (event) => {
-      const verb = event && typeof event.getVerb === "function" ? event.getVerb() : "";
-      const result = event?.data?.statement?.result;
-      if (
-        (verb === "completed" || verb === "answered") &&
-        (!result || result.completion !== false)
-      ) {
-        triggerComplete();
-      }
-    };
-
-    const attachH5PListener = () => {
-      try {
-        const dispatcher = iframeRef.current?.contentWindow?.H5P?.externalDispatcher;
-        if (!dispatcher || typeof dispatcher.on !== "function") {
-          return false;
-        }
-        if (attachedDispatcher === dispatcher) return true;
-        dispatcher.on("xAPI", xapiHandler);
-        attachedDispatcher = dispatcher;
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const tryAttach = () => {
-      if (cancelled || attachH5PListener()) return;
-      let attempts = 0;
-      if (timerId) clearInterval(timerId);
-      timerId = setInterval(() => {
-        attempts += 1;
-        if (cancelled || attachH5PListener() || attempts >= 24) {
-          clearInterval(timerId);
-          timerId = null;
-        }
-      }, 250);
-    };
-
-    const iframeEl = iframeRef.current;
-    iframeEl?.addEventListener("load", tryAttach);
-    tryAttach();
-
     return () => {
-      cancelled = true;
-      if (timerId) clearInterval(timerId);
-      iframeEl?.removeEventListener("load", tryAttach);
-      try {
-        attachedDispatcher?.off?.("xAPI", xapiHandler);
-      } catch {
-        // Ignore cross-origin or torn-down iframe errors on cleanup.
-      }
       window.removeEventListener("message", handleMessage);
     };
   }, [activityId, completed, completing, onComplete]);
@@ -118,7 +92,6 @@ export function Skill8HtmlActivityFrame({
   return (
     <div className="skill8-iframe-wrap" data-testid={`skill8-iframe-${activityId}`}>
       <iframe
-        ref={iframeRef}
         src={iframeSrc}
         title={activity?.title || activityId}
         className="skill8-activity-iframe"
@@ -146,6 +119,9 @@ export default function CompassionInActionSection({
   const dragDropDone = completedIds?.has(dragDropId) || false;
   const mcqDone = completedIds?.has(mcqId) || false;
   const completedCount = (dragDropDone ? 1 : 0) + (mcqDone ? 1 : 0);
+  const normalizedDragDrop = normalizeEmbeddedActivity(dragDropActivity);
+  const hasCanonicalDragDrop = Array.isArray(normalizedDragDrop?.items)
+    && Array.isArray(normalizedDragDrop?.buckets);
 
   return (
     <section
@@ -181,13 +157,22 @@ export default function CompassionInActionSection({
       </header>
 
       {dragDropActivity && (
-        <Skill8HtmlActivityFrame
-          activity={dragDropActivity}
-          activityId={dragDropId}
-          completed={dragDropDone}
-          completing={completingId === dragDropId}
-          onComplete={onComplete}
-        />
+        hasCanonicalDragDrop ? (
+          <MultiBucketDragDropActivity
+            activity={normalizedDragDrop}
+            completed={dragDropDone}
+            completing={completingId === dragDropId}
+            onComplete={onComplete}
+          />
+        ) : (
+          <Skill8HtmlActivityFrame
+            activity={dragDropActivity}
+            activityId={dragDropId}
+            completed={dragDropDone}
+            completing={completingId === dragDropId}
+            onComplete={onComplete}
+          />
+        )
       )}
 
       {mcqActivity && (

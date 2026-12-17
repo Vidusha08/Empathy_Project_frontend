@@ -91,8 +91,7 @@ export const normalizeEmbeddedActivity = (item) => {
   // Normalize statement + components sorting activities (e.g. Beneficial vs Harmful Mental States)
   const itemId = idOf(next);
   if (
-    itemId !== "Activity_08_02"
-    && itemId !== "Video-Based_Activity_02_01"
+    itemId !== "Video-Based_Activity_02_01"
     && Array.isArray(next.components) && next.components.length > 0
     && Array.isArray(next.statements) && next.statements.length > 0
     && next.statements.some((s) => s?.correct_component)
@@ -135,12 +134,22 @@ export const normalizeEmbeddedActivity = (item) => {
             text: String(opt),
           };
         });
-        let bestAnswer = q.best_answer || q.bestAnswer || "";
+        let bestAnswer = q.best_answer
+          ?? q.bestAnswer
+          ?? q.correct_option
+          ?? q.correct_answer
+          ?? q.correctAnswer
+          ?? "";
         if (!bestAnswer && q.answer !== undefined) {
           const matched = mappedOptions.find(
             (opt) => opt.text === q.answer || opt.id === q.answer,
           );
-          bestAnswer = matched ? matched.id : (mappedOptions[0]?.id || "A");
+          bestAnswer = matched?.id || "";
+        } else if (bestAnswer !== "") {
+          const matched = mappedOptions.find(
+            (opt) => opt.text === bestAnswer || opt.id === bestAnswer,
+          );
+          if (matched) bestAnswer = matched.id;
         }
         const feedback = q.feedback && typeof q.feedback === "object"
           ? q.feedback
@@ -396,6 +405,7 @@ export function resolveContentActivityFromSkill({
   };
 
   let matched = null;
+  let matchedObjective = null;
   let matchedObjectiveId = objectiveId || "";
 
   if (objectiveId) {
@@ -404,6 +414,7 @@ export function resolveContentActivityFromSkill({
     );
     if (targetObj) {
       matched = findInObjective(targetObj);
+      matchedObjective = targetObj;
     }
   }
 
@@ -412,6 +423,7 @@ export function resolveContentActivityFromSkill({
       const found = findInObjective(obj);
       if (found) {
         matched = found;
+        matchedObjective = obj;
         matchedObjectiveId = matchedObjectiveId || obj?.objective_id || obj?.id || "";
         break;
       }
@@ -429,13 +441,18 @@ export function resolveContentActivityFromSkill({
   const source = matched && typeof matched === "object" ? matched : {};
   if (!matched && !fallbackActivity) return null;
 
+  const resolvedSkillTitle = source.skill_title || base.skill_title || skillObj?.skill_title || skillObj?.title || "";
+  const resolvedObjectiveTitle = source.objective_title || base.objective_title || matchedObjective?.objective_title || matchedObjective?.title || "";
+
   const merged = {
     ...base,
     ...source,
     id: idOf(source) || idOf(base) || activityId,
     item_id: source.item_id || base.item_id || activityId,
     skill_id: source.skill_id || base.skill_id || skillId || idOf(skillObj),
+    ...(resolvedSkillTitle ? { skill_title: resolvedSkillTitle } : {}),
     objective_id: source.objective_id || base.objective_id || matchedObjectiveId || undefined,
+    ...(resolvedObjectiveTitle ? { objective_title: resolvedObjectiveTitle } : {}),
     type: source.type || source.item_type || base.type || base.item_type || itemType || "activity",
   };
 

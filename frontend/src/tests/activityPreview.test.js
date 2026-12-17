@@ -12,6 +12,7 @@ import {
   saveActivityPreviewSnapshot,
   SKILL8_HTML_ACTIVITY_IDS,
 } from "../utils/activityPreview.js";
+import { detectActivityRendererType } from "../utils/embeddedActivityMeta.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../../public");
@@ -52,6 +53,51 @@ test("explicit asset_path ending in .html resolves to public HTML URL", () => {
   assert.equal(parsed.searchParams.get("skillId"), "skill_02");
   assert.equal(parsed.searchParams.get("assetPath"), "/activity/reflection_02_05.html");
   assert.ok(HTML_ACTIVITY_SRC_BY_ID.activity_04_01.includes("Skill%2004"));
+});
+
+test("keyed embedded activities use evidence-capable React renderers instead of callback-only HTML", () => {
+  const activities = [
+    {
+      id: "activity_01_04_choose_regulation_tool",
+      activity_mode: "multi_bucket_drag_drop",
+      buckets: ["calm", "energize"],
+      items: [{ id: "tool-1", correct_bucket: "calm" }],
+      renderer: "multi_bucket_drag_drop",
+    },
+    {
+      id: "activity_02_03_sorting",
+      activity_mode: "multi_bucket_drag_drop",
+      buckets: ["helpful", "unhelpful"],
+      items: [{ id: "thought-1", correct_bucket: "helpful" }],
+      renderer: "multi_bucket_drag_drop",
+    },
+    {
+      id: "activity_02_04_late_assignment",
+      activity_mode: "interactive_dialogue",
+      breakdown_rows: [{ id: "row-1" }],
+      components: ["situation", "thought", "action"],
+      renderer: "interactive_dialogue",
+    },
+    {
+      id: "activity_05_02",
+      activity_mode: "matching",
+      pairs: [{ term: "term", correct_meaning: "meaning" }],
+      renderer: "matching_pairs",
+    },
+    {
+      id: "activity_07_02",
+      activity_mode: "multi_bucket_drag_drop",
+      buckets: ["compassionate", "not compassionate"],
+      items: [{ id: "example-1", correct_bucket: "compassionate" }],
+      renderer: "multi_bucket_drag_drop",
+    },
+  ];
+
+  for (const activity of activities) {
+    assert.equal(SKILL8_HTML_ACTIVITY_IDS.has(activity.id), false);
+    assert.equal(resolveHtmlActivityUrl(activity), "");
+    assert.equal(detectActivityRendererType(activity), activity.renderer);
+  }
 });
 
 test("React-based activities, videos, reflections, and quizzes build /activity-preview URLs", () => {

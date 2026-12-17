@@ -9,6 +9,11 @@ import {
   isActivityDataComplete,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta.js";
+import {
+  HTML_ACTIVITY_SRC_BY_ID,
+  resolveHtmlActivityUrl,
+  SKILL8_HTML_ACTIVITY_IDS,
+} from "../utils/activityPreview.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(
@@ -117,21 +122,16 @@ test("Skill 07 activities, grounding practice, reflections, and quizzes map to v
   }
 });
 
-test("activity_07_02 maps to the Skill 07 Lumi HTML activity and notifies parent on completion", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_07_02["']/);
-  assert.match(
-    compassionSrc,
-    /activity_07_02:\s*["']\/Lumi\/skill_07\/skill%207%20Empathy%20Sorting_%20Affective%20or%20Cognitive_\.html["']/,
-  );
+test("activity_07_02 uses its canonical drag-and-drop schema instead of callback-only HTML", () => {
+  const skill7 = loadSkill7();
+  const activity = skill7.objectives
+    .flatMap((objective) => objective.activities || [])
+    .find((item) => item.item_id === "activity_07_02");
 
-  const htmlPath = path.resolve(
-    __dirname,
-    "../../public/Lumi/skill_07/skill 7 Empathy Sorting_ Affective or Cognitive_.html",
-  );
-  assert.equal(fs.existsSync(htmlPath), true, "Skill 07 HTML activity file must exist");
-  const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
-  assert.match(htmlSrc, /activity_07_02/);
+  assert.ok(activity);
+  assert.equal(detectActivityRendererType(activity), "multi_bucket_drag_drop");
+  assert.equal(isActivityDataComplete(activity), true);
+  assert.equal(SKILL8_HTML_ACTIVITY_IDS.has("activity_07_02"), false);
+  assert.equal(HTML_ACTIVITY_SRC_BY_ID.activity_07_02, undefined);
+  assert.equal(resolveHtmlActivityUrl(activity), "");
 });
