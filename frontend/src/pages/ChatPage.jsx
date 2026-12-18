@@ -21,6 +21,14 @@ import {
 } from "../utils/quickCheck";
 import { findVerifiedReflectionAssessment } from "../utils/reflectionAssessment";
 import {
+  findActiveFollowupConfirmMessage,
+  isPositiveFollowupConfirmation,
+  isPostponeFollowupResponse,
+  resolveFollowupChoice,
+  resolvePostActivityTransition,
+  resolveStep3Entry,
+} from "../utils/chatbotStepFlow";
+import {
   AlignJustify,
   AlignLeft,
   ChevronDown,
@@ -34,7 +42,7 @@ import {
 import "./ChatPages.css";
 import ActivityPopupModal from "../components/chat/ActivityPopupModal";
 import SafetyGate from "../components/chat/SafetyGate";
-import { isActivityDataComplete, resolveModalActivity } from "../utils/embeddedActivityMeta";
+import { isActivityDataComplete, resolveContentActivityFromSkill, resolveModalActivity } from "../utils/embeddedActivityMeta";
 import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus";
 import { normalizeSuggestedQuestions } from "../utils/suggestedQuestions";
 
@@ -91,6 +99,72 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submit();
+    }
+  };
+
+  const openActivityModal = async (msg) => {
+    setActivityModalError("");
+    if (msg?.id && !msg?.flowHandled) {
+      setStartedActivityIds((prev) => {
+        const next = new Set(prev);
+        next.add(msg.id);
+        return next;
+      });
+    }
+    setActiveActivityMessage(msg);
+    const baseActivity = resolveModalActivity(msg);
+    const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
+    const objectiveId = msg?.progressObjectiveId
+      || baseActivity?.progress_objective_id
+      || baseActivity?.objective_id
+      || idOf(msg?.learningObjective);
+    const activityId = baseActivity?.progress_item_id || baseActivity?.id;
+    const needsHtmlAsset = (
+      (baseActivity?.activity_mode === "interactive_html" || activityId === "activity_04_01")
+      && !baseActivity?.asset_path
+    );
+    if ((!isActivityDataComplete(baseActivity) || needsHtmlAsset) && skillId && activityId) {
+      try {
+        const skillDetail = await getSkill(skillId);
+        const resolved = resolveContentActivityFromSkill({
+          skillDetail,
+          skillId,
+          objectiveId,
+          activityId,
+        });
+        const matchedItem = resolved || (skillDetail?.objectives || [])
+          .flatMap((obj) => [
+            ...(obj?.items || []),
+            ...(obj?.activities || []),
+            ...(obj?.videos || []),
+            ...(obj?.grounding_practices || []),
+            ...(obj?.reflection ? [obj.reflection] : []),
+          ])
+          .find((item) => item?.item_id === activityId || item?.id === activityId);
+        if (matchedItem) {
+          const safeItem = { ...matchedItem };
+          delete safeItem.best_answer;
+          const enriched = {
+            ...baseActivity,
+            ...safeItem,
+            id: activityId,
+            progress_item_id: baseActivity?.progress_item_id || activityId,
+            progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
+            progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id || objectiveId,
+          };
+          setActiveActivityMessage((current) => (
+            current?.id === msg.id
+              ? {
+                ...current,
+                recommendedActivity: enriched,
+                step: current.step ? { ...current.step, activity: enriched } : current.step,
+              }
+              : current
+          ));
+        }
+      } catch (err) {
+        console.warn("[activity-modal] could not enrich activity from skill content", err);
+      }
     }
   };
 
@@ -202,6 +276,8 @@ export default function ChatPage() {
   const [activityModalError, setActivityModalError] = useState("");
   const [startedActivityIds, setStartedActivityIds] = useState(() => new Set());
   const recommendationKeys = useRef(new Set());
+  const completedItemIdsRef = useRef(new Set());
+  const recommendedItemIdsRef = useRef(new Set());
   const activityCompletionInFlight = useRef(new Set());
   const pendingReflectionCompletions = useRef(new Map());
   const requestInFlight = useRef(false);
@@ -251,7 +327,9 @@ export default function ChatPage() {
             });
           }
           if (item.response) {
-            const steps = Array.isArray(item.learning_steps) ? item.learning_steps : [];
+            const steps = Array.isArray(item.learning_steps)
+              ? item.learning_steps.filter((s) => !isTrueFalseQuickCheck(s))
+              : [];
             const hasFlow = steps.length > 0 && Boolean(item.selected_skill?.id);
             restoredMessages.push({
               id: `restored-assistant-${index}-${Date.now()}`,
@@ -268,12 +346,67 @@ export default function ChatPage() {
               skill: item.selected_skill || null,
               learningObjective: item.learning_objective || null,
               recommendedActivity: item.recommended_activity || null,
+              followupActivity: item.followup_activity || null,
+              personalPracticeCompleted: Boolean(item.personal_practice_completed),
+              progressItemId: item.recommended_activity?.progress_item_id || null,
+              progressObjectiveId: item.recommended_activity?.progress_objective_id || null,
+              progressItemType: item.recommended_activity?.progress_item_type || null,
               flowAction: hasFlow ? "learn" : undefined,
               flowIndex: hasFlow ? 0 : undefined,
               learningSteps: hasFlow ? steps : undefined,
             });
           }
         });
+        try {
+          const convKey = requestedConvId.trim();
+          const savedFlowRaw = sessionStorage.getItem(`empathy_chat_flow_${convKey}`);
+          const deferredRaw = sessionStorage.getItem(`empathy_deferred_activity_${convKey}`);
+          if (savedFlowRaw && restoredMessages.length > 0) {
+            const savedFlow = JSON.parse(savedFlowRaw);
+            const lastAssistantIdx = [...restoredMessages].reverse().findIndex((m) => m.role === "assistant");
+            if (lastAssistantIdx !== -1 && savedFlow?.flowAction) {
+              const targetIdx = restoredMessages.length - 1 - lastAssistantIdx;
+              const baseMsg = restoredMessages[targetIdx];
+              restoredMessages[targetIdx] = { ...baseMsg, flowHandled: true };
+              restoredMessages.push({
+                ...baseMsg,
+                id: `restored-flow-${Date.now()}`,
+                content: savedFlow.content || baseMsg.content,
+                flowHandled: false,
+                flowAction: savedFlow.flowAction,
+                flowIndex: savedFlow.flowIndex ?? baseMsg.flowIndex,
+                step: savedFlow.step || baseMsg.learningSteps?.[savedFlow.flowIndex] || baseMsg.step,
+                recommendedActivity: savedFlow.recommendedActivity ?? null,
+                followupActivity: savedFlow.followupActivity ?? baseMsg.followupActivity ?? null,
+                personalPracticeCompleted: Boolean(savedFlow.personalPracticeCompleted),
+                progressItemId: savedFlow.recommendedActivity?.progress_item_id || savedFlow.recommendedActivity?.id || baseMsg.progressItemId,
+                progressObjectiveId: savedFlow.recommendedActivity?.progress_objective_id || savedFlow.recommendedActivity?.objective_id || baseMsg.progressObjectiveId,
+                progressItemType: savedFlow.recommendedActivity?.progress_item_type || savedFlow.recommendedActivity?.type || baseMsg.progressItemType,
+              });
+            }
+          } else if (deferredRaw && restoredMessages.length > 0) {
+            const deferred = JSON.parse(deferredRaw);
+            const deferredAct = deferred?.activity;
+            const deferredId = String(deferredAct?.progress_item_id || deferredAct?.id || "");
+            if (deferredAct && deferredId && !completedItemIdsRef.current.has(deferredId)) {
+              const lastAssistantIdx = [...restoredMessages].reverse().findIndex((m) => m.role === "assistant");
+              const baseMsg = lastAssistantIdx !== -1 ? restoredMessages[restoredMessages.length - 1 - lastAssistantIdx] : {};
+              restoredMessages.push({
+                ...baseMsg,
+                id: `restored-deferred-${Date.now()}`,
+                role: "assistant",
+                content: `Welcome back! You still have "${deferredAct.title || "a required learning activity"}" pending for this objective. Would you like to continue with ${deferredAct.title || "it"} now? You can start it now or continue it later.`,
+                flowHandled: false,
+                flowAction: "followup_confirm",
+                recommendedActivity: null,
+                followupActivity: deferredAct,
+                personalPracticeCompleted: true,
+              });
+            }
+          }
+        } catch {
+          // Ignore malformed session flow snapshot
+        }
         loadConversation(
           requestedConvId.trim(),
           restoredMessages,
@@ -287,7 +420,73 @@ export default function ChatPage() {
       .catch((err) => {
         console.warn("[chat-reopen] could not load conversation", err);
       });
-    return () => { active = false; };
+    const openActivityModal = async (msg) => {
+    setActivityModalError("");
+    if (msg?.id && !msg?.flowHandled) {
+      setStartedActivityIds((prev) => {
+        const next = new Set(prev);
+        next.add(msg.id);
+        return next;
+      });
+    }
+    setActiveActivityMessage(msg);
+    const baseActivity = resolveModalActivity(msg);
+    const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
+    const objectiveId = msg?.progressObjectiveId
+      || baseActivity?.progress_objective_id
+      || baseActivity?.objective_id
+      || idOf(msg?.learningObjective);
+    const activityId = baseActivity?.progress_item_id || baseActivity?.id;
+    const needsHtmlAsset = (
+      (baseActivity?.activity_mode === "interactive_html" || activityId === "activity_04_01")
+      && !baseActivity?.asset_path
+    );
+    if ((!isActivityDataComplete(baseActivity) || needsHtmlAsset) && skillId && activityId) {
+      try {
+        const skillDetail = await getSkill(skillId);
+        const resolved = resolveContentActivityFromSkill({
+          skillDetail,
+          skillId,
+          objectiveId,
+          activityId,
+        });
+        const matchedItem = resolved || (skillDetail?.objectives || [])
+          .flatMap((obj) => [
+            ...(obj?.items || []),
+            ...(obj?.activities || []),
+            ...(obj?.videos || []),
+            ...(obj?.grounding_practices || []),
+            ...(obj?.reflection ? [obj.reflection] : []),
+          ])
+          .find((item) => item?.item_id === activityId || item?.id === activityId);
+        if (matchedItem) {
+          const safeItem = { ...matchedItem };
+          delete safeItem.best_answer;
+          const enriched = {
+            ...baseActivity,
+            ...safeItem,
+            id: activityId,
+            progress_item_id: baseActivity?.progress_item_id || activityId,
+            progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
+            progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id || objectiveId,
+          };
+          setActiveActivityMessage((current) => (
+            current?.id === msg.id
+              ? {
+                ...current,
+                recommendedActivity: enriched,
+                step: current.step ? { ...current.step, activity: enriched } : current.step,
+              }
+              : current
+          ));
+        }
+      } catch (err) {
+        console.warn("[activity-modal] could not enrich activity from skill content", err);
+      }
+    }
+  };
+
+  return () => { active = false; };
   }, [searchParams, loadConversation, firstName]);
 
   const handleNewChat = () => {
@@ -324,7 +523,73 @@ export default function ChatPage() {
         }
       })
       .catch(() => {});
-    return () => { active = false; };
+    const openActivityModal = async (msg) => {
+    setActivityModalError("");
+    if (msg?.id && !msg?.flowHandled) {
+      setStartedActivityIds((prev) => {
+        const next = new Set(prev);
+        next.add(msg.id);
+        return next;
+      });
+    }
+    setActiveActivityMessage(msg);
+    const baseActivity = resolveModalActivity(msg);
+    const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
+    const objectiveId = msg?.progressObjectiveId
+      || baseActivity?.progress_objective_id
+      || baseActivity?.objective_id
+      || idOf(msg?.learningObjective);
+    const activityId = baseActivity?.progress_item_id || baseActivity?.id;
+    const needsHtmlAsset = (
+      (baseActivity?.activity_mode === "interactive_html" || activityId === "activity_04_01")
+      && !baseActivity?.asset_path
+    );
+    if ((!isActivityDataComplete(baseActivity) || needsHtmlAsset) && skillId && activityId) {
+      try {
+        const skillDetail = await getSkill(skillId);
+        const resolved = resolveContentActivityFromSkill({
+          skillDetail,
+          skillId,
+          objectiveId,
+          activityId,
+        });
+        const matchedItem = resolved || (skillDetail?.objectives || [])
+          .flatMap((obj) => [
+            ...(obj?.items || []),
+            ...(obj?.activities || []),
+            ...(obj?.videos || []),
+            ...(obj?.grounding_practices || []),
+            ...(obj?.reflection ? [obj.reflection] : []),
+          ])
+          .find((item) => item?.item_id === activityId || item?.id === activityId);
+        if (matchedItem) {
+          const safeItem = { ...matchedItem };
+          delete safeItem.best_answer;
+          const enriched = {
+            ...baseActivity,
+            ...safeItem,
+            id: activityId,
+            progress_item_id: baseActivity?.progress_item_id || activityId,
+            progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
+            progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id || objectiveId,
+          };
+          setActiveActivityMessage((current) => (
+            current?.id === msg.id
+              ? {
+                ...current,
+                recommendedActivity: enriched,
+                step: current.step ? { ...current.step, activity: enriched } : current.step,
+              }
+              : current
+          ));
+        }
+      } catch (err) {
+        console.warn("[activity-modal] could not enrich activity from skill content", err);
+      }
+    }
+  };
+
+  return () => { active = false; };
   }, []);
 
   const handleRefreshSafetyStatus = async () => {
@@ -380,6 +645,15 @@ export default function ChatPage() {
       || learningContext.recommendedActivity
       || res.recommendedActivity
       || null;
+    const followupActivity = learningContext.followup_activity
+      || learningContext.followupActivity
+      || res.followupActivity
+      || null;
+    const personalPracticeCompleted = Boolean(
+      learningContext.personal_practice_completed
+      ?? learningContext.personalPracticeCompleted
+      ?? res.personalPracticeCompleted,
+    );
     const progressRecommendation = learningContext.progress_recommendation
       || learningContext.progressRecommendation;
     const steps = Array.isArray(res.steps)
@@ -408,6 +682,8 @@ export default function ChatPage() {
         || learningContext.nextIncompleteObjective,
       progressRecommendation,
       recommendedActivity,
+      followupActivity,
+      personalPracticeCompleted,
       progressItemId: recommendedActivity?.progress_item_id
         ?? res.progressItemId
         ?? null,
@@ -691,6 +967,17 @@ export default function ChatPage() {
       return null;
     }
 
+    if (!assessmentSource) {
+      const activeFollowupConfirm = findActiveFollowupConfirmMessage(messages);
+      if (
+        activeFollowupConfirm
+        && (isPositiveFollowupConfirmation(question) || isPostponeFollowupResponse(question))
+      ) {
+        await handleFlowMessage(question, "followup_confirm", activeFollowupConfirm);
+        return null;
+      }
+    }
+
     requestInFlight.current = true;
     setSuggestedQuestions([]);
     const isQuickCheckSubmission = assessmentSubmissionType === "quick_check";
@@ -852,7 +1139,15 @@ export default function ChatPage() {
             ? options.activityResponse.trim()
             : ""
         );
-    const assessModalReflection = isActivitySubmission && Boolean(modalReflectionText);
+    const sourceActivity = sourceMessage.recommendedActivity
+      || sourceMessage.recommended_activity
+      || sourceMessage.step?.activity
+      || {};
+    const isActualReflectionItem = (
+      String(sourceActivity.type || sourceMessage.progressItemType || "").trim().toLowerCase() === "reflection"
+      && String(sourceActivity.category || "").trim().toLowerCase() !== "grounding_practice"
+    );
+    const assessModalReflection = isActivitySubmission && isActualReflectionItem && Boolean(modalReflectionText);
     let reflectionAssessmentSubmitted = false;
     let reflectionAssessmentInteractionId = null;
     if (assessModalReflection) {
@@ -965,6 +1260,105 @@ export default function ChatPage() {
     }
     if (!isActivitySubmission) addUserMessage(text);
 
+    const skillId = sourceMessage.skill?.id || sourceMessage.skill?.skill_id || sourceMessage.skill?.chapter_id;
+    const recommendedActivity = sourceMessage.recommendedActivity
+      || sourceMessage.recommended_activity
+      || {};
+    const itemId = sourceMessage.progressItemId
+      || recommendedActivity.progress_item_id;
+    const rawItemType = sourceMessage.progressItemType
+      || recommendedActivity.progress_item_type;
+    const itemType = { practice: "activity", assessment: "quiz" }[rawItemType] || rawItemType;
+    const completionObjectiveId = sourceMessage.progressObjectiveId
+      || recommendedActivity.progress_objective_id
+      || recommendedActivity.objective_id
+      || idOf(sourceMessage.learningObjective);
+
+    const flowSteps = sourceMessage.learningSteps || [];
+    const nextIndex = (sourceMessage.flowIndex ?? -1) + 1;
+    const nextStep = flowSteps[nextIndex];
+
+    if (action === "followup_confirm") {
+      const choiceResult = resolveFollowupChoice({
+        sourceMessage,
+        choiceText: text,
+        completedItemIds: completedItemIdsRef.current,
+        recommendedItemIds: recommendedItemIdsRef.current,
+      });
+      if (choiceResult.kind === "followup_activity") {
+        const followup = choiceResult.activity;
+        const followupId = String(followup.progress_item_id || followup.id || followup.item_id || "");
+        if (followupId) recommendedItemIdsRef.current.add(followupId);
+        if (conversationId) {
+          try {
+            sessionStorage.removeItem(`empathy_deferred_activity_${conversationId}`);
+            sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+              flowAction: choiceResult.flowAction,
+              flowIndex: nextIndex,
+              step: choiceResult.step,
+              content: choiceResult.content,
+              recommendedActivity: followup,
+              followupActivity: null,
+              personalPracticeCompleted: true,
+            }));
+          } catch {}
+        }
+        const step4Message = {
+          id: createId(),
+          role: "assistant",
+          content: choiceResult.content,
+          timestamp: ts(),
+          skill: sourceMessage.skill,
+          step: choiceResult.step,
+          flowAction: choiceResult.flowAction,
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: followup,
+          followupActivity: null,
+          personalPracticeCompleted: true,
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+          progressItemId: followup.progress_item_id || followup.id || null,
+          progressObjectiveId: followup.progress_objective_id || followup.objective_id || completionObjectiveId || null,
+          progressItemType: followup.progress_item_type || followup.type || "activity",
+        };
+        addMessage(step4Message);
+        await openActivityModal(step4Message);
+        return true;
+      }
+      if (choiceResult.kind === "deferred") {
+        if (conversationId) {
+          try {
+            sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`);
+            if (choiceResult.activity) {
+              sessionStorage.setItem(`empathy_deferred_activity_${conversationId}`, JSON.stringify({
+                activity: choiceResult.activity,
+                objectiveId: completionObjectiveId || choiceResult.activity?.objective_id || null,
+                deferredAt: Date.now(),
+              }));
+            }
+          } catch {}
+        }
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: choiceResult.content,
+          timestamp: ts(),
+        });
+        return true;
+      }
+      if (conversationId) {
+        try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
+      }
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: choiceResult.content,
+        timestamp: ts(),
+      });
+      return true;
+    }
+
     if (text === "No" && ["learn", "understanding"].includes(action)) {
       addMessage({
         id: createId(),
@@ -990,23 +1384,6 @@ export default function ChatPage() {
       return;
     }
 
-    const skillId = sourceMessage.skill?.id || sourceMessage.skill?.skill_id || sourceMessage.skill?.chapter_id;
-    const recommendedActivity = sourceMessage.recommendedActivity
-      || sourceMessage.recommended_activity
-      || {};
-    const itemId = sourceMessage.progressItemId
-      || recommendedActivity.progress_item_id;
-    const rawItemType = sourceMessage.progressItemType
-      || recommendedActivity.progress_item_type;
-    const itemType = { practice: "activity", assessment: "quiz" }[rawItemType] || rawItemType;
-    const completionObjectiveId = sourceMessage.progressObjectiveId
-      || recommendedActivity.progress_objective_id
-      || recommendedActivity.objective_id
-      || idOf(sourceMessage.learningObjective);
-
-    const flowSteps = sourceMessage.learningSteps || [];
-    const nextIndex = (sourceMessage.flowIndex ?? -1) + 1;
-    const nextStep = flowSteps[nextIndex];
     if (
       action === "complete"
       || isActivitySubmission
@@ -1069,6 +1446,14 @@ export default function ChatPage() {
         ) {
           reflectionPayload.reflection_responses = options.activityReflectionResponses;
         }
+        const isReattemptSubmission = Boolean(
+          options.isReflectionReattempt
+          || options.isPracticeReattempt
+          || sourceMessage.isPracticeReattempt
+        );
+        if (isReattemptSubmission) {
+          reflectionPayload.reattempt = true;
+        }
         const hasReflectionPayload = Object.keys(reflectionPayload).length > 0;
 
         const completionResponse = await completeItem(
@@ -1083,9 +1468,13 @@ export default function ChatPage() {
             completionItem: sourceMessage.step?.activity || recommendedActivity,
             completionEvidencePayload: options.activityDetails
               || options.completionEvidencePayload,
+            ...(isReattemptSubmission ? { reattempt: true } : {}),
           },
         );
         console.info("[chatbot-progress] completion response", completionResponse);
+        if (itemId && !(completionResponse?.reattempt === true && completionResponse?.completed !== true)) {
+          completedItemIdsRef.current.add(String(itemId));
+        }
         if (completionResponse?.safety === true) {
           if (isActivitySubmission) {
             activityCompletionInFlight.current.delete(sourceMessage.id);
@@ -1126,7 +1515,7 @@ export default function ChatPage() {
             addUserMessage(
               options.selectedOption
                 ? text
-                : hasActivityResponse
+                : (isActualReflectionItem && hasActivityResponse)
                   ? `Reflection: ${options.activityResponse.trim()}`
                   : text,
             );
@@ -1137,10 +1526,20 @@ export default function ChatPage() {
         if (reflectionAssessmentSubmitted) {
           pendingReflectionCompletions.current.delete(sourceMessage.id);
         }
+        const postTransition = (action === "activity" || action === "complete" || isActivitySubmission)
+          ? resolvePostActivityTransition({
+              sourceMessage,
+              nextStep,
+              completedItemIds: completedItemIdsRef.current,
+              recommendedItemIds: recommendedItemIdsRef.current,
+            })
+          : null;
         if (
           !completionResponse.objective_completed
           && !sourceMessage.requiredObjectiveItem
           && !nextStep
+          && postTransition?.kind !== "followup_activity"
+          && postTransition?.kind !== "followup_prompt"
         ) {
           const missingItems = completionResponse.missing_completion_items || [];
           const missingActivity = missingItems.find(
@@ -1157,6 +1556,12 @@ export default function ChatPage() {
             role: "assistant",
             content: `"${objectiveTitle}" is not complete yet.${remaining}`,
             timestamp: ts(),
+            progressNotice: {
+              variant: "incomplete_objective",
+              eyebrow: "Objective Progress",
+              title: objectiveTitle,
+              detail: remaining.trim(),
+            },
           });
         }
       } catch (error) {
@@ -1211,6 +1616,125 @@ export default function ChatPage() {
       return;
     }
 
+    if (action === "activity" || action === "complete" || isActivitySubmission) {
+      const transition = resolvePostActivityTransition({
+        sourceMessage,
+        nextStep,
+        completedItemIds: completedItemIdsRef.current,
+        recommendedItemIds: recommendedItemIdsRef.current,
+      });
+      if (transition.kind === "followup_prompt") {
+        const followup = transition.activity;
+        const promptContent = reflectionAssessmentSubmitted
+          ? transition.content
+          : `Thank you for completing "${sourceActivity?.title || "your personal practice"}". ${transition.content}`;
+        if (conversationId) {
+          try {
+            sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+              flowAction: transition.flowAction,
+              flowIndex: nextIndex,
+              step: null,
+              content: promptContent,
+              recommendedActivity: null,
+              followupActivity: followup,
+              personalPracticeCompleted: true,
+            }));
+          } catch {}
+        }
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: promptContent,
+          timestamp: ts(),
+          skill: sourceMessage.skill,
+          flowAction: transition.flowAction,
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: null,
+          followupActivity: followup,
+          personalPracticeCompleted: true,
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+        });
+        return true;
+      }
+      if (transition.kind === "followup_activity") {
+        const followup = transition.activity;
+        const followupId = String(followup.progress_item_id || followup.id || followup.item_id || "");
+        if (followupId) recommendedItemIdsRef.current.add(followupId);
+        if (conversationId) {
+          try {
+            sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+              flowAction: transition.flowAction,
+              flowIndex: nextIndex,
+              step: transition.step,
+              content: transition.content,
+              recommendedActivity: followup,
+              followupActivity: null,
+              personalPracticeCompleted: true,
+            }));
+          } catch {}
+        }
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: transition.content,
+          timestamp: ts(),
+          skill: sourceMessage.skill,
+          step: transition.step,
+          flowAction: transition.flowAction,
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: followup,
+          followupActivity: null,
+          personalPracticeCompleted: true,
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+          progressItemId: followup.progress_item_id || followup.id || null,
+          progressObjectiveId: followup.progress_objective_id || followup.objective_id || completionObjectiveId || null,
+          progressItemType: followup.progress_item_type || followup.type || "activity",
+        });
+        return true;
+      }
+      if (transition.kind === "next_step") {
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: transition.content,
+          timestamp: ts(),
+          skill: sourceMessage.skill,
+          step: transition.step,
+          flowAction: transition.flowAction,
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: sourceMessage.recommendedActivity,
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+          progressItemId: sourceMessage.progressItemId,
+          progressObjectiveId: sourceMessage.progressObjectiveId,
+          progressItemType: sourceMessage.progressItemType,
+        });
+        return true;
+      }
+      if (conversationId) {
+        try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
+      }
+      if (!reflectionAssessmentSubmitted) {
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: transition.content,
+          timestamp: ts(),
+          progressNotice: {
+            variant: "step_complete",
+            eyebrow: "Step Completed",
+            detail: transition.content,
+          },
+        });
+      }
+      return true;
+    }
+
     if (!nextStep) {
       addMessage({
         id: createId(),
@@ -1230,6 +1754,62 @@ export default function ChatPage() {
         : action === "complete"
           ? "practice"
           : undefined;
+    if (nextAction === "activity") {
+      const entry = resolveStep3Entry({
+        sourceMessage,
+        nextStep,
+        completedItemIds: completedItemIdsRef.current,
+        recommendedItemIds: recommendedItemIdsRef.current,
+      });
+      if (entry.kind === "complete") {
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: entry.content,
+          timestamp: ts(),
+        });
+        return true;
+      }
+      const targetActivity = entry.activity || sourceMessage.recommendedActivity;
+      const targetId = String(targetActivity?.progress_item_id || targetActivity?.id || targetActivity?.item_id || "");
+      if (targetId) recommendedItemIdsRef.current.add(targetId);
+      if (conversationId) {
+        try {
+          sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+            flowAction: entry.flowAction,
+            flowIndex: nextIndex,
+            step: entry.step,
+            content: entry.content,
+            recommendedActivity: targetActivity,
+            followupActivity: entry.kind === "followup_activity" ? null : sourceMessage.followupActivity,
+            personalPracticeCompleted: entry.kind === "followup_activity" ? true : sourceMessage.personalPracticeCompleted,
+            isPracticeReattempt: Boolean(entry.isPracticeReattempt),
+          }));
+        } catch {}
+      }
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: entry.content,
+        timestamp: ts(),
+        skill: sourceMessage.skill,
+        step: entry.step,
+        flowAction: entry.flowAction,
+        flowIndex: nextIndex,
+        learningSteps: flowSteps,
+        recommendedActivity: targetActivity,
+        followupActivity: entry.kind === "followup_activity" ? null : sourceMessage.followupActivity,
+        personalPracticeCompleted: entry.kind === "followup_activity" ? true : sourceMessage.personalPracticeCompleted,
+        isPracticeReattempt: Boolean(entry.isPracticeReattempt),
+        learningObjective: sourceMessage.learningObjective,
+        interactionId: sourceMessage.interactionId,
+        progressItemId: targetActivity?.progress_item_id || targetActivity?.id || sourceMessage.progressItemId,
+        progressObjectiveId: targetActivity?.progress_objective_id || targetActivity?.objective_id || sourceMessage.progressObjectiveId,
+        progressItemType: targetActivity?.progress_item_type || targetActivity?.type || sourceMessage.progressItemType,
+      });
+      return true;
+    }
+
     const nextContent = nextAction === "understanding"
       ? "Before we continue, let's check that the explanation is clear."
       : nextAction === "activity"
@@ -1251,6 +1831,8 @@ export default function ChatPage() {
       flowIndex: nextIndex,
       learningSteps: flowSteps,
       recommendedActivity: sourceMessage.recommendedActivity,
+      followupActivity: sourceMessage.followupActivity,
+      personalPracticeCompleted: sourceMessage.personalPracticeCompleted,
       learningObjective: sourceMessage.learningObjective,
       interactionId: sourceMessage.interactionId,
       progressItemId: sourceMessage.progressItemId,
@@ -1258,6 +1840,72 @@ export default function ChatPage() {
       progressItemType: sourceMessage.progressItemType,
     });
     return true;
+  };
+
+  const openActivityModal = async (msg) => {
+    setActivityModalError("");
+    if (msg?.id && !msg?.flowHandled) {
+      setStartedActivityIds((prev) => {
+        const next = new Set(prev);
+        next.add(msg.id);
+        return next;
+      });
+    }
+    setActiveActivityMessage(msg);
+    const baseActivity = resolveModalActivity(msg);
+    const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
+    const objectiveId = msg?.progressObjectiveId
+      || baseActivity?.progress_objective_id
+      || baseActivity?.objective_id
+      || idOf(msg?.learningObjective);
+    const activityId = baseActivity?.progress_item_id || baseActivity?.id;
+    const needsHtmlAsset = (
+      (baseActivity?.activity_mode === "interactive_html" || activityId === "activity_04_01")
+      && !baseActivity?.asset_path
+    );
+    if ((!isActivityDataComplete(baseActivity) || needsHtmlAsset) && skillId && activityId) {
+      try {
+        const skillDetail = await getSkill(skillId);
+        const resolved = resolveContentActivityFromSkill({
+          skillDetail,
+          skillId,
+          objectiveId,
+          activityId,
+        });
+        const matchedItem = resolved || (skillDetail?.objectives || [])
+          .flatMap((obj) => [
+            ...(obj?.items || []),
+            ...(obj?.activities || []),
+            ...(obj?.videos || []),
+            ...(obj?.grounding_practices || []),
+            ...(obj?.reflection ? [obj.reflection] : []),
+          ])
+          .find((item) => item?.item_id === activityId || item?.id === activityId);
+        if (matchedItem) {
+          const safeItem = { ...matchedItem };
+          delete safeItem.best_answer;
+          const enriched = {
+            ...baseActivity,
+            ...safeItem,
+            id: activityId,
+            progress_item_id: baseActivity?.progress_item_id || activityId,
+            progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
+            progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id || objectiveId,
+          };
+          setActiveActivityMessage((current) => (
+            current?.id === msg.id
+              ? {
+                ...current,
+                recommendedActivity: enriched,
+                step: current.step ? { ...current.step, activity: enriched } : current.step,
+              }
+              : current
+          ));
+        }
+      } catch (err) {
+        console.warn("[activity-modal] could not enrich activity from skill content", err);
+      }
+    }
   };
 
   return (
@@ -1333,51 +1981,7 @@ export default function ChatPage() {
             messages={messages}
             isLoading={isLoading}
             onFlowMessage={handleFlowMessage}
-            onOpenActivity={async (msg) => {
-              setActivityModalError("");
-              if (msg?.id && !msg?.flowHandled) {
-                setStartedActivityIds((prev) => {
-                  const next = new Set(prev);
-                  next.add(msg.id);
-                  return next;
-                });
-              }
-              setActiveActivityMessage(msg);
-              const baseActivity = resolveModalActivity(msg);
-              const skillId = msg?.skill?.skill_id || msg?.skill?.id || msg?.skill?.chapter_id;
-              const activityId = baseActivity?.progress_item_id || baseActivity?.id;
-              if (!isActivityDataComplete(baseActivity) && skillId && activityId) {
-                try {
-                  const skillDetail = await getSkill(skillId);
-                  const matchedItem = (skillDetail?.objectives || [])
-                    .flatMap((obj) => obj?.items || [])
-                    .find((item) => item?.item_id === activityId || item?.id === activityId);
-                  if (matchedItem) {
-                    const safeItem = { ...matchedItem };
-                    delete safeItem.best_answer;
-                    const enriched = {
-                      ...baseActivity,
-                      ...safeItem,
-                      id: activityId,
-                      progress_item_id: baseActivity?.progress_item_id || activityId,
-                      progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
-                      progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id,
-                    };
-                    setActiveActivityMessage((current) => (
-                      current?.id === msg.id
-                        ? {
-                          ...current,
-                          recommendedActivity: enriched,
-                          step: current.step ? { ...current.step, activity: enriched } : current.step,
-                        }
-                        : current
-                    ));
-                  }
-                } catch (err) {
-                  console.warn("[activity-modal] could not enrich activity from skill content", err);
-                }
-              }
-            }}
+            onOpenActivity={openActivityModal}
             selectedAnswers={selectedAnswers}
             startedActivityIds={startedActivityIds}
             suggestedQuestions={suggestedQuestions}
@@ -1405,7 +2009,17 @@ export default function ChatPage() {
         submitError={activityModalError}
         onSubmit={async (submissionText, submissionOptions) => {
           if (!activeActivityMessage || activityModalSubmitting) return false;
-          if (activeActivityMessage.flowHandled) return true;
+          const modalActivity = resolveModalActivity(activeActivityMessage);
+          const allowReattempt = Boolean(
+            activeActivityMessage.isPracticeReattempt
+            || submissionOptions?.isPracticeReattempt
+            || submissionOptions?.isReflectionReattempt
+            || modalActivity?.type === "reflection"
+            || modalActivity?.type === "practice"
+            || modalActivity?.category === "grounding_practice"
+            || String(modalActivity?.display_category || "").trim().toLowerCase() === "personal practice"
+          );
+          if (activeActivityMessage.flowHandled && !allowReattempt) return true;
           setActivityModalSubmitting(true);
           setActivityModalError("");
           try {

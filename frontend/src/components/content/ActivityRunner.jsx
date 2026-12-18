@@ -85,28 +85,11 @@ export default function ActivityRunner({
       : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
-  const rawInstructions = activity?.instructions || activity?.content || activity?.description || "";
-  const trimmedQuestion = typeof activity?.question === "string" ? activity.question.trim() : "";
-  const instructions = rawInstructions && rawInstructions.trim() !== trimmedQuestion
-    ? rawInstructions
-    : "";
-  const reflectionSkillTitle = String(activity?.skill_title || activity?.skillTitle || "").trim();
-  const reflectionObjectiveTitle = String(activity?.objective_title || activity?.objectiveTitle || "").trim();
-  const reflectionQuestionsList = (() => {
-    const seen = new Set();
-    const items = [];
-    const pushUnique = (value) => {
-      const text = typeof value === "string" ? value.trim() : "";
-      if (!text || seen.has(text)) return;
-      seen.add(text);
-      items.push(text);
-    };
-    if (trimmedQuestion) pushUnique(trimmedQuestion);
-    if (Array.isArray(activity?.questions)) {
-      activity.questions.forEach(pushUnique);
-    }
-    return items;
-  })();
+  const isPersonalPractice = String(activity?.display_category || "").trim().toLowerCase() === "personal practice"
+    || activity?.type === "practice"
+    || activity?.category === "grounding_practice"
+    || ["guided_practice_steps", "naikan_practice"].includes(rendererType);
+  const instructions = activity?.instructions || activity?.content || activity?.description || activity?.question || "";
   const effectiveCompleted = Boolean(completedFeedback) || (isCompleted && !retryingInReview);
   const rawVideoCheckQuestions = activity?.completion_check?.questions || activity?.questions;
   const videoCheckQuestions = activity?.completion_policy === "video_check"
@@ -170,7 +153,7 @@ export default function ActivityRunner({
   };
 
   const handleEmbeddedComplete = async (_id, _type, details = {}) => {
-    if (isCompleted) {
+    if (isCompleted && !isPersonalPractice) {
       setReviewNotice("Practice reviewed! Your previous completion is already saved.");
       setRetryingInReview(false);
       return true;
@@ -184,12 +167,13 @@ export default function ActivityRunner({
     const action = resolveActivityModalAction({
       text: combinedFreeText,
       actionType: "submit",
-      isCompleted,
+      isCompleted: isCompleted && !isPersonalPractice,
     });
     if (action.route === "chat_interrupt" && onInterruptToChat) {
       await onInterruptToChat(combinedFreeText);
       return false;
     }
+    const isPracticeReattempt = Boolean(isPersonalPractice && (isCompleted || retryingInReview));
     const summaryText = rawReflection
       ? `Completed "${title}" with reflection: ${rawReflection}`
       : `I've completed "${title}".`;
@@ -200,9 +184,17 @@ export default function ActivityRunner({
       activityReflectionText: rawReflection || undefined,
       activityReflectionResponses: rawResponses.length > 0 ? rawResponses : undefined,
       activityDetails: details,
+      ...(isPracticeReattempt ? { isPracticeReattempt: true } : {}),
     });
     if (ok) {
-      setCompletedFeedback(`Great work! You've completed "${title}".`);
+      if (isPracticeReattempt) {
+        setReviewNotice(
+          `Your Personal Practice response for "${title}" has been saved. Existing course progress was preserved.`,
+        );
+        setRetryingInReview(false);
+      } else {
+        setCompletedFeedback(`Great work! You've completed "${title}".`);
+      }
     }
     return Boolean(ok);
   };
@@ -254,16 +246,21 @@ export default function ActivityRunner({
       };
     } else if (rendererType === "reflection_text") {
       const trimmed = reflectionText.trim();
+      const hasPreviousReflection = typeof savedReflection === "string" && savedReflection.trim().length > 0;
       submissionText = trimmed;
       options = {
         activitySubmission: true,
         activityResponse: trimmed,
         activityReflectionText: trimmed,
         activityConfirmation: activityMode === "combined" ? practiceConfirmed : true,
+        ...(isCompleted || hasPreviousReflection ? { isReflectionReattempt: true } : {}),
+        ...(isPersonalPractice && (isCompleted || hasPreviousReflection) ? { isPracticeReattempt: true } : {}),
       };
+    } else if (isPersonalPractice && isCompleted) {
+      options.isPracticeReattempt = true;
     }
 
-    if (isCompleted) {
+    if (isCompleted && rendererType !== "reflection_text" && !isPersonalPractice) {
       setCompletedFeedback(
         rendererType === "scenario_choice" && activity.feedback
           ? getActivityFeedback(activity, selectedOption)
@@ -276,7 +273,7 @@ export default function ActivityRunner({
     const action = resolveActivityModalAction({
       text: rendererType === "reflection_text" ? reflectionText.trim() : submissionText,
       actionType: "submit",
-      isCompleted,
+      isCompleted: isCompleted && rendererType !== "reflection_text" && !isPersonalPractice,
     });
     if (action.route === "chat_interrupt" && onInterruptToChat) {
       await onInterruptToChat(rendererType === "reflection_text" ? reflectionText.trim() : submissionText);
@@ -285,7 +282,17 @@ export default function ActivityRunner({
 
     const ok = await onSubmit?.(submissionText, options);
     if (ok) {
-      if (rendererType === "scenario_choice" && activity.feedback) {
+      if (rendererType === "reflection_text" && options?.isReflectionReattempt) {
+        setCompletedFeedback(
+          "Your new reflection response has been saved. Existing course progress was preserved.",
+        );
+        setRetryingInReview(false);
+      } else if (options?.isPracticeReattempt) {
+        setCompletedFeedback(
+          `Your Personal Practice response for "${title}" has been saved. Existing course progress was preserved.`,
+        );
+        setRetryingInReview(false);
+      } else if (rendererType === "scenario_choice" && activity.feedback) {
         setCompletedFeedback(getActivityFeedback(activity, selectedOption));
       } else {
         onClose?.();
@@ -302,64 +309,8 @@ export default function ActivityRunner({
     };
 
     const htmlActivityId = activity?.item_id || activity?.activity_id || activity?.id || activity?.progress_item_id;
-    const requiresHtmlReflection =
-      activityMode === "reflective"
-      || activityMode === "combined"
-      || activity?.completion_policy === "reflection_receipt";
-    const renderHtmlWithOptionalReflection = (targetId) => (
-      <div className="space-y-4">
-        <Skill8HtmlActivityFrame {...commonProps} activityId={targetId} />
-        {requiresHtmlReflection && (
-          <form
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const trimmed = reflectionText.trim();
-              if (!trimmed) {
-                setValidationError("Please write a short reflection after completing the interactive activity.");
-                return;
-              }
-              setValidationError("");
-              await handleEmbeddedComplete(targetId, "activity", { reflection: trimmed });
-            }}
-            className="space-y-2.5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5"
-          >
-            <label
-              htmlFor={`html-activity-reflection-${targetId}`}
-              className="block text-sm font-medium text-gray-900"
-            >
-              {activity?.reflection_prompt || "After completing the activity above, write a brief reflection on what you noticed."}
-            </label>
-            <textarea
-              id={`html-activity-reflection-${targetId}`}
-              value={reflectionText}
-              onChange={(event) => {
-                setReflectionText(event.target.value);
-                setValidationError("");
-              }}
-              disabled={isSubmitting || commonProps.completed}
-              rows={3}
-              maxLength={1000}
-              placeholder="Write your reflection..."
-              className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm leading-6 text-gray-800 focus:border-indigo-400 focus:outline-none"
-            />
-            {!commonProps.completed && (
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !reflectionText.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                >
-                  {isSubmitting ? "Submitting..." : "Submit Activity"}
-                </button>
-              </div>
-            )}
-          </form>
-        )}
-      </div>
-    );
-
     if (htmlActivityId && SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId)) {
-      return renderHtmlWithOptionalReflection(htmlActivityId);
+      return <Skill8HtmlActivityFrame {...commonProps} activityId={htmlActivityId} />;
     }
 
     switch (rendererType) {
@@ -382,7 +333,7 @@ export default function ActivityRunner({
         return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
       }
       case "interactive_html":
-        return renderHtmlWithOptionalReflection(activityId);
+        return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
       case "scenario_choice":
         return <ScenarioChoiceActivity {...commonProps} />;
       case "interactive_dialogue":
@@ -690,7 +641,7 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {rendererType !== "reflection_text" && activity.question && !activity.scenario && (
+          {activity.question && !activity.scenario && (
             <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
               <p className="text-sm font-medium leading-relaxed text-gray-900">
                 {activity.question}
@@ -698,7 +649,7 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {rendererType !== "reflection_text" && instructions && (
+          {instructions && (
             <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
               {instructions}
             </p>
@@ -807,38 +758,21 @@ export default function ActivityRunner({
 
           {rendererType === "reflection_text" && (
             <div className="space-y-3">
-              {(reflectionSkillTitle || reflectionObjectiveTitle) && (
-                <div className="space-y-1">
-                  {reflectionSkillTitle && (
-                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                      {reflectionSkillTitle}
-                    </p>
-                  )}
-                  {reflectionObjectiveTitle && reflectionObjectiveTitle !== reflectionSkillTitle && (
-                    <h3 className="text-sm font-semibold text-gray-900">
-                      {reflectionObjectiveTitle}
-                    </h3>
-                  )}
-                </div>
-              )}
-              {reflectionQuestionsList.length === 1 && (
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
-                  <p className="text-sm font-medium leading-relaxed text-gray-900">
-                    {reflectionQuestionsList[0]}
-                  </p>
-                </div>
-              )}
-              {reflectionQuestionsList.length > 1 && (
-                <ul className="list-disc pl-5 space-y-1.5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 pl-8 text-sm font-medium leading-relaxed text-gray-900">
-                  {reflectionQuestionsList.map((q, idx) => (
+              {Array.isArray(activity.questions) && activity.questions.length > 0 && (
+                <ul className="list-disc pl-5 space-y-1 text-xs leading-5 text-gray-600">
+                  {activity.questions.map((q, idx) => (
                     <li key={idx}>{q}</li>
                   ))}
                 </ul>
               )}
-              {instructions && !reflectionQuestionsList.includes(instructions.trim()) && (
-                <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
-                  {instructions}
-                </p>
+              {typeof savedReflection === "string" && savedReflection.trim() && (
+                <div
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700"
+                  data-testid="previous-reflection-response"
+                >
+                  <p className="font-semibold text-slate-800">Previous Response</p>
+                  <p className="mt-1 whitespace-pre-wrap">{savedReflection.trim()}</p>
+                </div>
               )}
               <label className="sr-only" htmlFor={`modal-activity-response-${activityId}`}>
                 Your reflection

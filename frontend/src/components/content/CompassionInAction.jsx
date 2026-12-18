@@ -18,12 +18,6 @@ import "./CompassionInAction.css";
 
 export { SKILL8_HTML_ACTIVITY_IDS };
 
-export const SKILL4_HTML_ACTIVITY_IDS = ["activity_04_01", "activity_04_03"];
-export const SKILL4_HTML_ACTIVITY_SRC_BY_ID = {
-  activity_04_01: "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html",
-  activity_04_03: "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html",
-};
-
 export function Skill8HtmlActivityFrame({
   activity,
   activityId: propActivityId,
@@ -43,22 +37,7 @@ export function Skill8HtmlActivityFrame({
     if (!activityId) return undefined;
     const triggerComplete = (evidencePayload) => {
       if (completed || completing || completionRequested.current) return;
-      const interactionType = String(activity?.interaction_type || "").toLowerCase();
-      if (
-        activity?.completion_policy === "reflection_receipt"
-        || interactionType === "reflective"
-        || interactionType === "combined"
-      ) {
-        return;
-      }
-      if (
-        !evidencePayload
-        || typeof evidencePayload !== "object"
-        || Array.isArray(evidencePayload)
-        || (evidencePayload.version !== undefined && typeof evidencePayload.kind !== "string")
-      ) {
-        return;
-      }
+      if (!evidencePayload || typeof evidencePayload !== "object" || Array.isArray(evidencePayload)) return;
       completionRequested.current = true;
       const request = onComplete?.(activityId, "activity", evidencePayload);
       if (request && typeof request.then === "function") {
@@ -75,7 +54,13 @@ export function Skill8HtmlActivityFrame({
         data?.type === "SKILL8_ACTIVITY_COMPLETE" &&
         data?.itemId === activityId
       ) {
-        triggerComplete(data.completionEvidencePayload);
+        const evidence =
+          data.completionEvidencePayload &&
+          typeof data.completionEvidencePayload === "object" &&
+          !Array.isArray(data.completionEvidencePayload)
+            ? data.completionEvidencePayload
+            : { completed: true, source: "html_activity" };
+        triggerComplete(evidence);
       }
     };
     window.addEventListener("message", handleMessage);

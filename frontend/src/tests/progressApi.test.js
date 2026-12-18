@@ -319,3 +319,44 @@ test("drag-and-drop completion preserves canonical placements in the shared enve
     },
   });
 });
+
+test("content_read completion sends reading acknowledgement evidence", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLocalStorage = globalThis.localStorage;
+  let capturedBody;
+  globalThis.localStorage = { getItem: () => null };
+  globalThis.fetch = async (_url, options) => {
+    capturedBody = JSON.parse(options.body);
+    return { ok: true, json: async () => ({ completed: true }) };
+  };
+
+  try {
+    await completeItem(
+      "skill_01",
+      "content_01_01",
+      "text",
+      "skills_page",
+      { acknowledged: true },
+      undefined,
+      {
+        objectiveId: "obj_01_01",
+        completionItem: {
+          item_id: "content_01_01",
+          type: "text",
+          completion_policy: "content_read",
+        },
+        completionEvidencePayload: { acknowledged: true },
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalLocalStorage;
+  }
+
+  assert.deepEqual(capturedBody.completion_evidence, {
+    version: 1,
+    kind: "content_read",
+    payload: { acknowledged: true },
+  });
+});

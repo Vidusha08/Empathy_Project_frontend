@@ -106,6 +106,10 @@ export async function sendMessage(
       ?? responseData.progressRecommendation
       ?? null,
     recommendedActivity,
+    followupActivity: context.followup_activity ?? context.followupActivity ?? null,
+    personalPracticeCompleted: Boolean(
+      context.personal_practice_completed ?? context.personalPracticeCompleted,
+    ),
     progressItemId: recommendedActivity?.progress_item_id ?? null,
     progressObjectiveId: recommendedActivity?.progress_objective_id ?? null,
     progressItemType: recommendedActivity?.progress_item_type ?? null,

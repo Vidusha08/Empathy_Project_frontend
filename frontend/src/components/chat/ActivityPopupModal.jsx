@@ -1,7 +1,12 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Clock, ExternalLink, Play, X } from "lucide-react";
-import { detectActivityRendererType } from "../../utils/embeddedActivityMeta";
+import {
+  detectActivityRendererType,
+  getPersonalPracticeSubtype,
+  getUserFacingActivityType,
+  isPersonalPractice,
+} from "../../utils/embeddedActivityMeta";
 import {
   buildActivityPreviewUrl,
   getActivityId,
@@ -59,19 +64,18 @@ function ActivityPopupModalContent({
     ? activity.title
     : isLoading
       ? "Loading activity..."
-      : rendererType === "reflection_text"
-        ? "Reflection"
-        : "Activity";
+      : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
+  const personalPractice = isPersonalPractice(activity);
+  const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(activity) : "";
   const badge = rendererType === "video"
     ? "Video"
     : rendererType === "quiz"
       ? "Quiz"
-      : activityMode === "reflective"
-        ? "Reflection"
-        : "Try this";
-  const showBadge = badge.toLowerCase() !== title.toLowerCase();
+      : personalPractice
+        ? `Personal Practice · ${practiceSubtype}`
+        : getUserFacingActivityType(activity, activityMode === "reflective" ? "Reflection" : "Try this");
 
   const previewUrl = !isLoading && !loadError && activityId
     ? buildActivityPreviewUrl(activity, { activityId })
@@ -113,11 +117,9 @@ function ActivityPopupModalContent({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                {showBadge && (
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                    {badge}
-                  </span>
-                )}
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                  {badge}
+                </span>
                 {activity?.duration && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
                     <Clock size={11} />

@@ -3,12 +3,17 @@ import { useState } from "react";
 import {
   Check,
   CheckCircle2,
+  Clock,
   Lightbulb,
   Play,
   Sparkles,
   X,
 } from "lucide-react";
-import { getActivityButtonState } from "../../utils/embeddedActivityMeta";
+import {
+  getActivityButtonState,
+  getPersonalPracticeSubtype,
+  isPersonalPractice,
+} from "../../utils/embeddedActivityMeta";
 import {
   getAssessmentPresentation,
   getAssessmentStatusLabel,
@@ -84,8 +89,10 @@ function StepContent({ step, skill }) {
 
   if (step?.type === "activity") {
     const hasTitle = Boolean(step.activity?.title && step.activity.title !== "No activity selected");
-    const sectionTitle = hasTitle ? step.activity.title : "Reflection";
-    const sectionBadge = hasTitle ? "Try this" : "Reflection";
+    const personalPractice = isPersonalPractice(step.activity);
+    const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(step.activity) : "";
+    const sectionTitle = hasTitle ? step.activity.title : (practiceSubtype || "Reflection");
+    const sectionBadge = personalPractice ? "Personal Practice" : (hasTitle ? "Try this" : "Reflection");
 
     return (
       <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
@@ -94,7 +101,14 @@ function StepContent({ step, skill }) {
             <Play size={16} className="text-emerald-600" />
           </div>
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-600">{sectionBadge}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-600">{sectionBadge}</p>
+              {practiceSubtype && (
+                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                  {practiceSubtype}
+                </span>
+              )}
+            </div>
             <h3 className="mt-1 text-sm font-semibold text-gray-900">{sectionTitle}</h3>
           </div>
         </div>
@@ -147,6 +161,7 @@ export default function ChatMessage({
     assessment,
     assessmentStatus,
     duplicateSubmission,
+    progressNotice,
   } = message;
   const isUser = role === "user";
   const visibleFlowAction = flowAction === "practice" && isTrueFalseQuickCheck(step)
@@ -189,8 +204,54 @@ export default function ChatMessage({
         <Sparkles size={15} />
       </div>
       <div className="chat-bubble-ai w-full min-w-0 max-w-[86%] sm:max-w-[74%] rounded-2xl rounded-tl-xs backdrop-blur-md text-gray-800 shadow-sm overflow-hidden">
-        {content && <div className="px-4 pt-4"><p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{content}</p></div>}
+        {content && !progressNotice && !(
+          assessmentPresentation?.detail
+          && content.trim() === assessmentPresentation.detail.trim()
+        ) && (
+          <div className="px-4 pt-4"><p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{content}</p></div>
+        )}
         <div className="px-4 pb-4">
+          {progressNotice && (() => {
+            const isIncomplete = progressNotice.variant === "incomplete_objective";
+            return (
+              <div
+                className={`mt-3 rounded-xl border p-3.5 ${
+                  isIncomplete
+                    ? "border-amber-200/80 bg-amber-50/70"
+                    : "border-emerald-200/80 bg-emerald-50/60"
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white shadow-xs ${
+                      isIncomplete ? "text-amber-600" : "text-emerald-600"
+                    }`}
+                  >
+                    {isIncomplete ? <Clock size={16} /> : <CheckCircle2 size={16} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className={`text-[11px] font-semibold uppercase tracking-wide ${
+                        isIncomplete ? "text-amber-700" : "text-emerald-700"
+                      }`}
+                    >
+                      {progressNotice.eyebrow || (isIncomplete ? "Objective Progress" : "Step Completed")}
+                    </p>
+                    {progressNotice.title && (
+                      <h4 className="mt-0.5 text-sm font-semibold text-gray-900">
+                        {progressNotice.title}
+                      </h4>
+                    )}
+                    <p className="mt-1 text-sm leading-relaxed text-gray-700">
+                      {progressNotice.detail || content}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           {isAssessmentSubmitting && (
             <p className="mt-3 text-xs font-medium text-indigo-600" role="status" aria-live="polite">
               Checking your answer…
@@ -251,6 +312,34 @@ export default function ChatMessage({
               >
                 <X size={14} className="shrink-0" />
                 <span>No</span>
+              </ActionButton>
+            </div>
+          )}
+
+          {visibleFlowAction === "followup_confirm" && (
+            <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Activity continuation choices">
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                isChosen={selectedAnswer === "Yes, let's continue"}
+                hasChosen={hasChosen}
+                variant="yes"
+                ariaLabel="Yes, let's continue"
+                onClick={() => emit("Yes, let's continue")}
+              >
+                <Check size={14} className="shrink-0" />
+                <span>Yes, let&apos;s continue</span>
+              </ActionButton>
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                secondary
+                isChosen={selectedAnswer === "I'll do it later"}
+                hasChosen={hasChosen}
+                variant="no"
+                ariaLabel="I'll do it later"
+                onClick={() => emit("I'll do it later")}
+              >
+                <X size={14} className="shrink-0" />
+                <span>I&apos;ll do it later</span>
               </ActionButton>
             </div>
           )}

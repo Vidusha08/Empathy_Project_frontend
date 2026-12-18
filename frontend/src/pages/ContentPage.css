@@ -1168,3 +1168,30 @@
     flex-direction: column;
   }
 }
+
+.intro-video-section__header {
+  margin-bottom: 14px;
+}
+
+.intro-video-section__description {
+  margin: 6px 0 0;
+  color: var(--progress-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.intro-video-player-wrap {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.intro-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 480px;
+  background: #0f172a;
+  object-fit: contain;
+}

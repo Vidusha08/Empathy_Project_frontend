@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -68,8 +68,7 @@ const REMOVED_IDS = [
   "reflection_03_01", "reflection_03_02", "reflection_03_05",
   "quiz_03_01", "quiz_03_02", "quiz_03_03",
   "content_04_01", "content_04_02", "content_04_03", "content_04_04", "content_04_05", "content_04_06", "content_04_07",
-  "video_04_02", "video_04_03", "video_04_04", "video_04_05", "video_04_06", "video_04_07",
-  "reflection_04_01", "reflection_04_02", "reflection_04_05",
+  "reflection_04_02",
   "content_05_01", "content_05_02", "content_05_03", "content_05_04", "content_05_05",
   "video_05_01", "video_05_02", "video_05_03", "video_05_04", "video_05_05",
   "reflection_05_01", "reflection_05_02", "reflection_05_03", "reflection_05_04",

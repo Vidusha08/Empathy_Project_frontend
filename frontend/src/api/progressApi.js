@@ -94,6 +94,9 @@ const completionEvidencePayload = (policy, item, submission, quizPayload) => {
     if (!answers || typeof answers !== 'object') throw new Error('Quiz answers are required to complete this item.');
     return { answers };
   }
+  if (policy === 'content_read') {
+    return { acknowledged: true };
+  }
   if (policy === 'multiple_choice' || policy === 'video_check' || policy === 'content_check') {
     const answers = policy === 'multiple_choice'
       ? answersFor(item, data)
@@ -130,6 +133,9 @@ const completionEvidencePayload = (policy, item, submission, quizPayload) => {
     if (mode === 'interdependence_meal') return { roles: data.roles || [] };
     if (mode === 'interactive_dialogue') return { selections: data.selections || {} };
     if (mode === 'naikan_practice') return { answers: data.answers || {} };
+    if (mode === 'interactive_html') {
+      return { completed: data.completed ?? true, source: data.source || 'h5p_xapi' };
+    }
     if (Array.isArray(item?.prompts) && item.prompts.length > 0) {
       return { responses: data.responses || {} };
     }
@@ -217,6 +223,12 @@ const completeItem = async (
     ) {
       extra.assessment_interaction_id = reflectionPayload.assessment_interaction_id.trim();
     }
+    if (reflectionPayload.reattempt === true) {
+      extra.reattempt = true;
+    }
+  }
+  if (completionOptions?.reattempt === true) {
+    extra.reattempt = true;
   }
   const body = {
     skill_id: skillKey,

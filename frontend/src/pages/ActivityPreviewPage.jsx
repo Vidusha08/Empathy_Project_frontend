@@ -11,7 +11,10 @@ import {
 } from "../utils/activityPreview";
 import {
   detectActivityRendererType,
+  getPersonalPracticeSubtype,
+  getUserFacingActivityType,
   isActivityDataComplete,
+  isPersonalPractice,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta";
 
@@ -181,19 +184,18 @@ export default function ActivityPreviewPage() {
     ? activity.title
     : isLoading
       ? "Loading activity..."
-      : rendererType === "reflection_text"
-        ? "Reflection"
-        : "Activity Preview";
+      : "Activity Preview";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
+  const personalPractice = isPersonalPractice(activity);
+  const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(activity) : "";
   const badge = rendererType === "video"
     ? "Video"
     : rendererType === "quiz"
       ? "Quiz"
-      : activityMode === "reflective"
-        ? "Reflection"
-        : "Try this";
-  const showBadge = badge.toLowerCase() !== title.toLowerCase();
+      : personalPractice
+        ? `Personal Practice · ${practiceSubtype}`
+        : getUserFacingActivityType(activity, activityMode === "reflective" ? "Reflection" : "Try this");
 
   const handleSubmit = async (_submissionText, submissionOptions = {}) => {
     const targetSkillId = skillId || activity?.skill_id || activity?.chapter_id;
@@ -222,16 +224,7 @@ export default function ActivityPreviewPage() {
         const reflectionText = submissionOptions.activityReflectionText
           || submissionOptions.activityDetails?.reflection
           || (rendererType === "reflection_text" ? submissionOptions.activityResponse : "");
-        const detailResponses =
-          submissionOptions.activityDetails?.responses && typeof submissionOptions.activityDetails.responses === "object"
-            ? Object.values(submissionOptions.activityDetails.responses)
-                .filter((v) => typeof v === "string" && v.trim())
-                .map((v) => v.trim())
-            : [];
-        const reflectionResponses =
-          Array.isArray(submissionOptions.activityReflectionResponses) && submissionOptions.activityReflectionResponses.length > 0
-            ? submissionOptions.activityReflectionResponses
-            : detailResponses;
+        const reflectionResponses = submissionOptions.activityReflectionResponses;
         if ((typeof reflectionText === "string" && reflectionText.trim()) || (Array.isArray(reflectionResponses) && reflectionResponses.length > 0)) {
           reflectionPayload = {
             ...(typeof reflectionText === "string" && reflectionText.trim() ? { reflection_text: reflectionText.trim() } : {}),
@@ -330,11 +323,9 @@ export default function ActivityPreviewPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  {showBadge && (
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                      {badge}
-                    </span>
-                  )}
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                    {badge}
+                  </span>
                   {activity?.duration && (
                     <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
                       <Clock size={11} />

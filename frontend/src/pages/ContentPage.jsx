@@ -21,11 +21,13 @@ import {
   getSkill2PostVideoRecommendations,
 } from "../utils/skill2VideoRecommendations";
 import {
+  getUserFacingActivityType,
   isActivityDataComplete,
   normalizeEmbeddedActivity,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta";
 import { filterContentPageSkill } from "../utils/contentPageFilter";
+import { getIntroductionVideoForSkill } from "../utils/introductionVideos";
 import "./ContentPage.css";
 
 const listOf = (value) => Array.isArray(value) ? value : [];
@@ -172,6 +174,7 @@ const SKILL_6_VIDEO_ID = "video_06_01";
 const SKILL_6_VIDEO_ACTIVITY_ID = "Video-Based_Activity_06_01";
 
 function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOpenActivity, completingId }) {
+  const [expandedConcept, setExpandedConcept] = useState(null);
   const skill = detail?.skill || detail;
   const skillId = idOf(skill) || "skill_08";
   const isSkill08 = skillId === "skill_08";
@@ -179,8 +182,16 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   const isSkill03 = skillId === "skill_03";
   const isSkill01 = skillId === "skill_01";
   const isSkill04 = skillId === "skill_04";
+  const introVideo = getIntroductionVideoForSkill(skillId);
   const objectives = detailList(detail, ["objectives", "learning_objectives"]);
-  const finalQuiz = isSkill01 ? null : (skill?.quiz || skill?.final_quiz || detail?.quiz || detail?.final_quiz);
+  const definitions = detailList(detail, ["definitions", "concept_definitions", "definitionList"]);
+  const rawConcepts = detailList(detail, ["key_concepts", "keyConcepts", "concepts", "learning_concepts", "learningConcepts"]);
+  const concepts = normalizeConcepts(rawConcepts, definitions);
+  const skillExamples = detailList(detail, ["examples"]);
+  const skillInstructions = detailList(detail, ["instructions"]);
+  const skillResources = detailList(detail, ["resources", "reference_materials", "referenceMaterials", "support_materials"]);
+  const skillSummary = typeof (skill?.summary || detail?.summary) === "string" ? (skill?.summary || detail?.summary) : "";
+  const finalQuiz = skill?.quiz || skill?.final_quiz || detail?.quiz || detail?.final_quiz;
   const completedIds = new Set(progress?.completed_item_ids || []);
   const completedObjectiveIds = new Set(progress?.completed_objective_ids || []);
   const savedReflections = progress?.reflections || {};
@@ -258,12 +269,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   const mandatoryItems = objectives.flatMap((obj) => {
     const reqSet = new Set(listOf(obj?.required_items));
     const candidates = [
-      ...listOf(obj?.learning_content).filter(
-        (lc) =>
-          !isSkill04
-          || (Array.isArray(lc?.completion_check?.questions) && lc.completion_check.questions.length > 0)
-          || (Array.isArray(lc?.questions) && lc.questions.length > 0),
-      ),
+      ...listOf(obj?.learning_content),
       ...listOf(obj?.videos).filter((v) => (!isSkill01 && !isSkill04) || Boolean(playableVideoUrlOf(v))),
       ...listOf(obj?.activities).filter((a) => !a?.optional),
       ...(isSkill01 && obj?.reflection ? [obj.reflection] : []),
@@ -324,6 +330,32 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
         )}
       </section>
 
+      {introVideo && (
+        <section className="panel-block intro-video-section" aria-label="Introduction Video">
+          <div className="panel-block__header intro-video-section__header">
+            <div>
+              <span className="objective-card__index">Introduction</span>
+              <h2 style={{ marginTop: "4px" }}>{introVideo.title}</h2>
+              {introVideo.description && (
+                <p className="intro-video-section__description">{introVideo.description}</p>
+              )}
+            </div>
+          </div>
+          <div className="intro-video-player-wrap">
+            <video
+              key={introVideo.src}
+              className="intro-video-player"
+              controls
+              preload="metadata"
+              playsInline
+              src={introVideo.src}
+            >
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        </section>
+      )}
+
       {objectives.map((objective, idx) => {
         const objId = idOf(objective);
         const objDone = completedObjectiveIds.has(objId);
@@ -377,22 +409,12 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
             {learningContent.map((lc, lcIdx) => {
               const lcId = idOf(lc);
               const lcDone = lcId ? completedIds.has(lcId) : false;
-              const hasCompletionQuestions =
-                (Array.isArray(lc?.completion_check?.questions) && lc.completion_check.questions.length > 0)
-                || (Array.isArray(lc?.questions) && lc.questions.length > 0);
-              const lcBadge = lcDone
-                ? "Completed"
-                : !hasCompletionQuestions
-                  ? "Reading"
-                  : (listOf(objective?.required_items).length > 0 && !listOf(objective?.required_items).includes(lcId))
-                    ? "Reading"
-                    : "Required";
               return (
                 <div className="learning-item-card" key={lcId || lcIdx} style={{ marginBottom: "12px" }}>
                   <div className="learning-item-card__top">
                     <span className="learning-item-card__type">Learning Content</span>
                     <span className={`status ${lcDone ? "status--done" : "status--pending"}`}>
-                      {lcBadge}
+                      {lcDone ? "Completed" : (listOf(objective?.required_items).length > 0 && !listOf(objective?.required_items).includes(lcId)) ? "Reading" : "Required"}
                     </span>
                   </div>
                   <h4>{titleOf(lc)}</h4>
@@ -426,9 +448,14 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                     </>
                   )}
                   <div className="learning-item-card__footer">
-                    <span className="status status--done">
-                      {lcDone ? "Read ✓" : hasCompletionQuestions ? "Completion check needed" : "Included in lesson"}
-                    </span>
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={lcDone || completingId === lcId}
+                      onClick={() => onComplete(lcId, "text", { acknowledged: true }, objId)}
+                    >
+                      {lcDone ? "Read ✓" : completingId === lcId ? "Saving..." : "Mark as Read"}
+                    </button>
                   </div>
                 </div>
               );
@@ -439,19 +466,18 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
               const videoId = idOf(video);
               const vDone = videoId ? completedIds.has(videoId) : false;
               const videoUrl = playableVideoUrlOf(video);
-              const videoPlayable = Boolean(videoUrl || isSkill06 || isSkill03);
               return (
                 <div className="learning-item-card" key={videoId || vIdx} style={{ marginBottom: "12px" }}>
                   <div className="learning-item-card__top">
                     <span className="learning-item-card__type">Video</span>
                     <span className={`status ${vDone ? "status--done" : "status--pending"}`}>
-                      {vDone ? "Completed" : videoPlayable ? "Required" : "Coming Soon"}
+                      {vDone ? "Completed" : "Required"}
                     </span>
                   </div>
                   <h4>{titleOf(video)}</h4>
                   <p>{descriptionOf(video)}</p>
                   <div className="learning-item-card__footer">
-                    {videoPlayable ? (
+                    {(videoUrl || isSkill06 || isSkill03) ? (
                       <button
                         type="button"
                         className="mini-button"
@@ -466,7 +492,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                         {vDone ? "Review Video" : videoUrl ? "Watch Video" : "Preview Video"}
                       </button>
                     ) : (
-                      <span className="status status--pending">Video unavailable (Coming Soon)</span>
+                      <span className="status status--pending">Video unavailable</span>
                     )}
                   </div>
                   {(videoId === SKILL_8_VIDEO_ID || videoId === SKILL_6_VIDEO_ID || videoId === SKILL_3_VIDEO_ID || videoId === SKILL_2_VIDEO_ID || videoId === SKILL_2_REEL_VIDEO_ID || videoId === SKILL_1_VIDEO_ID) && (() => {
@@ -516,7 +542,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
               return (
                 <div className="learning-item-card" key={activityId || aIdx} style={{ marginBottom: "12px" }}>
                   <div className="learning-item-card__top">
-                    <span className="learning-item-card__type">{activity.display_category || "Interactive Activity"}</span>
+                    <span className="learning-item-card__type">{getUserFacingActivityType(activity)}</span>
                     <span className={`status ${aDone ? "status--done" : "status--pending"}`}>
                       {aDone ? "Completed" : videoUnlocked ? "Required" : "Locked"}
                     </span>
@@ -557,25 +583,19 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
               const refDone = refId ? completedIds.has(refId) : false;
               const savedText = refId ? savedReflections[refId] : "";
               const reflectionUnlocked = !reflectionItem?.requires_video || completedIds.has(reflectionItem.requires_video);
-              const refCategoryLabel = reflectionItem.display_category || "Reflection";
-              const refTitle = String(reflectionItem?.title || "").trim();
-              const showRefTitle = Boolean(refTitle) && refTitle.toLowerCase() !== refCategoryLabel.toLowerCase();
-              const refQuestionList = !reflectionItem?.question && Array.isArray(reflectionItem?.questions)
-                ? [...new Set(reflectionItem.questions.map((q) => String(q || "").trim()).filter(Boolean))]
-                : [];
               return (
                 <div className="learning-item-card" style={{ marginTop: "12px" }}>
                   <div className="learning-item-card__top">
-                    <span className="learning-item-card__type">{refCategoryLabel}</span>
+                    <span className="learning-item-card__type">{reflectionItem.display_category || "Reflection"}</span>
                     <span className={`status ${refDone ? "status--done" : "status--pending"}`}>
                       {refDone ? "Saved" : reflectionUnlocked ? (isSkill01 ? "Required" : "Optional") : "Locked"}
                     </span>
                   </div>
-                  {showRefTitle && <h4>{refTitle}</h4>}
+                  <h4>{reflectionItem?.title || "Reflection"}</h4>
                   {reflectionItem?.question && <p>{reflectionItem.question}</p>}
-                  {refQuestionList.length > 0 && (
+                  {!reflectionItem?.question && Array.isArray(reflectionItem?.questions) && reflectionItem.questions.length > 0 && (
                     <ul style={{ margin: "6px 0 0", paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                      {refQuestionList.map((q, qIdx) => (
+                      {reflectionItem.questions.map((q, qIdx) => (
                         <li key={qIdx}>{q}</li>
                       ))}
                     </ul>
@@ -594,13 +614,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                           skillId,
                           objectiveId: objId,
                           activityId: refId,
-                          activity: {
-                            ...reflectionItem,
-                            type: "reflection",
-                            objective_id: objId,
-                            skill_title: titleOf(skill),
-                            objective_title: objective?.objective_title || titleOf(objective),
-                          },
+                          activity: { ...reflectionItem, type: "reflection", objective_id: objId },
                           itemType: "reflection",
                           savedReflection: savedText || "",
                         })}
@@ -704,6 +718,65 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
           </section>
         );
       })}
+
+      {/* Key Concepts & Skill Overview */}
+      {!isSkill04 && (concepts.length > 0 || skillSummary || skillExamples.length > 0 || skillInstructions.length > 0 || skillResources.length > 0) && (
+        <section className="panel-block">
+          <div className="panel-block__header">
+            <h2>Key Concepts &amp; Overview</h2>
+          </div>
+          {skillSummary && (
+            <p style={{ marginBottom: "14px", lineHeight: 1.6 }}>{skillSummary}</p>
+          )}
+          {concepts.length > 0 && (
+            <div className="concept-grid" style={{ marginBottom: (skillExamples.length || skillInstructions.length || skillResources.length) ? "16px" : 0 }}>
+              {concepts.map((concept, index) => {
+                const conceptKey = `${titleOf(concept)}-${index}`;
+                const isOpen = expandedConcept === conceptKey;
+                return (
+                  <div className={`concept-card ${isOpen ? "is-expanded" : ""}`} key={keyOf(concept, index, "concept")}>
+                    <button type="button" className="concept-card__trigger" onClick={() => setExpandedConcept(isOpen ? null : conceptKey)}>
+                      <span>{titleOf(concept)}</span>
+                      <ChevronRight size={16} />
+                    </button>
+                    {isOpen && <p>{descriptionOf(concept) || "This key concept explains an important idea in this learning skill."}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {skillExamples.length > 0 && (
+            <div style={{ marginTop: "12px" }}>
+              <h3 style={{ fontSize: "0.98rem", marginBottom: "6px" }}>Examples</h3>
+              <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                {skillExamples.map((ex, i) => (
+                  <li key={i}>{typeof ex === "string" ? ex : titleOf(ex)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {skillInstructions.length > 0 && (
+            <div style={{ marginTop: "12px" }}>
+              <h3 style={{ fontSize: "0.98rem", marginBottom: "6px" }}>How to Practice</h3>
+              <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                {skillInstructions.map((inst, i) => (
+                  <li key={i}>{typeof inst === "string" ? inst : titleOf(inst)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {skillResources.length > 0 && (
+            <div style={{ marginTop: "12px" }}>
+              <h3 style={{ fontSize: "0.98rem", marginBottom: "6px" }}>Resources</h3>
+              <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                {skillResources.map((res, i) => (
+                  <li key={i}>{typeof res === "string" ? res : titleOf(res)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Single Skill Final Quiz */}
       <section className="panel-block">
@@ -962,9 +1035,10 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onC
                       <button
                         type="button"
                         className="mini-button"
-                        disabled
+                        disabled={completed || completingId === videoId}
+                        onClick={() => onComplete(videoId, "text", { acknowledged: true }, video?.objective_id || "")}
                       >
-                        {completed ? "Read ✓" : "Completion check needed"}
+                        {completed ? "Read ✓" : completingId === videoId ? "Saving..." : "Mark as Read"}
                       </button>
                     ) : playableVideoUrlOf(video) ? (
                       <button
@@ -1136,11 +1210,7 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onC
                       skillId,
                       objectiveId: primaryReflectionItem?.objective_id || "",
                       activityId: refId,
-                      activity: {
-                        ...primaryReflectionItem,
-                        type: "reflection",
-                        skill_title: titleOf(skill),
-                      },
+                      activity: { ...primaryReflectionItem, type: "reflection" },
                       itemType: "reflection",
                       savedReflection: savedText || "",
                     })}
@@ -1318,24 +1388,9 @@ const ContentPage = () => {
     }
     try {
       setCompletingId(itemId);
-      const rawResponses =
-        activityPayload && typeof activityPayload === 'object' && activityPayload.responses && typeof activityPayload.responses === 'object'
-          ? Object.values(activityPayload.responses).filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim())
-          : Array.isArray(activityPayload?.reflection_responses)
-            ? activityPayload.reflection_responses.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim())
-            : [];
-      const rawReflectionText =
-        activityPayload && typeof activityPayload === 'object'
-          ? (activityPayload.reflection_text || activityPayload.reflection || '')
-          : '';
       const reflectionPayload =
-        (typeof rawReflectionText === 'string' && rawReflectionText.trim()) || rawResponses.length > 0
-          ? {
-              ...(typeof rawReflectionText === 'string' && rawReflectionText.trim()
-                ? { reflection_text: rawReflectionText.trim() }
-                : {}),
-              ...(rawResponses.length > 0 ? { reflection_responses: rawResponses } : {}),
-            }
+        activityPayload && typeof activityPayload === 'object' && (activityPayload.reflection || activityPayload.reflection_text)
+          ? { reflection_text: activityPayload.reflection_text || activityPayload.reflection }
           : undefined;
       await progressApi.completeItem(
         selectedSkillId,
@@ -1458,9 +1513,34 @@ const ContentPage = () => {
     const currentProgress = progressBySkill[targetSkillId];
     const completedSet = new Set(currentProgress?.completed_item_ids || []);
     const isQuiz = Boolean(submissionOptions.quizSubmission) || modalState.itemType === "quiz";
-    if (!isQuiz && completedSet.has(targetActivityId)) {
+    const isReflection = modalState.itemType === "reflection" || modalState.activity?.type === "reflection";
+    const isPersonalPractice = String(modalState.activity?.display_category || "").trim().toLowerCase() === "personal practice"
+      || modalState.activity?.type === "practice"
+      || modalState.activity?.category === "grounding_practice"
+      || ["guided_practice_steps", "naikan_practice"].includes(modalState.activity?.activity_mode);
+    if (!isQuiz && !isReflection && !isPersonalPractice && completedSet.has(targetActivityId)) {
       return true;
     }
+
+    const hasSavedReflection = Boolean(
+      typeof currentProgress?.reflections?.[targetActivityId] === "string"
+      && currentProgress.reflections[targetActivityId].trim()
+    ) || Boolean(
+      typeof modalState.savedReflection === "string"
+      && modalState.savedReflection.trim()
+    );
+    const hasSavedPractice = Boolean(currentProgress?.practice_responses?.[targetActivityId]);
+    const isReflectionReattempt = isReflection && (
+      Boolean(submissionOptions.isReflectionReattempt)
+      || completedSet.has(targetActivityId)
+      || hasSavedReflection
+    );
+    const isPracticeReattempt = isPersonalPractice && !isReflection && (
+      Boolean(submissionOptions.isPracticeReattempt)
+      || completedSet.has(targetActivityId)
+      || hasSavedPractice
+    );
+    const isReattempt = isReflectionReattempt || isPracticeReattempt;
 
     setModalState((current) => ({ ...current, submitting: true, submitError: "" }));
     setCompletingId(targetActivityId);
@@ -1474,20 +1554,12 @@ const ContentPage = () => {
         const reflectionText = submissionOptions.activityReflectionText
           || submissionOptions.activityDetails?.reflection
           || (modalState.itemType === "reflection" ? submissionOptions.activityResponse : "");
-        const detailResponses =
-          submissionOptions.activityDetails?.responses && typeof submissionOptions.activityDetails.responses === "object"
-            ? Object.values(submissionOptions.activityDetails.responses)
-                .filter((v) => typeof v === "string" && v.trim())
-                .map((v) => v.trim())
-            : [];
-        const reflectionResponses =
-          Array.isArray(submissionOptions.activityReflectionResponses) && submissionOptions.activityReflectionResponses.length > 0
-            ? submissionOptions.activityReflectionResponses
-            : detailResponses;
+        const reflectionResponses = submissionOptions.activityReflectionResponses;
         if ((typeof reflectionText === "string" && reflectionText.trim()) || (Array.isArray(reflectionResponses) && reflectionResponses.length > 0)) {
           reflectionPayload = {
             ...(typeof reflectionText === "string" && reflectionText.trim() ? { reflection_text: reflectionText.trim() } : {}),
             ...(Array.isArray(reflectionResponses) && reflectionResponses.length > 0 ? { reflection_responses: reflectionResponses } : {}),
+            ...(isReattempt ? { reattempt: true } : {}),
           };
         }
       }
@@ -1504,15 +1576,48 @@ const ContentPage = () => {
           completionItem: modalState.activity,
           completionEvidencePayload: submissionOptions.activityDetails
             || submissionOptions.completionEvidencePayload,
+          ...(isReattempt ? { reattempt: true } : {}),
         },
       );
 
-      const [updatedProgress, overall] = await Promise.all([
-        progressApi.getProgress(targetSkillId),
-        progressApi.getOverallProgress().catch(() => null),
-      ]);
-      setProgressBySkill((previous) => ({ ...previous, [targetSkillId]: updatedProgress }));
-      if (overall) setOverallProgress(overall);
+      if (saved?.reattempt === true || isReattempt) {
+        const updatedReflectionText = reflectionPayload?.reflection_text
+          || saved?.reflections?.[targetActivityId]
+          || "";
+        const updatedPracticeResponse = saved?.practice_responses?.[targetActivityId]
+          || submissionOptions.activityDetails
+          || submissionOptions.completionEvidencePayload
+          || null;
+        setProgressBySkill((previous) => {
+          const existing = previous[targetSkillId] || {};
+          return {
+            ...previous,
+            [targetSkillId]: {
+              ...existing,
+              reflections: {
+                ...(existing.reflections || {}),
+                ...(updatedReflectionText ? { [targetActivityId]: updatedReflectionText } : {}),
+              },
+              practice_responses: {
+                ...(existing.practice_responses || {}),
+                ...(updatedPracticeResponse ? { [targetActivityId]: updatedPracticeResponse } : {}),
+              },
+            },
+          };
+        });
+        setModalState((current) => ({
+          ...current,
+          submitting: false,
+          savedReflection: updatedReflectionText || current.savedReflection,
+        }));
+      } else {
+        const [updatedProgress, overall] = await Promise.all([
+          progressApi.getProgress(targetSkillId),
+          progressApi.getOverallProgress().catch(() => null),
+        ]);
+        setProgressBySkill((previous) => ({ ...previous, [targetSkillId]: updatedProgress }));
+        if (overall) setOverallProgress(overall);
+      }
 
       if (
         targetActivityId === SKILL_8_VIDEO_ID ||
