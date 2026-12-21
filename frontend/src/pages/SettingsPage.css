@@ -6,7 +6,7 @@
   box-sizing: border-box;
   padding: clamp(24px, 4vw, 48px);
   color: var(--settings-ink);
-  font-family: inherit;
+  font-family: var(--font-ui);
 }
 
 .settings-page,
@@ -28,8 +28,8 @@
 .settings-page__eyebrow {
   margin: 0 0 6px;
   color: var(--settings-accent);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -37,14 +37,15 @@
 .settings-page__header h1 {
   margin: 0 0 8px;
   color: inherit;
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: var(--text-page-title);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .settings-page__header > p:last-child {
   color: var(--settings-muted);
-  font-size: 15px;
+  font-size: var(--text-subtitle);
 }
 
 .settings-card {
@@ -81,13 +82,13 @@
 .settings-card__heading h2 {
   margin: 0 0 4px;
   color: inherit;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--text-section-title);
+  font-weight: 700;
 }
 
 .settings-card__heading p {
   color: var(--settings-muted);
-  font-size: 13px;
+  font-size: var(--text-body);
   margin: 0;
 }
 
@@ -198,10 +199,10 @@
 
 .settings-theme-card__name {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-card-title);
   font-weight: 700;
   color: var(--settings-ink);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .settings-theme-card__meta {

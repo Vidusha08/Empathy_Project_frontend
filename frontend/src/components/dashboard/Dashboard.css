@@ -7,6 +7,24 @@
   --dashboard-soft: var(--app-surface-soft, #faf7f1);
   color: var(--dashboard-ink);
   background: transparent !important;
+  font-family: var(--font-ui);
+}
+
+.student-dashboard__header h1 {
+  font-size: var(--text-page-title);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.student-dashboard__header > div > p {
+  font-size: var(--text-subtitle);
+}
+
+.student-dashboard .dashboard-chart h3,
+.student-dashboard .dashboard-action h3 {
+  font-size: var(--text-card-title);
+  font-weight: 700;
 }
 
 .dashboard-header,
@@ -28,8 +46,8 @@
 .dashboard-eyebrow {
   margin-bottom: 5px;
   color: var(--app-accent, #4f46e5);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -37,7 +55,7 @@
 .dashboard-subtitle {
   margin-top: 5px;
   color: var(--dashboard-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-subtitle);
 }
 
 .dashboard-card {

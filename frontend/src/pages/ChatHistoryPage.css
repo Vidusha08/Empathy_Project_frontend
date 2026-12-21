@@ -3,7 +3,7 @@
   padding: 2.5rem clamp(1.25rem, 4vw, 4rem) 4rem;
   background: transparent;
   color: #1f2937;
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
 }
 
 .history-page,
@@ -23,14 +23,15 @@
 .history-heading h1 {
   margin: 0.55rem 0 0.4rem;
   color: var(--app-text, #172554);
-  font-size: clamp(1.8rem, 3vw, 2.5rem);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+  font-size: var(--text-page-title);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .history-heading p {
   color: var(--app-text-muted, #64748b);
-  font-size: 0.95rem;
+  font-size: var(--text-subtitle);
 }
 
 .history-kicker {
@@ -38,7 +39,7 @@
   align-items: center;
   gap: 0.4rem;
   color: var(--app-accent, #4f46e5);
-  font-size: 0.75rem;
+  font-size: var(--text-eyebrow);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -47,7 +48,7 @@
 .history-count,
 .history-date span {
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -81,7 +82,7 @@
 .history-date h2 {
   margin: 0;
   color: #334155;
-  font-size: 0.92rem;
+  font-size: var(--text-card-title);
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -151,7 +152,7 @@
 .history-question__content strong {
   overflow: hidden;
   color: var(--app-text, #1e293b);
-  font-size: 0.94rem;
+  font-size: var(--text-card-title);
   font-weight: 650;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -160,7 +161,7 @@
 
 .history-question__content small {
   color: var(--app-text-muted, #94a3b8);
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .history-question__chevron {
@@ -199,7 +200,7 @@
 .history-response p {
   margin: 0;
   color: var(--app-text, #475569);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   line-height: 1.65;
   white-space: pre-wrap;
 }
