@@ -19,6 +19,7 @@ class AmbientSoundManager {
     this.fadeTimer = null;
     this.listeners = new Set();
     this.isAutoplayBlocked = false;
+    this.activeVideoSources = new Set();
   }
 
   subscribe(listener) {
@@ -34,6 +35,7 @@ class AmbientSoundManager {
           isPlaying: Boolean(this.currentAudio && !this.currentAudio.paused),
           themeId: this.currentThemeId,
           isAutoplayBlocked: this.isAutoplayBlocked,
+          isSuspendedForVideo: this.activeVideoSources.size > 0,
         });
       } catch (e) {
         console.error("AmbientSoundManager listener error:", e);
@@ -57,6 +59,31 @@ class AmbientSoundManager {
     this.setMuted(!this.muted);
   }
 
+  suspendForVideo(sourceId = "video") {
+    this.activeVideoSources.add(sourceId);
+    if (this.currentAudio) {
+      this.stop();
+    } else {
+      this.notify();
+    }
+  }
+
+  resumeAfterVideo(sourceId = "video") {
+    if (!this.activeVideoSources.delete(sourceId)) {
+      return;
+    }
+    if (
+      this.activeVideoSources.size === 0 &&
+      !this.muted &&
+      this.currentThemeId &&
+      this.currentAudioSrc
+    ) {
+      this.play(this.currentThemeId, this.currentAudioSrc);
+    } else {
+      this.notify();
+    }
+  }
+
   setVolume(vol) {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.currentAudio && !this.muted) {
@@ -73,7 +100,7 @@ class AmbientSoundManager {
       return;
     }
 
-    if (this.muted && !force) {
+    if ((this.muted || this.activeVideoSources.size > 0) && !force) {
       this.notify();
       return;
     }
@@ -109,6 +136,10 @@ class AmbientSoundManager {
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
+            if (this.currentAudio !== newAudio) {
+              newAudio.pause();
+              return;
+            }
             this.isAutoplayBlocked = false;
             this.fadeIn(newAudio);
             this.notify();
