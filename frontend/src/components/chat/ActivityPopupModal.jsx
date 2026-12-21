@@ -193,7 +193,11 @@ function ActivityPopupModalContent({
           </div>
         </div>
 
-        <div className="activity-popup-modal__body flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5 space-y-4">
+        <div
+          className={`activity-popup-modal__body flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-4 ${
+            rendererType === "video" ? "px-4 py-4 sm:px-6 sm:py-5" : "p-0"
+          }`}
+        >
           <ActivityRunner
             activity={activity}
             isLoading={isLoading}
