@@ -53,7 +53,7 @@ test("Skill 04 has the 7 preserved module objectives and final quiz_04_final", (
   }
 });
 
-test("Skill 04 has 0 videos, 10 activities, 4 reflections, 3 grounding practices, and no duplicate IDs", () => {
+test("Skill 04 has 0 videos, 8 activities, 4 reflections, 3 grounding practices, and no duplicate IDs", () => {
   const skill4 = loadSkill4();
   const seenIds = new Set();
   const activityIds = [];
@@ -71,9 +71,10 @@ test("Skill 04 has 0 videos, 10 activities, 4 reflections, 3 grounding practices
     assert.equal(grounding.length, expectedGrounding, `${obj.objective_id} grounding count mismatch`);
     for (const gp of grounding) {
       assert.equal(gp.optional, true);
-      assert.ok(gp.steps.length >= 3);
+      assert.equal(gp.rendering_method, "html");
+      assert.match(String(gp.content_path || ""), /^\/activities\/skill_04\/grounding_04_.*\.html$/);
       groundingTitles.push(gp.title);
-      assert.notEqual(detectActivityRendererType(gp), "unsupported");
+      assert.equal(detectActivityRendererType(gp), "interactive_html");
       assert.equal(isActivityDataComplete(gp), true);
     }
 
@@ -104,7 +105,7 @@ test("Skill 04 has 0 videos, 10 activities, 4 reflections, 3 grounding practices
     }
   }
 
-  assert.equal(activityIds.length, 10);
+  assert.equal(activityIds.length, 8);
   assert.equal(groundingTitles.length, 3);
   assert.equal(reflectionIds.length, 4);
 
@@ -122,7 +123,7 @@ test("Skill 04 has 0 videos, 10 activities, 4 reflections, 3 grounding practices
   });
   assert.equal(resolvedCheckin.display_category, "Multiple Choice Activity");
   assert.equal(resolvedCheckin.activity_mode, "multiple_choice");
-  assert.equal(detectActivityRendererType(resolvedCheckin), "scenario_choice");
+  assert.equal(detectActivityRendererType(resolvedCheckin), "interactive_html");
   assert.equal(isActivityDataComplete(resolvedCheckin), true);
 
   // Verify dynamic resolution for modal opening
@@ -133,16 +134,16 @@ test("Skill 04 has 0 videos, 10 activities, 4 reflections, 3 grounding practices
     activityId: "activity_04_02_spot_thinking_trap",
   });
   assert.equal(resolved.item_id, "activity_04_02_spot_thinking_trap");
-  assert.equal(detectActivityRendererType(resolved), "multi_bucket_drag_drop");
+  assert.equal(detectActivityRendererType(resolved), "interactive_html");
 
-  // Verify ContentPage.jsx uses onComplete (not undefined markComplete) for Mark as Read
+  // Verify ContentPage.jsx opens learning content in the popup modal (not undefined markComplete)
   // and hides Key Concepts & Overview for Skill 04
   const contentPageSrc = fs.readFileSync(
     path.resolve(__dirname, "../pages/ContentPage.jsx"),
     "utf8",
   );
   assert.doesNotMatch(contentPageSrc, /onClick=\{\(\) => markComplete\(/);
-  assert.match(contentPageSrc, /onClick=\{\(\) => onComplete\(lcId, "text", \{ acknowledged: true \}, objId\)\}/);
+  assert.match(contentPageSrc, /onOpenActivity\(\{\s*skillId,\s*objectiveId:\s*objId,\s*activityId:\s*lcId,/);
   assert.match(contentPageSrc, /\{!isSkill04 && \(concepts\.length > 0/);
 });
 
@@ -201,17 +202,17 @@ test("Skill 04 six activities have user-facing activity types matching their int
     assert.equal(act.activity_type, spec.activityType);
     assert.equal(act.display_category, spec.activityType);
     assert.equal(getUserFacingActivityType(act), spec.activityType);
-    assert.equal(detectActivityRendererType(act), spec.renderer);
+    assert.equal(detectActivityRendererType(act), "interactive_html");
     assert.equal(isActivityDataComplete(act), true);
   }
 
   const htmlAct = byId.get("activity_04_03");
-  assert.equal(htmlAct.asset_path, "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html");
-  const htmlFile = path.resolve(__dirname, "../../public/Lumi/skill_04/Skill 04 - Activity 02.html");
+  assert.equal(htmlAct.content_path, "/activities/skill_04/activity_04_03.html");
+  const htmlFile = path.resolve(__dirname, "../../public/activities/skill_04/activity_04_03.html");
   assert.equal(fs.existsSync(htmlFile), true);
 
   const aspirationAct = byId.get("activity_04_04_aspiration_or_expectation");
-  assert.deepEqual(aspirationAct.buckets, ["Healthy Aspiration", "Rigid Expectation"]);
+  assert.equal(aspirationAct.content_path, "/activities/skill_04/activity_04_04_aspiration_or_expectation.html");
 
   // Ensure internal mode names are never returned as user-facing labels even if activity_type is absent
   assert.equal(getUserFacingActivityType({ activity_mode: "multi_bucket_drag_drop" }), "Drag and Drop Activity");

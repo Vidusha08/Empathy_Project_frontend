@@ -9,7 +9,8 @@ import {
   playableVideoUrlOf,
 } from "../../utils/embeddedActivityMeta";
 import { resolveActivityModalAction } from "../../utils/activitySafety";
-import { getActivityId, SKILL8_HTML_ACTIVITY_IDS } from "../../utils/activityPreview";
+import { getActivityId, resolveHtmlActivityUrl, SKILL8_HTML_ACTIVITY_IDS } from "../../utils/activityPreview";
+import { buildLearningContentBlocks, resolvePdfImageUrl } from "../../utils/learningContentImages";
 import {
   BodyMapSensationActivity,
   GuidedPracticeStepsActivity,
@@ -55,6 +56,7 @@ export default function ActivityRunner({
   const [quizAnswers, setQuizAnswers] = useState({});
   const [videoAnswers, setVideoAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
+  const [failedImages, setFailedImages] = useState({});
 
   const activityId = getActivityId(activity);
   const rendererType = detectActivityRendererType(activity);
@@ -256,6 +258,13 @@ export default function ActivityRunner({
         ...(isCompleted || hasPreviousReflection ? { isReflectionReattempt: true } : {}),
         ...(isPersonalPractice && (isCompleted || hasPreviousReflection) ? { isPracticeReattempt: true } : {}),
       };
+    } else if (rendererType === "learning_content") {
+      submissionText = `Completed reading "${title}".`;
+      options = {
+        activitySubmission: true,
+        activityConfirmation: true,
+        completionEvidencePayload: { acknowledged: true },
+      };
     } else if (isPersonalPractice && isCompleted) {
       options.isPracticeReattempt = true;
     }
@@ -309,7 +318,14 @@ export default function ActivityRunner({
     };
 
     const htmlActivityId = activity?.item_id || activity?.activity_id || activity?.id || activity?.progress_item_id;
-    if (htmlActivityId && SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId)) {
+    const htmlActivityUrl = htmlActivityId ? resolveHtmlActivityUrl(activity, htmlActivityId) : "";
+    if (
+      htmlActivityId
+      && (SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId) || htmlActivityUrl)
+      && rendererType !== "video"
+      && rendererType !== "quiz"
+      && rendererType !== "reflection_text"
+    ) {
       return <Skill8HtmlActivityFrame {...commonProps} activityId={htmlActivityId} />;
     }
 
@@ -649,10 +665,97 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {instructions && (
+          {instructions && rendererType !== "learning_content" && (
             <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
               {instructions}
             </p>
+          )}
+
+          {rendererType === "learning_content" && (
+            <div className="learning-content-modal space-y-4">
+              {activity.category && (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-200/80">
+                  {activity.category}
+                </span>
+              )}
+              {Array.isArray(activity.sections) && activity.sections.length > 0 ? (
+                <div className="space-y-3">
+                  {activity.sections.map((sec, sIdx) => (
+                    <section
+                      key={sIdx}
+                      className="learning-content-modal__section rounded-xl border border-gray-100 bg-gray-50/70 p-4 space-y-1.5"
+                    >
+                      {sec.heading && (
+                        <h3 className="text-sm font-semibold text-gray-900">
+                          {sec.heading}
+                        </h3>
+                      )}
+                      {sec.content && (
+                        <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                          {sec.content}
+                        </p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {buildLearningContentBlocks(activity).map((block) => (
+                    block.type === "paragraph" ? (
+                      <p key={block.key} className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                        {block.text}
+                      </p>
+                    ) : (
+                      <div
+                        key={block.key}
+                        className={`learning-content-figures ${
+                          block.images.length > 1 ? "learning-content-figures--multi" : ""
+                        }`}
+                      >
+                        {block.images.map((img, imgIdx) => {
+                          const imgKey = `${block.key}-${img.imageId || imgIdx}`;
+                          const src = resolvePdfImageUrl(img.imageUrl);
+                          const hasFailed = !src || Boolean(failedImages[imgKey]);
+                          return (
+                            <figure key={imgKey} className="learning-content-figure">
+                              {hasFailed ? (
+                                <div className="learning-content-figure__fallback" role="img" aria-label={img.alt || img.caption || "Diagram unavailable"}>
+                                  <span>{img.alt || img.caption || "Illustration currently unavailable."}</span>
+                                </div>
+                              ) : (
+                                <img
+                                  src={src}
+                                  alt={img.alt || img.caption || title}
+                                  loading="lazy"
+                                  className="learning-content-figure__img"
+                                  onError={() => {
+                                    setFailedImages((prev) => ({ ...prev, [imgKey]: true }));
+                                  }}
+                                />
+                              )}
+                              {img.caption && (
+                                <figcaption className="learning-content-figure__caption">
+                                  {img.caption}
+                                </figcaption>
+                              )}
+                            </figure>
+                          );
+                        })}
+                      </div>
+                    )
+                  ))}
+                  {Array.isArray(activity.stages) && activity.stages.length > 0 && (
+                    <ol className="list-decimal pl-5 space-y-2 text-sm leading-6 text-gray-700">
+                      {activity.stages.map((stage, stIdx) => (
+                        <li key={stIdx}>
+                          <strong className="text-gray-900">{stage.name}:</strong> {stage.description}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )}
+            </div>
           )}
 
           {rendererType === "scenario_choice" && (
@@ -829,7 +932,7 @@ export default function ActivityRunner({
           <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
             {effectiveCompleted ? (
               <>
-                {isCompleted && (
+                {isCompleted && rendererType !== "learning_content" && (
                   <button
                     type="button"
                     onClick={() => {
@@ -884,7 +987,11 @@ export default function ActivityRunner({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
                 >
                   <Check size={14} />
-                  {isSubmitting ? "Saving..." : "Submit Activity"}
+                  {isSubmitting
+                    ? "Saving..."
+                    : rendererType === "learning_content"
+                      ? "Mark as Read"
+                      : "Submit Activity"}
                 </button>
               </>
             )}

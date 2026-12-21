@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classify Hyper-Arousal, Hypo-Arousal, and Balanced States — Empathy Learning</title>
+  <link rel="stylesheet" href="../shared/activity-base.css" />
+</head>
+<body>
+  <div id="activity-root"></div>
+  <script>
+    window.ACTIVITY_CONFIG = {
+  "item_id": "activity_01_04_dysregulation_sort",
+  "type": "activity",
+  "display_category": "Interactive Activity",
+  "activity_mode": "multi_bucket_drag_drop",
+  "title": "Classify Hyper-Arousal, Hypo-Arousal, and Balanced States",
+  "duration": "5 minutes",
+  "instructions": "Drag each situation or bodily signal into Hyper-arousal (Stuck on High), Resilient Zone (Balanced), or Hypo-arousal (Stuck on Low).",
+  "buckets": [
+    "Hyper-arousal (Stuck on High)",
+    "Resilient Zone (Balanced)",
+    "Hypo-arousal (Stuck on Low)"
+  ],
+  "items": [
+    {
+      "id": "dys_1",
+      "text": "Racing pulse, tight chest, and snapping at motorists in traffic",
+      "correct_bucket": "Hyper-arousal (Stuck on High)"
+    },
+    {
+      "id": "dys_2",
+      "text": "Feeling constantly on edge and unable to relax before an exam",
+      "correct_bucket": "Hyper-arousal (Stuck on High)"
+    },
+    {
+      "id": "dys_3",
+      "text": "Feeling numb, disconnected, and drained of all motivation",
+      "correct_bucket": "Hypo-arousal (Stuck on Low)"
+    },
+    {
+      "id": "dys_4",
+      "text": "Feeling tired, flat, and shut down after overwhelming stress",
+      "correct_bucket": "Hypo-arousal (Stuck on Low)"
+    },
+    {
+      "id": "dys_5",
+      "text": "Feeling nervous before a talk yet staying focused and steady",
+      "correct_bucket": "Resilient Zone (Balanced)"
+    }
+  ],
+  "category": "activity",
+  "skill_id": "skill_01",
+  "objective_id": "obj_01_04"
+};
+  </script>
+  <script src="../shared/activity-engine.js"></script>
+</body>
+</html>

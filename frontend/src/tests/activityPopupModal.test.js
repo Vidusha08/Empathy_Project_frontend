@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canSubmitActivityModal,
@@ -248,7 +248,7 @@ test("closing the activity modal does not complete the activity", () => {
   assert.equal(state.completeItemCalls.length, 0);
 });
 
-test("successful activity submission records completion once without a True/False Quick Check", async () => {
+test("successful activity submission records completion once and keeps True/False Quick Check active", async () => {
   const { state, openModal, closeModal, submitActivity, answerQuickCheck } = createActivityModalHarness({
     completeItemFn: async () => ({ ok: true }),
   });
@@ -274,10 +274,9 @@ test("successful activity submission records completion once without a True/Fals
 
   closeModal();
 
-  // The retired True/False step is not an active learning-flow prompt.
   await answerQuickCheck("True");
-  assert.deepEqual(state.assessmentCalls, []);
-  assert.equal(findActiveQuickCheckMessage(state.messages), null);
+  assert.deepEqual(state.assessmentCalls, ["True"]);
+  assert.equal(findActiveQuickCheckMessage(state.messages)?.id, "qc-retry-4");
 });
 
 test("activity-modal reflection is assessed before validated item completion", async () => {

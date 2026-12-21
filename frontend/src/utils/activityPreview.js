@@ -1,3 +1,5 @@
+import { GENERATED_ACTIVITY_HTML_PATHS } from "./generatedActivityHtmlMap.js";
+
 export const SKILL8_HTML_ACTIVITY_IDS = new Set([
   "Video-Based_Activity_02_01",
   "activity_03_03",
@@ -44,11 +46,17 @@ export function resolveHtmlActivityUrl(activity, explicitActivityId = "") {
   const activityId = explicitActivityId || getActivityId(activity);
   if (!activityId) return "";
 
+  if (GENERATED_ACTIVITY_HTML_PATHS[activityId]) {
+    return GENERATED_ACTIVITY_HTML_PATHS[activityId];
+  }
+
   if (HTML_ACTIVITY_SRC_BY_ID[activityId]) {
     return HTML_ACTIVITY_SRC_BY_ID[activityId];
   }
 
-  const assetPath = typeof activity?.asset_path === "string" ? activity.asset_path.trim() : "";
+  const assetPath = typeof (activity?.asset_path || activity?.content_path) === "string"
+    ? (activity.asset_path || activity.content_path).trim()
+    : "";
   if (assetPath && /\.html(?:[?#].*)?$/i.test(assetPath)) {
     return assetPath.startsWith("/") || /^https?:\/\//i.test(assetPath)
       ? assetPath
@@ -79,7 +87,7 @@ export function buildActivityPreviewUrl(activity, options = {}) {
   const objectiveId = options.objectiveId || activity?.objective_id || "";
   if (objectiveId) params.set("objectiveId", objectiveId);
 
-  const itemType = options.itemType || activity?.type || activity?.item_type || "";
+  const itemType = options.itemType || activity?.type || activity?.item_type || activity?.activity_type || "";
   if (itemType) params.set("itemType", itemType);
 
   const htmlUrl = resolveHtmlActivityUrl(activity, activityId);

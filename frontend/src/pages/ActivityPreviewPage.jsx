@@ -268,7 +268,7 @@ export default function ActivityPreviewPage() {
 
       if (isQuiz) {
         const questionsCount = Array.isArray(activity?.questions) ? activity.questions.length : 0;
-        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 80;
+        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 90;
         return {
           ok: true,
           quizResult: {

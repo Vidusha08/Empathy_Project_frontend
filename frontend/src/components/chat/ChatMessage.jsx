@@ -17,8 +17,8 @@ import {
 import {
   getAssessmentPresentation,
   getAssessmentStatusLabel,
-  isTrueFalseQuickCheck,
 } from "../../utils/quickCheck";
+import { normalizeSuggestedQuestions } from "../../utils/suggestedQuestions";
 
 function ActionButton({
   children,
@@ -120,7 +120,6 @@ function StepContent({ step, skill }) {
   }
 
   if (step?.type === "question" || step?.type === "practice_check") {
-    if (isTrueFalseQuickCheck(step)) return null;
     const answerMatch = step.question?.match(/\bAnswer:\s*(true|false)\b/i);
     const question = answerMatch ? step.question.slice(0, answerMatch.index).trim() : step.question;
 
@@ -147,6 +146,7 @@ export default function ChatMessage({
   onOpenActivity,
   selectedAnswers,
   startedActivityIds,
+  onSuggestedQuestionSelect,
 }) {
   const [activityResponse, setActivityResponse] = useState("");
   const [activityConfirmed, setActivityConfirmed] = useState(false);
@@ -164,9 +164,7 @@ export default function ChatMessage({
     progressNotice,
   } = message;
   const isUser = role === "user";
-  const visibleFlowAction = flowAction === "practice" && isTrueFalseQuickCheck(step)
-    ? undefined
-    : flowAction;
+  const visibleFlowAction = flowAction;
   const selectedAnswer = selectedAnswers?.[message.id];
   const hasChosen = Boolean(selectedAnswer);
   const assessmentPresentation = getAssessmentPresentation(assessment, duplicateSubmission);
@@ -437,11 +435,50 @@ export default function ChatMessage({
             <ActionButton disabled={flowHandled || isLoading} onClick={() => emit("I've completed it.")}><CheckCircle2 size={14} />I&apos;ve completed it</ActionButton>
           )}
 
-          {visibleFlowAction === "objective" && (
-            <ActionButton disabled={flowHandled || isLoading} onClick={() => emit("Explore next objective")}>
-              <Sparkles size={14} />Explore next objective
-            </ActionButton>
-          )}
+          {visibleFlowAction === "objective" && (() => {
+            const nextObjectiveTitle = message.nextObjective?.title
+              || message.nextObjective?.objective_title
+              || message.nextObjective?.name;
+            const previewQuestions = normalizeSuggestedQuestions(message.previewQuestions, 4);
+            return (
+              <section
+                className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5"
+                aria-label="Up next"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">Up Next</p>
+                {nextObjectiveTitle && (
+                  <h4 className="mt-0.5 text-sm font-semibold text-gray-900">{nextObjectiveTitle}</h4>
+                )}
+                {skill?.title && <p className="mt-0.5 text-xs text-gray-500">{skill.title}</p>}
+                {previewQuestions.length > 0 && (
+                  <div className="mt-3">
+                    <p className="suggested-questions-title mb-2 flex items-center gap-1.5 text-xs font-semibold">
+                      <Sparkles size={14} aria-hidden="true" />
+                      Suggested questions
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {previewQuestions.map((question) => (
+                        <button
+                          key={question}
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => onSuggestedQuestionSelect?.(question)}
+                          className="chat-suggested-question-btn w-full max-w-full whitespace-normal break-words rounded-lg border px-3 py-2 text-left text-sm leading-5 transition-all hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--app-accent)]"
+                        >
+                          {question}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="mt-3">
+                  <ActionButton disabled={flowHandled || isLoading} onClick={() => emit("Explore next objective")}>
+                    <Sparkles size={14} />{flowHandled ? "Objective started" : "Explore next objective"}
+                  </ActionButton>
+                </div>
+              </section>
+            );
+          })()}
 
           {visibleFlowAction === "practice" && (
             isMultipleChoiceQuestion ? (

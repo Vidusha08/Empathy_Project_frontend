@@ -45,6 +45,7 @@ export default function ChatWindow({
           onOpenActivity={onOpenActivity}
           selectedAnswers={selectedAnswers}
           startedActivityIds={startedActivityIds}
+          onSuggestedQuestionSelect={onSuggestedQuestionSelect}
         />
       ))}
 

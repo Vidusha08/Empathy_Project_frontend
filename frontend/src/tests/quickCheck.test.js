@@ -103,16 +103,16 @@ function createConversationHarness({ sendMessageFn }) {
   return { state, handleSend };
 }
 
-test("True/False Quick Checks are excluded from learning-flow routing", () => {
+test("True/False Quick Checks are active learning prompts and route True/False answers", () => {
   const check = makeTrueFalseQuickCheck();
   assert.equal(isTrueFalseQuickCheck(check.step), true);
-  assert.equal(isQuickCheckResponse(check.step, "True"), false);
-  assert.equal(isQuickCheckResponse(check.step, "False"), false);
+  assert.equal(isQuickCheckResponse(check.step, "True"), true);
+  assert.equal(isQuickCheckResponse(check.step, "False"), true);
   assert.deepEqual(resolveQuickCheckSubmission([check], "True"), {
-    mode: "chat",
-    activeQuickCheck: null,
+    mode: "quick_check",
+    activeQuickCheck: check,
   });
-  assert.equal(findActiveQuickCheckMessage([check]), null);
+  assert.equal(findActiveQuickCheckMessage([check]), check);
 });
 
 test("Multiple-choice Quick Check routing validates answer shape, not correctness", () => {
@@ -127,9 +127,9 @@ test("Multiple-choice Quick Check routing validates answer shape, not correctnes
   assert.equal(resolveQuickCheckSubmission([check], "What is stress?").mode, "chat");
 });
 
-test("Yes/No and multiple-choice formats remain routed to the backend", () => {
+test("Yes/No, True/False, and multiple-choice formats remain routed to the backend", () => {
   assert.equal(isQuickCheckResponse({ question_type: "yes_no" }, "No"), true);
-  assert.equal(isQuickCheckResponse({ question_type: "true_false" }, "True"), false);
+  assert.equal(isQuickCheckResponse({ question_type: "true_false" }, "True"), true);
   assert.equal(
     isQuickCheckResponse({ question_type: "multiple_choice", options: ["A", "B"] }, "B"),
     true,

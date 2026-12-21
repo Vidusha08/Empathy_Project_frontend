@@ -25,15 +25,30 @@ import {
   isActivityDataComplete,
   normalizeEmbeddedActivity,
   resolveContentActivityFromSkill,
+  resolveEntityId as idOf,
 } from "../utils/embeddedActivityMeta";
 import { filterContentPageSkill } from "../utils/contentPageFilter";
 import { getIntroductionVideoForSkill } from "../utils/introductionVideos";
 import "./ContentPage.css";
 
 const listOf = (value) => Array.isArray(value) ? value : [];
-const idOf = (item) => typeof item === "string" ? item : item?.skill_id || item?.chapter_id || item?.activity_id || item?.video_id || item?.quiz_id || item?.item_id || item?.objective_id || item?.id || item?.activityId || item?.videoId || item?.quizId || item?.objectiveId;
 const titleOf = (item) => typeof item === "string" ? item : item?.title || item?.name || item?.label || item?.objective || item?.text || item?.term || "Untitled learning item";
 const descriptionOf = (item) => typeof item === "string" ? "" : item?.description || item?.summary || item?.content || item?.details || item?.objective_description || item?.objectiveDescription || item?.definition || "";
+const learningContentPreviewOf = (item) => {
+  if (!item || typeof item === "string") return "";
+  const direct = item.description || item.summary || "";
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
+  const fromSections = Array.isArray(item.sections)
+    ? item.sections
+        .map((sec) => sec?.content || sec?.heading || "")
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  const raw = (fromSections || item.content || "").trim();
+  if (!raw) return "Open to read the full learning content.";
+  const normalized = raw.replace(/\s+/g, " ");
+  return normalized.length > 180 ? `${normalized.slice(0, 177).trimEnd()}...` : normalized;
+};
 const typeOf = (item, fallback = "learning_item") => String(item?.item_type || item?.type || fallback).toLowerCase();
 const playableVideoUrlOf = (item) => {
   const url = typeof item?.url === "string" ? item.url.trim() : "";
@@ -171,7 +186,6 @@ const SKILL_1_BODYMAP_ID = "activity_01_01_viva_bodymap";
 const SKILL_3_VIDEO_ID = "video_03_01";
 const SKILL_3_VIDEO_ACTIVITY_ID = "Video-Based_Activity_03_01";
 const SKILL_6_VIDEO_ID = "video_06_01";
-const SKILL_6_VIDEO_ACTIVITY_ID = "Video-Based_Activity_06_01";
 
 function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOpenActivity, completingId }) {
   const [expandedConcept, setExpandedConcept] = useState(null);
@@ -204,7 +218,6 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
     .map((obj) => obj?.reflection)
     .find((ref) => idOf(ref) === SKILL_2_REFLECTION_ID) || null;
   const skill3VideoActivity = allActivities.find((a) => idOf(a) === SKILL_3_VIDEO_ACTIVITY_ID) || null;
-  const skill6VideoActivity = allActivities.find((a) => idOf(a) === SKILL_6_VIDEO_ACTIVITY_ID) || null;
   const postVideoRecommendations = isSkill08
     ? getSkill8PostVideoRecommendations({
         skillId: "skill_08",
@@ -221,18 +234,6 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
             description: skill3VideoActivity.group_subtitle || skill3VideoActivity.instructions || "",
             activity: skill3VideoActivity,
             completed: completedIds.has(SKILL_3_VIDEO_ACTIVITY_ID),
-          },
-        ]
-    : isSkill06 && completedIds.has(SKILL_6_VIDEO_ID) && skill6VideoActivity
-      ? [
-          {
-            activityId: SKILL_6_VIDEO_ACTIVITY_ID,
-            itemType: "activity",
-            typeLabel: skill6VideoActivity.display_category || "Video-Based Activity",
-            title: skill6VideoActivity.title || "Activity 1 – Drag and Drop",
-            description: skill6VideoActivity.instructions || "",
-            activity: skill6VideoActivity,
-            completed: completedIds.has(SKILL_6_VIDEO_ACTIVITY_ID),
           },
         ]
     : skillId === "skill_02"
@@ -287,7 +288,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   );
   const finalQuizId = idOf(finalQuiz) || "quiz_08_final";
   const finalQuizScore = quizScores[finalQuizId];
-  const finalQuizPassing = finalQuiz?.passing_score || progress?.skill?.final_quiz?.passing_score || 80;
+  const finalQuizPassing = finalQuiz?.passing_score || progress?.skill?.final_quiz?.passing_score || 90;
   const finalQuizPassed = Boolean(
     progress?.skill?.final_quiz?.passed ??
       (completedIds.has(finalQuizId) && typeof finalQuizScore === "number" && finalQuizScore >= finalQuizPassing)
@@ -409,8 +410,23 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
             {learningContent.map((lc, lcIdx) => {
               const lcId = idOf(lc);
               const lcDone = lcId ? completedIds.has(lcId) : false;
+              const openLearningContent = () => {
+                if (!lcId) return;
+                onOpenActivity({
+                  skillId,
+                  objectiveId: objId,
+                  activityId: lcId,
+                  activity: { ...lc, type: lc?.type || "text", objective_id: objId },
+                  itemType: "text",
+                });
+              };
               return (
-                <div className="learning-item-card" key={lcId || lcIdx} style={{ marginBottom: "12px" }}>
+                <div
+                  className="learning-item-card learning-item-card--clickable"
+                  key={lcId || lcIdx}
+                  style={{ marginBottom: "12px" }}
+                  onClick={openLearningContent}
+                >
                   <div className="learning-item-card__top">
                     <span className="learning-item-card__type">Learning Content</span>
                     <span className={`status ${lcDone ? "status--done" : "status--pending"}`}>
@@ -418,43 +434,21 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                     </span>
                   </div>
                   <h4>{titleOf(lc)}</h4>
-                  {Array.isArray(lc.sections) && lc.sections.length > 0 ? (
-                    <div className="learning-item-card__sections" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "8px" }}>
-                      {lc.sections.map((sec, sIdx) => (
-                        <div key={sIdx}>
-                          {sec.heading && (
-                            <h5 style={{ margin: "0 0 4px", fontSize: "0.95rem", fontWeight: 600 }}>
-                              {sec.heading}
-                            </h5>
-                          )}
-                          {sec.content && (
-                            <p style={{ whiteSpace: "pre-line", margin: 0 }}>{sec.content}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                      <p style={{ whiteSpace: "pre-line" }}>{lc.content}</p>
-                      {Array.isArray(lc.stages) && lc.stages.length > 0 && (
-                        <ol style={{ margin: "10px 0 0", paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                          {lc.stages.map((stage, stIdx) => (
-                            <li key={stIdx}>
-                              <strong>{stage.name}:</strong> {stage.description}
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </>
-                  )}
+                  <p className="learning-item-card__preview">{learningContentPreviewOf(lc)}</p>
                   <div className="learning-item-card__footer">
+                    <span className={`status ${lcDone ? "status--done" : "status--pending"}`}>
+                      {lcDone ? "Read ✓" : "Unread"}
+                    </span>
                     <button
                       type="button"
                       className="mini-button"
-                      disabled={lcDone || completingId === lcId}
-                      onClick={() => onComplete(lcId, "text", { acknowledged: true }, objId)}
+                      disabled={!lcId}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openLearningContent();
+                      }}
                     >
-                      {lcDone ? "Read ✓" : completingId === lcId ? "Saving..." : "Mark as Read"}
+                      {lcDone ? "Review Content" : "Read Content"}
                     </button>
                   </div>
                 </div>
@@ -566,7 +560,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                           objectiveId: objId,
                           activityId,
                           activity: { ...activity, type: activity.type || "activity", objective_id: objId },
-                          itemType: "activity",
+                          itemType: activity.type || "activity",
                         })}
                       >
                         {aDone ? "Review Activity" : "Start Activity"}
@@ -659,7 +653,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                         objectiveId: objId,
                         activityId: practiceId,
                         activity: { ...practice, type: practice.type || "activity", objective_id: objId },
-                        itemType: "activity",
+                        itemType: practice.type || "activity",
                       })}
                     >
                       {pDone ? "Review Practice" : "Start Practice"}
@@ -1035,10 +1029,16 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onC
                       <button
                         type="button"
                         className="mini-button"
-                        disabled={completed || completingId === videoId}
-                        onClick={() => onComplete(videoId, "text", { acknowledged: true }, video?.objective_id || "")}
+                        disabled={!videoId}
+                        onClick={() => onOpenActivity({
+                          skillId,
+                          objectiveId: video?.objective_id || "",
+                          activityId: videoId,
+                          activity: { ...video, type: "text" },
+                          itemType: "text",
+                        })}
                       >
-                        {completed ? "Read ✓" : completingId === videoId ? "Saving..." : "Mark as Read"}
+                        {completed ? "Review Content" : "Read Content"}
                       </button>
                     ) : playableVideoUrlOf(video) ? (
                       <button
@@ -1111,7 +1111,7 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onC
                         objectiveId: activity?.objective_id || "",
                         activityId,
                         activity: { ...activity, type: activity.type || "activity" },
-                        itemType: "activity",
+                        itemType: activity.type || "activity",
                       })}
                     >
                       {completed ? "Review Activity" : "Start Activity"}
@@ -1128,7 +1128,7 @@ function SkillDetail({ detail, progress, justCompletedVideoId, completingId, onC
             {quizzes.length ? quizzes.map((quiz, index) => {
               const quizId = idOf(quiz);
               const isSkillLevelQuiz = Boolean(skillQuiz && quizId === idOf(skillQuiz));
-              const quizPassing = quiz?.passing_score || (isSkillLevelQuiz ? finalQuizMeta?.passing_score : null) || 80;
+              const quizPassing = quiz?.passing_score || (isSkillLevelQuiz ? finalQuizMeta?.passing_score : null) || 90;
               const quizUnlocked = isSkillLevelQuiz ? Boolean(finalQuizMeta?.unlocked) : true;
               const quizScore = quizId ? (quizScores[quizId] ?? (isSkillLevelQuiz ? finalQuizMeta?.score : undefined)) : undefined;
               const completed = isSkillLevelQuiz
@@ -1632,7 +1632,7 @@ const ContentPage = () => {
 
       if (isQuiz) {
         const questionsCount = Array.isArray(modalState.activity?.questions) ? modalState.activity.questions.length : 0;
-        const passingScore = saved?.passing_score ?? modalState.activity?.passing_score ?? 80;
+        const passingScore = saved?.passing_score ?? modalState.activity?.passing_score ?? 90;
         return {
           ok: true,
           quizResult: {

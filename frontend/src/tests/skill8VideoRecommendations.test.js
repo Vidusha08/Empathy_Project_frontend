@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -87,7 +87,8 @@ test("2, 3, 4. After completing Skill 8 video, both Video-Based_Activity_08_03 (
   assert.equal(mcqRec.activity.type, "activity");
   assert.equal(mcqRec.activity.category, "activity");
   assert.equal(mcqRec.activity.display_category, "Video-Based Activity");
-  assert.ok(Array.isArray(mcqRec.activity.options) && mcqRec.activity.options.length === 4);
+  assert.equal(mcqRec.activity.rendering_method, "html");
+  assert.equal(mcqRec.activity.content_path, "/activities/skill_08/Video-Based_Activity_08_03.html");
 
   assert.equal(dragDropRec.activityId, SKILL_8_DRAG_DROP_ACTIVITY_ID);
   assert.equal(dragDropRec.typeLabel, "Video-Based Activity");
@@ -96,11 +97,8 @@ test("2, 3, 4. After completing Skill 8 video, both Video-Based_Activity_08_03 (
   assert.equal(dragDropRec.activity.type, "activity");
   assert.equal(dragDropRec.activity.category, "activity");
   assert.equal(dragDropRec.activity.display_category, "Video-Based Activity");
-  assert.deepEqual(dragDropRec.activity.components, [
-    "Noticing suffering",
-    "Empathic concern",
-    "Sense of agency",
-  ]);
+  assert.equal(dragDropRec.activity.rendering_method, "html");
+  assert.equal(dragDropRec.activity.content_path, "/activities/skill_08/Activity_08_02.html");
 });
 
 test("5. Prevents duplicate recommendations and tracks activity completion state", () => {

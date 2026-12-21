@@ -1,21 +1,23 @@
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
-const idOf = (item) =>
+export const resolveEntityId = (item) =>
   typeof item === "string"
     ? item
-    : item?.activity_id ||
-      item?.item_id ||
-      item?.progress_item_id ||
-      item?.id ||
-      item?.activityId ||
+    : item?.item_id ||
+      item?.activity_id ||
       item?.video_id ||
       item?.quiz_id ||
-      item?.objective_id ||
-      item?.skill_id ||
-      item?.chapter_id ||
+      item?.progress_item_id ||
+      item?.activityId ||
       item?.videoId ||
       item?.quizId ||
-      item?.objectiveId;
+      item?.objective_id ||
+      item?.objectiveId ||
+      item?.skill_id ||
+      item?.chapter_id ||
+      item?.id;
+
+const idOf = resolveEntityId;
 
 export const DEFAULT_SENSATION_CATEGORIES = ["Pleasant", "Neutral", "Unpleasant"];
 
@@ -23,7 +25,13 @@ export const isSensationActivity = (item) =>
   item?.activity_mode === "sensation_drag_drop";
 
 export const isScenarioChoiceActivity = (item) =>
-  idOf(item) === "activity_01_02" || item?.activity_mode === "scenario_choice";
+  item?.activity_mode === "scenario_choice"
+  || (
+    idOf(item) === "activity_01_02"
+    && !item?.content_path
+    && item?.rendering_method !== "html"
+    && !item?.content_data?.activity_mode
+  );
 
 export const normalizeEmbeddedActivity = (item) => {
   if (!item || typeof item !== "object") return item;
@@ -227,8 +235,8 @@ export function detectActivityRendererType(activity) {
     return "quiz";
   }
 
-  if (resolvedId === "Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
-    return "compassion_drag_drop";
+  if (normalizedType === "text" || normalizedType === "content" || normalizedType === "learning_content") {
+    return "learning_content";
   }
 
   if (
@@ -236,9 +244,15 @@ export function detectActivityRendererType(activity) {
     || activity.activity_mode === "interactive_html"
     || activity.activity_mode === "lumi_html"
     || normalizedType === "lumi_html"
+    || activity.rendering_method === "html"
     || (typeof activity.asset_path === "string" && /\.html(?:[?#].*)?$/i.test(activity.asset_path.trim()))
+    || (typeof activity.content_path === "string" && /\.html(?:[?#].*)?$/i.test(activity.content_path.trim()))
   ) {
     return "interactive_html";
+  }
+
+  if (resolvedId === "Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
+    return "compassion_drag_drop";
   }
 
   const mode = activity.activity_mode;
@@ -379,6 +393,18 @@ export function isActivityDataComplete(activity) {
     return Array.isArray(activity.stages) && activity.stages.length > 0
       && Array.isArray(activity.correct_order) && activity.correct_order.length > 0;
   }
+  if (rendererType === "learning_content") {
+    return Boolean(
+      (typeof activity.content === "string" && activity.content.trim())
+      || (typeof activity.description === "string" && activity.description.trim())
+      || (typeof activity.summary === "string" && activity.summary.trim())
+      || (Array.isArray(activity.sections) && activity.sections.some(
+        (s) => (typeof s?.heading === "string" && s.heading.trim())
+          || (typeof s?.content === "string" && s.content.trim()),
+      ))
+      || (Array.isArray(activity.stages) && activity.stages.length > 0),
+    );
+  }
   if (rendererType === "reflection_text") {
     return Boolean(
       (typeof activity.instructions === "string" && activity.instructions.trim())
@@ -408,6 +434,7 @@ export function resolveContentActivityFromSkill({
       ...listOf(obj.items),
       ...listOf(obj.learning_items),
       ...listOf(obj.activities),
+      ...listOf(obj.grounding_practices),
       ...listOf(obj.videos),
       ...listOf(obj.learning_content),
       ...(obj.reflection ? [obj.reflection] : []),
@@ -539,6 +566,10 @@ export function canSubmitActivityModal(
     return practiceConfirmed === true;
   }
 
+  if (detectActivityRendererType(activity) === "learning_content") {
+    return true;
+  }
+
   const activityMode = activity.interaction_type
     || (activity.type === "reflection" ? "reflective" : "practical");
   if (activityMode === "reflective") {
@@ -558,6 +589,7 @@ const INTERNAL_ACTIVITY_MODE_VALUES = new Set([
   "sensation_drag_drop",
   "body_map_sensation",
   "scenario_choice",
+  "scenario_based_multiple_choice",
   "multiple_choice",
   "guided_practice_steps",
   "sequence_ordering",
@@ -576,6 +608,7 @@ const ACTIVITY_MODE_TO_LABEL = {
   lumi_html: "HTML Interactive Activity",
   multiple_choice: "Multiple Choice Activity",
   scenario_choice: "Multiple Choice Activity",
+  scenario_based_multiple_choice: "Multiple Choice Activity",
   guided_practice_steps: "Guided Practice",
 };
 
@@ -595,7 +628,9 @@ export function isPersonalPractice(item) {
 
 export function getPersonalPracticeSubtype(item) {
   if (!isPersonalPractice(item)) return "";
-  const explicitSubtype = typeof item.practice_subtype === "string" ? item.practice_subtype.trim() : "";
+  const explicitSubtype = typeof item.activity_subtype === "string" && item.activity_subtype.trim()
+    ? item.activity_subtype.trim()
+    : (typeof item.practice_subtype === "string" ? item.practice_subtype.trim() : "");
   if (explicitSubtype) return explicitSubtype;
   const category = String(item.category || "").trim().toLowerCase();
   const type = String(item.type || item.item_type || "").trim().toLowerCase();

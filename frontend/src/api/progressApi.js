@@ -121,6 +121,14 @@ const completionEvidencePayload = (policy, item, submission, quizPayload) => {
   }
   if (policy === 'interactive') {
     const mode = String(item?.activity_mode || '').toLowerCase();
+    const isHtml = (
+      mode === 'interactive_html'
+      || String(item?.rendering_method || '').toLowerCase() === 'html'
+      || /\.html(?:[?#].*)?$/i.test(String(item?.content_path || '').trim())
+    );
+    if (isHtml) {
+      return { completed: data.completed ?? true, source: data.source || 'html_activity' };
+    }
     if (mode === 'body_map_sensation') {
       return { body_parts: data.body_parts || [], sensations: data.sensations || [] };
     }

@@ -84,7 +84,7 @@ test("multiple-choice answer is submitted through /api/learning-response and dis
   assert.equal(result.messages.at(-1).assessment.outcome, "correct");
 });
 
-test("True/False Quick Checks are not active learning prompts", () => {
+test("True/False Quick Checks are active learning prompts", () => {
   const message = {
     ...makeQuickCheck(),
     step: {
@@ -95,7 +95,7 @@ test("True/False Quick Checks are not active learning prompts", () => {
     },
   };
   assert.equal(isTrueFalseQuickCheck(message.step), true);
-  assert.equal(findActiveQuickCheckMessage([message]), null);
+  assert.equal(findActiveQuickCheckMessage([message]), message);
 });
 
 test("multiple-choice Quick Check answer uses the same conversational endpoint", async () => {

@@ -20,7 +20,6 @@ export function findActiveQuickCheckMessage(messages) {
       && message?.flowAction === "practice"
       && !message?.flowHandled
       && message?.step
-      && !isTrueFalseQuickCheck(message.step)
     ) {
       return message;
     }
@@ -30,17 +29,18 @@ export function findActiveQuickCheckMessage(messages) {
 
 export function isQuickCheckResponse(step, response) {
   if (!step || typeof response !== "string" || !response.trim()) return false;
-  if (isTrueFalseQuickCheck(step)) return false;
-  if (Array.isArray(step.options)) {
-    const normalized = response.trim().toLowerCase();
+  const normalized = response.trim().toLowerCase();
+  if (Array.isArray(step.options) && step.options.length > 0) {
     return step.options.some(
       (option) => typeof option === "string" && option.trim().toLowerCase() === normalized,
     );
   }
   const questionType = String(step.question_type || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-  const normalized = response.trim().toLowerCase();
   if (["yes_no", "yesno"].includes(questionType)) {
     return ["yes", "no"].includes(normalized);
+  }
+  if (["true_false", "truefalse"].includes(questionType) || isTrueFalseQuickCheck(step)) {
+    return ["true", "false"].includes(normalized);
   }
   return false;
 }

@@ -175,11 +175,11 @@ test("getGuidedPracticeValidation enforces required steps and prompts while keep
 });
 
 import fs from "node:fs";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-test("all guided_practice_steps activities in content_skills.json map to guided_practice_steps and validate all steps & prompts dynamically", () => {
-  const skillsPath = path.resolve(
-    "../../New-Empathy-Project/Empathy-project New/output/content_skills.json",
+test("all guided_practice_steps activities in content_skills.json map to interactive_html with valid content_path", () => {
+  const skillsPath = fileURLToPath(
+    new URL("../../../../New-Empathy-Project/Empathy-project New/output/content_skills.json", import.meta.url),
   );
   const raw = JSON.parse(fs.readFileSync(skillsPath, "utf-8"));
   const skills = Array.isArray(raw) ? raw : raw.skills || [];
@@ -187,8 +187,8 @@ test("all guided_practice_steps activities in content_skills.json map to guided_
   const guidedActivities = [];
   for (const skill of skills) {
     for (const obj of skill.objectives || []) {
-      for (const act of [...(obj.items || []), ...(obj.learning_items || []), ...(obj.activities || [])]) {
-        if (detectActivityRendererType(act) === "guided_practice_steps") {
+      for (const act of [...(obj.items || []), ...(obj.learning_items || []), ...(obj.activities || []), ...(obj.grounding_practices || [])]) {
+        if (act.activity_mode === "guided_practice_steps") {
           guidedActivities.push(act);
         }
       }
@@ -198,19 +198,8 @@ test("all guided_practice_steps activities in content_skills.json map to guided_
   assert.ok(guidedActivities.length >= 10, `Expected at least 10 guided practice activities, found ${guidedActivities.length}`);
 
   for (const act of guidedActivities) {
-    const steps = Array.isArray(act.steps) ? act.steps : [];
-    const prompts = Array.isArray(act.prompts) ? act.prompts : [];
-    assert.ok(steps.length > 0, `Activity ${act.item_id || act.title} should have steps`);
-
-    const initVal = getGuidedPracticeValidation(act, {}, {});
-    assert.equal(initVal.canSubmit, false, `Activity ${act.title} must not be submittable before checking steps`);
-    assert.equal(initVal.remainingSteps, steps.length);
-
-    const allChecked = Object.fromEntries(steps.map((_, idx) => [idx, true]));
-    const allAnswered = Object.fromEntries(prompts.map((_, idx) => [idx, "Sample reflection"]));
-    const doneVal = getGuidedPracticeValidation(act, allChecked, allAnswered);
-    assert.equal(doneVal.canSubmit, true, `Activity ${act.title} should be submittable when all steps & prompts are completed`);
-    assert.equal(doneVal.remainingSteps, 0);
-    assert.equal(doneVal.remainingPrompts, 0);
+    assert.equal(detectActivityRendererType(act), "interactive_html", `Activity ${act.item_id || act.title} should map to interactive_html`);
+    assert.equal(isActivityDataComplete(act), true, `Activity ${act.item_id || act.title} should have complete HTML metadata`);
+    assert.match(String(act.content_path || ""), /^\/activities\/skill_\d+\/.*\.html$/);
   }
 });

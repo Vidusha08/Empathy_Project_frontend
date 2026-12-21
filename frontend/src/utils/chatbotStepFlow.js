@@ -192,3 +192,44 @@ export function resolveFollowupChoice({
     content: "You've already completed the activity for this objective. You can continue chatting whenever you're ready.",
   };
 }
+
+/**
+ * Extract all completed item IDs from getOverallProgress() response into a Set.
+ */
+export function extractCompletedItemIds(progressData) {
+  const completedIds = new Set();
+  if (!progressData || typeof progressData !== "object") return completedIds;
+
+  for (const entry of progressData.skills || progressData.progress || []) {
+    for (const cid of entry?.completed_item_ids || []) {
+      if (cid) completedIds.add(String(cid));
+    }
+  }
+  for (const cid of progressData.completed_item_ids || []) {
+    if (cid) completedIds.add(String(cid));
+  }
+  return completedIds;
+}
+
+/**
+ * Return false when a saved sessionStorage flow snapshot references an activity
+ * or followup activity that is already completed in authoritative backend progress.
+ */
+export function shouldRestoreSessionFlow(savedFlow, completedItemIds = new Set()) {
+  if (!savedFlow || typeof savedFlow !== "object" || !savedFlow.flowAction) return false;
+  const activity = savedFlow.recommendedActivity || savedFlow.followupActivity || null;
+  const activityId = itemIdOf(activity);
+  if (activityId && completedItemIds.has(activityId)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Return true only when a deferred activity exists and is not yet completed.
+ */
+export function shouldRestoreDeferredActivity(deferred, completedItemIds = new Set()) {
+  const activity = deferred?.activity || null;
+  const activityId = itemIdOf(activity);
+  return Boolean(activity && activityId && !completedItemIds.has(activityId));
+}
