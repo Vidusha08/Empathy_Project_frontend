@@ -25,8 +25,12 @@ import { findVerifiedReflectionAssessment } from "../utils/reflectionAssessment"
 import {
   extractCompletedItemIds,
   findActiveFollowupConfirmMessage,
+  findMissingObjectiveActivityOrVideo,
+  findObjectivePersonalPractice,
+  getUnreadLearningContentItems,
   isPositiveFollowupConfirmation,
   isPostponeFollowupResponse,
+  resolveCanonicalLearningContent,
   resolveFollowupChoice,
   resolvePostActivityTransition,
   resolveStep3Entry,
@@ -47,7 +51,7 @@ import {
 import "./ChatPages.css";
 import ActivityPopupModal from "../components/chat/ActivityPopupModal";
 import SafetyGate from "../components/chat/SafetyGate";
-import { isActivityDataComplete, resolveContentActivityFromSkill, resolveModalActivity } from "../utils/embeddedActivityMeta";
+import { isActivityDataComplete, isPersonalPractice, resolveContentActivityFromSkill, resolveModalActivity } from "../utils/embeddedActivityMeta";
 import { getSafetyGateMode, isSafetyBlocked } from "../utils/safetyStatus";
 import { normalizeSuggestedQuestions } from "../utils/suggestedQuestions";
 
@@ -313,6 +317,10 @@ export default function ChatPage() {
                   flowAction: savedFlow.flowAction,
                   flowIndex: savedFlow.flowIndex ?? baseMsg.flowIndex,
                   step: savedFlow.step || baseMsg.learningSteps?.[savedFlow.flowIndex] || baseMsg.step,
+                  skill: savedFlow.skill || baseMsg.skill,
+                  learningObjective: savedFlow.learningObjective || baseMsg.learningObjective,
+                  learningContent: savedFlow.learningContent || baseMsg.learningContent,
+                  contentAlreadyRead: Boolean(savedFlow.contentAlreadyRead),
                   recommendedActivity: savedFlow.recommendedActivity ?? null,
                   followupActivity: savedFlow.followupActivity ?? baseMsg.followupActivity ?? null,
                   personalPracticeCompleted: Boolean(savedFlow.personalPracticeCompleted),
@@ -484,6 +492,9 @@ export default function ChatPage() {
     const steps = Array.isArray(res.steps)
       ? res.steps
       : [];
+    const learningContent = Array.isArray(learningContext.learning_content)
+      ? learningContext.learning_content
+      : (Array.isArray(learningObjective?.learning_content) ? learningObjective.learning_content : []);
     const hasLearningFlow = steps.length > 0 && Boolean(skill?.id);
 
     addMessage({
@@ -503,6 +514,7 @@ export default function ChatPage() {
       skill,
       topic: learningContext.topic,
       learningObjective,
+      learningContent,
       nextIncompleteObjective: learningContext.next_incomplete_objective
         || learningContext.nextIncompleteObjective,
       progressRecommendation,
@@ -762,7 +774,7 @@ export default function ChatPage() {
     style = answerStyle,
     assessmentSource = null,
     assessmentSubmissionType = null,
-    { expectedObjective = null, expectedSkill = null } = {},
+    { expectedObjective = null, expectedSkill = null, personalPracticeContext = null } = {},
   ) => {
     const question = text?.trim();
     if (!question || requestInFlight.current || isLoading || isSafetyBlocked(safetyStatus)) return null;
@@ -803,7 +815,14 @@ export default function ChatPage() {
           content: m.content.trim(),
         }));
 
-      const res = await sendMessage(question, style, historyPayload, conversationId);
+      const res = await sendMessage(
+        question,
+        style,
+        historyPayload,
+        conversationId,
+        null,
+        personalPracticeContext,
+      );
       if (res.safety) {
         if (assessmentSource && isQuickCheckSubmission) {
           setSelectedAnswers((prev) => {
@@ -1058,6 +1077,16 @@ export default function ChatPage() {
           answerStyle,
           null,
           "reflection",
+          {
+            personalPracticeContext: {
+              phase: "reflection_assess",
+              skill_id: reflectionSkillId,
+              objective_id: reflectionObjectiveId,
+              item_id: reflectionItemId,
+              practice_title: sourceActivity.title || "",
+              practice_prompt: sourceActivity.content || sourceActivity.question || sourceActivity.instructions || "",
+            },
+          },
         );
         const assessment = reflectionResult?.assessment;
         const interactionId = reflectionResult?.interactionId
@@ -1241,6 +1270,8 @@ export default function ChatPage() {
 
     let lastCompletionResponse = null;
     let lastPostTransitionKind = null;
+    let pendingRelatedObjectiveItem = null;
+    let resolvedPostActivitySkill = Array.isArray(sourceMessage.skill?.objectives) ? sourceMessage.skill : null;
     if (
       action === "complete"
       || isActivitySubmission
@@ -1401,37 +1432,57 @@ export default function ChatPage() {
           && postTransition?.kind !== "followup_prompt"
         ) {
           const missingItems = completionResponse.missing_completion_items || [];
-          const missingActivity = missingItems.find(
-            (item) => ["activity", "practice"].includes(item.type),
+          const hasMissingActivityOrVideo = missingItems.some(
+            (item) => ["activity", "practice", "video"].includes(String(item?.type || "").toLowerCase()),
           );
-          const missingLessonOrVideo = missingItems.find(
-            (item) => ["text", "video", "reflection"].includes(item.type),
-          );
-          const missingQuiz = missingItems.find(
-            (item) => item.type === "quiz",
-          );
-          const missingConditions = completionResponse.missing_completion_conditions || [];
-          const objectiveTitle = titleOf(sourceMessage.learningObjective)
-            || "This learning objective";
-          const remaining = missingActivity
-            ? ` Please complete the activity${missingActivity?.title ? ` "${missingActivity.title}"` : ""}.`
-            : missingLessonOrVideo
-              ? ` Please complete the remaining ${missingLessonOrVideo.type === "text" ? "lesson" : missingLessonOrVideo.type}${missingLessonOrVideo?.title ? ` "${missingLessonOrVideo.title}"` : ""} on the Content page to finish this objective.`
-              : missingQuiz || missingConditions.includes("quiz")
-                ? ` Please pass the required quiz${missingQuiz?.title ? ` "${missingQuiz.title}"` : ""} to finish this objective.`
-                : " Saved progress still shows this objective as incomplete. Continue with its remaining learning items.";
-          addMessage({
-            id: createId(),
-            role: "assistant",
-            content: `"${objectiveTitle}" is not complete yet.${remaining}`,
-            timestamp: ts(),
-            progressNotice: {
-              variant: "incomplete_objective",
-              eyebrow: "Objective Progress",
-              title: objectiveTitle,
-              detail: remaining.trim(),
-            },
+          if ((hasMissingActivityOrVideo || isPersonalPractice(sourceActivity)) && !resolvedPostActivitySkill && skillId) {
+            try {
+              resolvedPostActivitySkill = await getSkill(skillId);
+            } catch (err) {
+              console.warn("[chatbot-post-activity] could not load skill detail", err);
+            }
+          }
+          pendingRelatedObjectiveItem = findMissingObjectiveActivityOrVideo({
+            missingCompletionItems: missingItems,
+            skillDetail: resolvedPostActivitySkill,
+            sourceMessage,
+            skillId,
+            objectiveId: completionObjectiveId,
+            completedItemIds: completedItemIdsRef.current,
           });
+          if (!pendingRelatedObjectiveItem) {
+            const missingActivity = missingItems.find(
+              (item) => ["activity", "practice"].includes(item.type),
+            );
+            const missingLessonOrVideo = missingItems.find(
+              (item) => ["text", "video", "reflection"].includes(item.type),
+            );
+            const missingQuiz = missingItems.find(
+              (item) => item.type === "quiz",
+            );
+            const missingConditions = completionResponse.missing_completion_conditions || [];
+            const objectiveTitle = titleOf(sourceMessage.learningObjective)
+              || "This learning objective";
+            const remaining = missingActivity
+              ? ` Please complete the activity${missingActivity?.title ? ` "${missingActivity.title}"` : ""}.`
+              : missingLessonOrVideo
+                ? ` Please complete the remaining ${missingLessonOrVideo.type === "text" ? "lesson" : missingLessonOrVideo.type}${missingLessonOrVideo?.title ? ` "${missingLessonOrVideo.title}"` : ""} on the Content page to finish this objective.`
+                : missingQuiz || missingConditions.includes("quiz")
+                  ? ` Please pass the required quiz${missingQuiz?.title ? ` "${missingQuiz.title}"` : ""} to finish this objective.`
+                  : " Saved progress still shows this objective as incomplete. Continue with its remaining learning items.";
+            addMessage({
+              id: createId(),
+              role: "assistant",
+              content: `"${objectiveTitle}" is not complete yet.${remaining}`,
+              timestamp: ts(),
+              progressNotice: {
+                variant: "incomplete_objective",
+                eyebrow: "Objective Progress",
+                title: objectiveTitle,
+                detail: remaining.trim(),
+              },
+            });
+          }
         }
       } catch (error) {
         if (isActivitySubmission) {
@@ -1480,6 +1531,63 @@ export default function ChatPage() {
       }
     }
 
+    let geminiPracticeFeedbackShown = false;
+    if (isActivitySubmission && isPersonalPractice(sourceActivity)) {
+      const submittedPracticeResponse = modalReflectionText
+        || (typeof options.activityResponse === "string" ? options.activityResponse.trim() : "")
+        || (typeof options.selectedOption === "string" ? options.selectedOption.trim() : "");
+      if (submittedPracticeResponse) {
+        const historyPayload = messages
+          .filter((m) => m && m.id !== 1 && typeof m.content === "string" && m.content.trim() && (m.role === "user" || m.role === "assistant"))
+          .map((m) => ({
+            role: m.role,
+            content: m.content.trim(),
+          }));
+        setLoading(true);
+        try {
+          const feedbackRes = await sendMessage(
+            submittedPracticeResponse,
+            answerStyle,
+            historyPayload,
+            conversationId,
+            null,
+            {
+              phase: "feedback",
+              skill: sourceMessage.skill,
+              learning_objective: sourceMessage.learningObjective,
+              practice_title: sourceActivity.title || "",
+              practice_prompt: sourceActivity.content || sourceActivity.question || sourceActivity.instructions || "",
+              student_response: submittedPracticeResponse,
+            },
+          );
+          const feedbackText = feedbackRes?.message || feedbackRes?.response || feedbackRes?.educational_response;
+          if (feedbackText) {
+            addMessage({
+              id: createId(),
+              role: "assistant",
+              content: feedbackText,
+              timestamp: ts(),
+              emotion: feedbackRes.emotion ?? "calm",
+              skill: sourceMessage.skill,
+              learningObjective: sourceMessage.learningObjective,
+            });
+            geminiPracticeFeedbackShown = true;
+          }
+        } catch (err) {
+          addMessage({
+            id: createId(),
+            role: "assistant",
+            content: err?.response?.data?.error || "Your response was saved, but I couldn't connect to Gemini for feedback right now.",
+            timestamp: ts(),
+            emotion: "calm",
+          });
+          geminiPracticeFeedbackShown = true;
+        } finally {
+          setLoading(false);
+        }
+      }
+    }
+
     if (sourceMessage.requiredObjectiveItem) {
       await recommendNextObjective(sourceMessage, null);
       return true;
@@ -1498,6 +1606,65 @@ export default function ChatPage() {
     }
 
     if (action === "activity" || action === "complete" || isActivitySubmission) {
+      if (pendingRelatedObjectiveItem) {
+        const relatedId = String(
+          pendingRelatedObjectiveItem.progress_item_id
+          || pendingRelatedObjectiveItem.id
+          || pendingRelatedObjectiveItem.item_id
+          || "",
+        );
+        if (relatedId) recommendedItemIdsRef.current.add(relatedId);
+        const objectiveTitle = titleOf(sourceMessage.learningObjective) || "this objective";
+        const isVideoItem = String(pendingRelatedObjectiveItem.type || "").toLowerCase() === "video";
+        const suggestionContent = isVideoItem
+          ? `To continue "${objectiveTitle}", watch the related video "${pendingRelatedObjectiveItem.title}".`
+          : `To continue "${objectiveTitle}", try the related activity "${pendingRelatedObjectiveItem.title}".`;
+        const suggestionStep = {
+          step: 4,
+          type: "activity",
+          content: pendingRelatedObjectiveItem.content
+            || pendingRelatedObjectiveItem.instructions
+            || pendingRelatedObjectiveItem.description
+            || "",
+          activity: pendingRelatedObjectiveItem,
+        };
+        const resolvedSkill = resolvedPostActivitySkill
+          ? { ...sourceMessage.skill, ...resolvedPostActivitySkill }
+          : sourceMessage.skill;
+        if (conversationId) {
+          try {
+            sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+              flowAction: "activity",
+              flowIndex: nextIndex,
+              step: suggestionStep,
+              content: suggestionContent,
+              recommendedActivity: pendingRelatedObjectiveItem,
+              followupActivity: null,
+              personalPracticeCompleted: isPersonalPractice(sourceActivity),
+            }));
+          } catch {}
+        }
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: suggestionContent,
+          timestamp: ts(),
+          skill: resolvedSkill,
+          step: suggestionStep,
+          flowAction: "activity",
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: pendingRelatedObjectiveItem,
+          followupActivity: null,
+          personalPracticeCompleted: isPersonalPractice(sourceActivity),
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+          progressItemId: pendingRelatedObjectiveItem.progress_item_id || pendingRelatedObjectiveItem.id || null,
+          progressObjectiveId: pendingRelatedObjectiveItem.progress_objective_id || pendingRelatedObjectiveItem.objective_id || completionObjectiveId || null,
+          progressItemType: pendingRelatedObjectiveItem.progress_item_type || pendingRelatedObjectiveItem.type || "activity",
+        });
+        return true;
+      }
       const transition = resolvePostActivityTransition({
         sourceMessage,
         nextStep,
@@ -1600,7 +1767,7 @@ export default function ChatPage() {
       if (conversationId) {
         try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
       }
-      if (!reflectionAssessmentSubmitted) {
+      if (!reflectionAssessmentSubmitted && !geminiPracticeFeedbackShown) {
         addMessage({
           id: createId(),
           role: "assistant",
@@ -1611,6 +1778,220 @@ export default function ChatPage() {
             eyebrow: "Step Completed",
             detail: transition.content,
           },
+        });
+      }
+      return true;
+    }
+
+    if (action === "learn") {
+      let skillDetail = null;
+      if (skillId) {
+        try {
+          skillDetail = await getSkill(skillId);
+        } catch (err) {
+          console.warn("[chatbot-content-preview] could not load skill detail", err);
+        }
+      }
+      const resolved = resolveCanonicalLearningContent({
+        skillDetail,
+        skill: sourceMessage.skill,
+        learningObjective: sourceMessage.learningObjective,
+        skillId,
+        objectiveId: completionObjectiveId,
+        fallbackContent: sourceMessage.learningContent || [],
+      });
+      const unreadItems = getUnreadLearningContentItems(resolved.items, completedItemIdsRef.current);
+      const contentAlreadyRead = resolved.items.length > 0 && unreadItems.length === 0;
+      const resolvedSkill = skillDetail
+        ? {
+            ...sourceMessage.skill,
+            ...skillDetail,
+            id: resolved.skillId || skillId,
+            title: resolved.skillTitle || sourceMessage.skill?.title,
+          }
+        : sourceMessage.skill;
+      const resolvedObjective = {
+        ...sourceMessage.learningObjective,
+        id: resolved.objectiveId || completionObjectiveId,
+        objective_id: resolved.objectiveId || completionObjectiveId,
+        title: resolved.objectiveTitle || sourceMessage.learningObjective?.title,
+        objective_title: resolved.objectiveTitle || sourceMessage.learningObjective?.objective_title,
+      };
+      if (conversationId) {
+        try {
+          sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+            flowAction: "content_preview",
+            content: "Here is the lesson content for this skill and objective.",
+            skill: resolvedSkill,
+            learningObjective: resolvedObjective,
+            learningContent: resolved.items,
+            contentAlreadyRead,
+            recommendedActivity: sourceMessage.recommendedActivity ?? null,
+            followupActivity: sourceMessage.followupActivity ?? null,
+            personalPracticeCompleted: Boolean(sourceMessage.personalPracticeCompleted),
+          }));
+        } catch {}
+      }
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: "Here is the lesson content for this skill and objective.",
+        timestamp: ts(),
+        skill: resolvedSkill,
+        learningObjective: resolvedObjective,
+        learningContent: resolved.items,
+        contentAlreadyRead,
+        flowAction: "content_preview",
+        learningSteps: flowSteps,
+        recommendedActivity: sourceMessage.recommendedActivity,
+        followupActivity: sourceMessage.followupActivity,
+        personalPracticeCompleted: sourceMessage.personalPracticeCompleted,
+        interactionId: sourceMessage.interactionId,
+        progressItemId: sourceMessage.progressItemId,
+        progressObjectiveId: resolved.objectiveId || sourceMessage.progressObjectiveId,
+        progressItemType: sourceMessage.progressItemType,
+      });
+      return true;
+    }
+
+    if (action === "content_preview") {
+      const items = Array.isArray(sourceMessage.learningContent) ? sourceMessage.learningContent : [];
+      const unreadItems = getUnreadLearningContentItems(items, completedItemIdsRef.current);
+      const objTitle = sourceMessage.learningObjective?.objective_title
+        || sourceMessage.learningObjective?.title
+        || "Lesson Content";
+
+      if (unreadItems.length > 0 && skillId) {
+        setLoading(true);
+        try {
+          for (const item of unreadItems) {
+            await completeItem(
+              skillId,
+              item.item_id,
+              item.type || "text",
+              "chatbot",
+              undefined,
+              undefined,
+              {
+                objectiveId: item.objective_id || completionObjectiveId,
+                completionItem: {
+                  ...item,
+                  type: item.type || "text",
+                  completion_policy: item.completion_policy || "content_read",
+                  completion_evidence_version: item.completion_evidence_version || 1,
+                },
+              },
+            );
+            completedItemIdsRef.current.add(item.item_id);
+          }
+
+          const [updatedProgress, overallProgress] = await Promise.all([
+            getProgress(skillId).catch(() => null),
+            getOverallProgress().catch(() => null),
+          ]);
+          if (overallProgress) {
+            for (const cid of extractCompletedItemIds(overallProgress)) {
+              completedItemIdsRef.current.add(cid);
+            }
+          }
+          for (const cid of updatedProgress?.completed_item_ids || []) {
+            if (cid) completedItemIdsRef.current.add(String(cid));
+          }
+        } catch (err) {
+          addMessage({
+            id: createId(),
+            role: "assistant",
+            content: err?.message || "Could not save your reading progress right now. Please try again.",
+            timestamp: ts(),
+          });
+          return false;
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      const readingDetail = unreadItems.length > 0
+        ? "You've marked this lesson content as read and your reading progress has been saved."
+        : "This lesson content is already marked as read in your reading progress.";
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: readingDetail,
+        timestamp: ts(),
+        progressNotice: {
+          variant: "step_complete",
+          eyebrow: "Reading Completed",
+          title: objTitle,
+          detail: readingDetail,
+        },
+      });
+
+      if (conversationId) {
+        try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
+      }
+
+      let skillDetail = Array.isArray(sourceMessage.skill?.objectives) ? sourceMessage.skill : null;
+      if (!skillDetail && skillId) {
+        try {
+          skillDetail = await getSkill(skillId);
+        } catch (err) {
+          console.warn("[chatbot-post-reading] could not load skill detail", err);
+        }
+      }
+
+      const personalPractice = findObjectivePersonalPractice({
+        skillDetail,
+        sourceMessage,
+        skillId,
+        objectiveId: completionObjectiveId,
+      });
+
+      if (personalPractice) {
+        const practiceId = String(personalPractice.progress_item_id || personalPractice.id || "");
+        const isPracticeReattempt = Boolean(practiceId && completedItemIdsRef.current.has(practiceId));
+        if (practiceId) recommendedItemIdsRef.current.add(practiceId);
+        const practicePromptContent = isPracticeReattempt
+          ? "You've already completed this Personal Practice before. You can revisit and submit it again below without changing your course progress."
+          : `Now that you've finished reading "${objTitle}", try this Personal Practice for this objective.`;
+        const practiceStep = {
+          step: 3,
+          type: "activity",
+          content: personalPractice.content || personalPractice.question || personalPractice.instructions || "",
+          activity: personalPractice,
+        };
+        if (conversationId) {
+          try {
+            sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+              flowAction: "activity",
+              flowIndex: nextIndex,
+              step: practiceStep,
+              content: practicePromptContent,
+              recommendedActivity: personalPractice,
+              followupActivity: sourceMessage.followupActivity ?? null,
+              personalPracticeCompleted: isPracticeReattempt,
+              isPracticeReattempt,
+            }));
+          } catch {}
+        }
+        addMessage({
+          id: createId(),
+          role: "assistant",
+          content: practicePromptContent,
+          timestamp: ts(),
+          skill: skillDetail ? { ...sourceMessage.skill, ...skillDetail } : sourceMessage.skill,
+          step: practiceStep,
+          flowAction: "activity",
+          flowIndex: nextIndex,
+          learningSteps: flowSteps,
+          recommendedActivity: personalPractice,
+          followupActivity: sourceMessage.followupActivity ?? null,
+          personalPracticeCompleted: isPracticeReattempt,
+          isPracticeReattempt,
+          learningObjective: sourceMessage.learningObjective,
+          interactionId: sourceMessage.interactionId,
+          progressItemId: personalPractice.progress_item_id || personalPractice.id,
+          progressObjectiveId: personalPractice.progress_objective_id || completionObjectiveId,
+          progressItemType: personalPractice.progress_item_type || personalPractice.type,
         });
       }
       return true;

@@ -24,6 +24,7 @@ export async function sendMessage(
   historyParam = [],
   conversationIdParam = "default",
   requestIdParam = null,
+  personalPracticeContextParam = null,
 ) {
   const hasOptionsObject = typeof answerStyleOrOptions === "object" && answerStyleOrOptions !== null;
   const answerStyle = hasOptionsObject
@@ -38,16 +39,24 @@ export async function sendMessage(
   const requestId = hasOptionsObject
     ? answerStyleOrOptions.requestId || answerStyleOrOptions.request_id || null
     : requestIdParam;
+  const personalPracticeContext = hasOptionsObject
+    ? answerStyleOrOptions.personalPracticeContext || answerStyleOrOptions.personal_practice_context || null
+    : personalPracticeContextParam;
 
   const finalRequestId = requestId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
-  const apiResponse = await api.post("/api/learning-response", {
+  const payload = {
     question,
     answer_style: answerStyle,
     request_id: finalRequestId,
     conversation_id: conversationId,
     history: Array.isArray(history) ? history : [],
-  });
+  };
+  if (personalPracticeContext && typeof personalPracticeContext === "object") {
+    payload.personal_practice_context = personalPracticeContext;
+  }
+
+  const apiResponse = await api.post("/api/learning-response", payload);
 
   const data = apiResponse?.data;
   const responseData = data && typeof data === "object" && !Array.isArray(data)
