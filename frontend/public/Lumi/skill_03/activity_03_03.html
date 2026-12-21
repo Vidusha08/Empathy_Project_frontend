@@ -247,7 +247,7 @@ H5P.RequestQueue=((i,t)=>{function e(e){t.call(this),this.processingQueue=!1,thi
                     if (!completedSent && window.parent !== window) {
                         completedSent = true;
                         window.parent.postMessage(
-                            { type: "SKILL8_ACTIVITY_COMPLETE", itemId: "activity_03_03" },
+                            { type: "SKILL8_ACTIVITY_COMPLETE", itemId: "activity_03_03", completionEvidencePayload: { completed: true, source: "h5p_xapi" } },
                             window.location.origin
                         );
                     }

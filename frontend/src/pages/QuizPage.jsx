@@ -101,6 +101,8 @@ function QuizPage() {
         "quiz",
         "skills_page",
         { answers: submissionAnswers },
+        undefined,
+        { completionItem: quiz },
       );
       const serverScore = saved.quiz_score ?? saved.score ?? 0;
       const serverCorrect = saved.quiz_correct ?? 0;

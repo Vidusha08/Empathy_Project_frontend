@@ -721,6 +721,24 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
+.learning-item-card--clickable {
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.learning-item-card--clickable:hover {
+  border-color: rgba(79, 70, 229, 0.4);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+
+.learning-item-card__preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .learning-item-card__top,
 .learning-item-card__footer {
   display: flex;
@@ -758,6 +776,59 @@
   aspect-ratio: 16 / 9;
   background: #0f172a;
   border-radius: 10px;
+}
+
+.learning-content-figures {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 14px 0;
+}
+
+.learning-content-figures--multi {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.learning-content-figure {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.learning-content-figure__img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.learning-content-figure__caption {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
+  text-align: center;
+}
+
+.learning-content-figure__fallback {
+  width: 100%;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .sensation-activity {
@@ -1167,4 +1238,31 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+.intro-video-section__header {
+  margin-bottom: 14px;
+}
+
+.intro-video-section__description {
+  margin: 6px 0 0;
+  color: var(--progress-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.intro-video-player-wrap {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.intro-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 480px;
+  background: #0f172a;
+  object-fit: contain;
 }

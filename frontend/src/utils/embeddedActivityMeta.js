@@ -1,21 +1,23 @@
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
-const idOf = (item) =>
+export const resolveEntityId = (item) =>
   typeof item === "string"
     ? item
-    : item?.activity_id ||
-      item?.item_id ||
-      item?.progress_item_id ||
-      item?.id ||
-      item?.activityId ||
+    : item?.item_id ||
+      item?.activity_id ||
       item?.video_id ||
       item?.quiz_id ||
-      item?.objective_id ||
-      item?.skill_id ||
-      item?.chapter_id ||
+      item?.progress_item_id ||
+      item?.activityId ||
       item?.videoId ||
       item?.quizId ||
-      item?.objectiveId;
+      item?.objective_id ||
+      item?.objectiveId ||
+      item?.skill_id ||
+      item?.chapter_id ||
+      item?.id;
+
+const idOf = resolveEntityId;
 
 export const DEFAULT_SENSATION_CATEGORIES = ["Pleasant", "Neutral", "Unpleasant"];
 
@@ -23,7 +25,13 @@ export const isSensationActivity = (item) =>
   item?.activity_mode === "sensation_drag_drop";
 
 export const isScenarioChoiceActivity = (item) =>
-  idOf(item) === "activity_01_02" || item?.activity_mode === "scenario_choice";
+  item?.activity_mode === "scenario_choice"
+  || (
+    idOf(item) === "activity_01_02"
+    && !item?.content_path
+    && item?.rendering_method !== "html"
+    && !item?.content_data?.activity_mode
+  );
 
 export const normalizeEmbeddedActivity = (item) => {
   if (!item || typeof item !== "object") return item;
@@ -91,8 +99,7 @@ export const normalizeEmbeddedActivity = (item) => {
   // Normalize statement + components sorting activities (e.g. Beneficial vs Harmful Mental States)
   const itemId = idOf(next);
   if (
-    itemId !== "Activity_08_02"
-    && itemId !== "Video-Based_Activity_02_01"
+    itemId !== "Video-Based_Activity_02_01"
     && Array.isArray(next.components) && next.components.length > 0
     && Array.isArray(next.statements) && next.statements.length > 0
     && next.statements.some((s) => s?.correct_component)
@@ -135,12 +142,22 @@ export const normalizeEmbeddedActivity = (item) => {
             text: String(opt),
           };
         });
-        let bestAnswer = q.best_answer || q.bestAnswer || "";
+        let bestAnswer = q.best_answer
+          ?? q.bestAnswer
+          ?? q.correct_option
+          ?? q.correct_answer
+          ?? q.correctAnswer
+          ?? "";
         if (!bestAnswer && q.answer !== undefined) {
           const matched = mappedOptions.find(
             (opt) => opt.text === q.answer || opt.id === q.answer,
           );
-          bestAnswer = matched ? matched.id : (mappedOptions[0]?.id || "A");
+          bestAnswer = matched?.id || "";
+        } else if (bestAnswer !== "") {
+          const matched = mappedOptions.find(
+            (opt) => opt.text === bestAnswer || opt.id === bestAnswer,
+          );
+          if (matched) bestAnswer = matched.id;
         }
         const feedback = q.feedback && typeof q.feedback === "object"
           ? q.feedback
@@ -218,8 +235,8 @@ export function detectActivityRendererType(activity) {
     return "quiz";
   }
 
-  if (resolvedId === "Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
-    return "compassion_drag_drop";
+  if (normalizedType === "text" || normalizedType === "content" || normalizedType === "learning_content") {
+    return "learning_content";
   }
 
   if (
@@ -227,9 +244,15 @@ export function detectActivityRendererType(activity) {
     || activity.activity_mode === "interactive_html"
     || activity.activity_mode === "lumi_html"
     || normalizedType === "lumi_html"
+    || activity.rendering_method === "html"
     || (typeof activity.asset_path === "string" && /\.html(?:[?#].*)?$/i.test(activity.asset_path.trim()))
+    || (typeof activity.content_path === "string" && /\.html(?:[?#].*)?$/i.test(activity.content_path.trim()))
   ) {
     return "interactive_html";
+  }
+
+  if (resolvedId === "Activity_08_02" || resolvedId === "Video-Based_Activity_02_01") {
+    return "compassion_drag_drop";
   }
 
   const mode = activity.activity_mode;
@@ -287,7 +310,14 @@ export function detectActivityRendererType(activity) {
   }
   if (
     mode === "scenario_choice"
+    || mode === "multiple_choice"
     || (Array.isArray(activity.scenarios) && activity.scenarios.length > 0)
+    || (
+      normalizedType !== "quiz"
+      && normalizedType !== "assessment"
+      && Array.isArray(activity.questions)
+      && activity.questions.some((q) => q && typeof q === "object" && Array.isArray(q.options) && q.options.length > 0 && !q.purpose)
+    )
     || (hasOptions && (activity.scenario || activity.question))
   ) {
     return "scenario_choice";
@@ -331,6 +361,11 @@ export function isActivityDataComplete(activity) {
         (s) => typeof s?.scenario === "string" && s.scenario.trim() && Array.isArray(s?.options) && s.options.length > 0,
       );
     }
+    if (Array.isArray(activity.questions) && activity.questions.length > 0) {
+      return activity.questions.every(
+        (q) => typeof q?.question === "string" && q.question.trim() && Array.isArray(q?.options) && q.options.length > 0,
+      );
+    }
     const hasScenarioOrQuestion = Boolean(
       (typeof activity.scenario === "string" && activity.scenario.trim())
       || (typeof activity.question === "string" && activity.question.trim()),
@@ -357,6 +392,18 @@ export function isActivityDataComplete(activity) {
   if (rendererType === "sequence_ordering") {
     return Array.isArray(activity.stages) && activity.stages.length > 0
       && Array.isArray(activity.correct_order) && activity.correct_order.length > 0;
+  }
+  if (rendererType === "learning_content") {
+    return Boolean(
+      (typeof activity.content === "string" && activity.content.trim())
+      || (typeof activity.description === "string" && activity.description.trim())
+      || (typeof activity.summary === "string" && activity.summary.trim())
+      || (Array.isArray(activity.sections) && activity.sections.some(
+        (s) => (typeof s?.heading === "string" && s.heading.trim())
+          || (typeof s?.content === "string" && s.content.trim()),
+      ))
+      || (Array.isArray(activity.stages) && activity.stages.length > 0),
+    );
   }
   if (rendererType === "reflection_text") {
     return Boolean(
@@ -387,6 +434,7 @@ export function resolveContentActivityFromSkill({
       ...listOf(obj.items),
       ...listOf(obj.learning_items),
       ...listOf(obj.activities),
+      ...listOf(obj.grounding_practices),
       ...listOf(obj.videos),
       ...listOf(obj.learning_content),
       ...(obj.reflection ? [obj.reflection] : []),
@@ -518,6 +566,10 @@ export function canSubmitActivityModal(
     return practiceConfirmed === true;
   }
 
+  if (detectActivityRendererType(activity) === "learning_content") {
+    return true;
+  }
+
   const activityMode = activity.interaction_type
     || (activity.type === "reflection" ? "reflective" : "practical");
   if (activityMode === "reflective") {
@@ -527,5 +579,107 @@ export function canSubmitActivityModal(
     return Boolean(typeof reflectionText === "string" && reflectionText.trim()) && practiceConfirmed === true;
   }
   return practiceConfirmed === true;
+}
+
+const INTERNAL_ACTIVITY_MODE_VALUES = new Set([
+  "multi_bucket_drag_drop",
+  "structured_prompts",
+  "interactive_html",
+  "lumi_html",
+  "sensation_drag_drop",
+  "body_map_sensation",
+  "scenario_choice",
+  "scenario_based_multiple_choice",
+  "multiple_choice",
+  "guided_practice_steps",
+  "sequence_ordering",
+  "matching",
+  "matching_pairs",
+  "compassion_drag_drop",
+]);
+
+const ACTIVITY_MODE_TO_LABEL = {
+  multi_bucket_drag_drop: "Drag and Drop Activity",
+  compassion_drag_drop: "Drag and Drop Activity",
+  sensation_drag_drop: "Drag and Drop Activity",
+  body_map_sensation: "Drag and Drop Activity",
+  structured_prompts: "Reflective Activity",
+  interactive_html: "HTML Interactive Activity",
+  lumi_html: "HTML Interactive Activity",
+  multiple_choice: "Multiple Choice Activity",
+  scenario_choice: "Multiple Choice Activity",
+  scenario_based_multiple_choice: "Multiple Choice Activity",
+  guided_practice_steps: "Guided Practice",
+};
+
+export function isPersonalPractice(item) {
+  if (!item || typeof item !== "object") return false;
+  const type = String(item.type || item.item_type || "").trim().toLowerCase();
+  const category = String(item.category || "").trim().toLowerCase();
+  const displayCategory = String(item.display_category || "").trim().toLowerCase();
+  return (
+    type === "reflection"
+    || type === "practice"
+    || category === "grounding_practice"
+    || category === "grounding"
+    || displayCategory === "personal practice"
+  );
+}
+
+export function getPersonalPracticeSubtype(item) {
+  if (!isPersonalPractice(item)) return "";
+  const explicitSubtype = typeof item.activity_subtype === "string" && item.activity_subtype.trim()
+    ? item.activity_subtype.trim()
+    : (typeof item.practice_subtype === "string" ? item.practice_subtype.trim() : "");
+  if (explicitSubtype) return explicitSubtype;
+  const category = String(item.category || "").trim().toLowerCase();
+  const type = String(item.type || item.item_type || "").trim().toLowerCase();
+  if (
+    category === "grounding_practice"
+    || category === "grounding"
+    || item.activity_mode === "guided_practice_steps"
+    || type === "practice"
+  ) {
+    return "Grounding Practice";
+  }
+  return "Reflection";
+}
+
+export function getUserFacingActivityType(activity, fallback = "Interactive Activity") {
+  if (!activity || typeof activity !== "object") return fallback;
+
+  if (isPersonalPractice(activity)) {
+    const displayCat = typeof activity.display_category === "string" ? activity.display_category.trim() : "";
+    return displayCat || "Personal Practice";
+  }
+
+  const isInternalMode = (value) =>
+    INTERNAL_ACTIVITY_MODE_VALUES.has(String(value || "").trim().toLowerCase());
+
+  const explicitType = typeof activity.activity_type === "string" ? activity.activity_type.trim() : "";
+  if (explicitType && !isInternalMode(explicitType)) {
+    return explicitType;
+  }
+
+  const displayCategory = typeof activity.display_category === "string" ? activity.display_category.trim() : "";
+  if (displayCategory && !isInternalMode(displayCategory) && displayCategory !== "Interactive Activity") {
+    return displayCategory;
+  }
+
+  const rawMode = String(activity.activity_mode || "").trim().toLowerCase();
+  if (ACTIVITY_MODE_TO_LABEL[rawMode]) {
+    return ACTIVITY_MODE_TO_LABEL[rawMode];
+  }
+
+  const rendererType = detectActivityRendererType(activity);
+  if (ACTIVITY_MODE_TO_LABEL[rendererType]) {
+    return ACTIVITY_MODE_TO_LABEL[rendererType];
+  }
+
+  if (displayCategory && !isInternalMode(displayCategory)) {
+    return displayCategory;
+  }
+
+  return fallback;
 }
 

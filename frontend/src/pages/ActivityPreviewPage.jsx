@@ -11,7 +11,10 @@ import {
 } from "../utils/activityPreview";
 import {
   detectActivityRendererType,
+  getPersonalPracticeSubtype,
+  getUserFacingActivityType,
   isActivityDataComplete,
+  isPersonalPractice,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta";
 
@@ -184,13 +187,15 @@ export default function ActivityPreviewPage() {
       : "Activity Preview";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
+  const personalPractice = isPersonalPractice(activity);
+  const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(activity) : "";
   const badge = rendererType === "video"
     ? "Video"
     : rendererType === "quiz"
       ? "Quiz"
-      : activityMode === "reflective"
-        ? "Reflection"
-        : "Try this";
+      : personalPractice
+        ? `Personal Practice · ${practiceSubtype}`
+        : getUserFacingActivityType(activity, activityMode === "reflective" ? "Reflection" : "Try this");
 
   const handleSubmit = async (_submissionText, submissionOptions = {}) => {
     const targetSkillId = skillId || activity?.skill_id || activity?.chapter_id;
@@ -239,6 +244,12 @@ export default function ActivityPreviewPage() {
         "activity_preview",
         quizPayload,
         reflectionPayload,
+        {
+          objectiveId: paramObjectiveId || activity?.objective_id,
+          completionItem: activity,
+          completionEvidencePayload: submissionOptions.activityDetails
+            || submissionOptions.completionEvidencePayload,
+        },
       );
 
       const nextCompleted = isQuiz ? saved?.quiz_passed === true : true;
@@ -257,7 +268,7 @@ export default function ActivityPreviewPage() {
 
       if (isQuiz) {
         const questionsCount = Array.isArray(activity?.questions) ? activity.questions.length : 0;
-        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 80;
+        const passingScore = saved?.passing_score ?? activity?.passing_score ?? 90;
         return {
           ok: true,
           quizResult: {

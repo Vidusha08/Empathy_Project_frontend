@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,11 +18,11 @@ function loadSkill1() {
   return skills.find((s) => s.skill_id === "skill_01");
 }
 
-test("Skill 01 has six objectives, no quizzes, and all required learning resources", () => {
+test("Skill 01 has six objectives, final quiz_01_final, and all required learning resources", () => {
   const skill1 = loadSkill1();
   assert.ok(skill1);
   assert.equal(skill1.objectives.length, 6);
-  assert.equal(skill1.quiz ?? null, null);
+  assert.equal(skill1.quiz?.item_id, "quiz_01_final");
 
   for (const obj of skill1.objectives) {
     assert.equal(obj.quiz ?? null, null, `${obj.objective_id} must not have a quiz`);
@@ -43,7 +43,7 @@ test("Skill 01 Objective 01 integrates video_01_01 and activity_01_01_viva_bodym
   assert.equal(playableVideoUrlOf(sections.playableVideos[0]), "/Videos/calming-body-mind.mp4.mp4");
   assert.deepEqual(sections.videoBasedActivities.map((a) => a.item_id), ["activity_01_01_viva_bodymap"]);
   assert.deepEqual(sections.practiceActivities, []);
-  assert.deepEqual(sections.groundingPractices.map((g) => g.item_id), ["grounding_01_01"]);
+  assert.deepEqual(sections.groundingPractices.map((g) => g.item_id), []);
   assert.equal(sections.reflection?.item_id, "reflection_01_01");
 });
 
@@ -55,7 +55,7 @@ test("Skill 01 statistics exclude pending videos and quizzes and count all real 
     learnCount: 6,
     videoCount: 1,
     activityCount: 7,
-    groundingCount: 7,
+    groundingCount: 4,
     reflectionCount: 6,
   });
 });

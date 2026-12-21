@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,15 +44,16 @@ test("Skill 5 activities and reflections map to valid renderers with complete da
   const byId = Object.fromEntries(skill5.objectives.map((o) => [o.objective_id, o]));
 
   const mindMap = byId.obj_05_02.activities.find((a) => a.item_id === "activity_05_01");
-  assert.equal(detectActivityRendererType(mindMap), "structured_prompts");
+  assert.equal(detectActivityRendererType(mindMap), "interactive_html");
   assert.equal(isActivityDataComplete(mindMap), true);
-  assert.equal(mindMap.timer?.enabled, true);
-  assert.equal(mindMap.timer?.rounds?.length, 2);
+  assert.equal(mindMap.rendering_method, "html");
+  assert.equal(mindMap.content_path, "/activities/skill_05/activity_05_01.html");
 
   const matching = byId.obj_05_03.activities.find((a) => a.item_id === "activity_05_02");
-  assert.equal(detectActivityRendererType(matching), "matching_pairs");
+  assert.equal(detectActivityRendererType(matching), "interactive_html");
   assert.equal(isActivityDataComplete(matching), true);
-  assert.equal(matching.pairs.length, 7);
+  assert.equal(matching.rendering_method, "html");
+  assert.equal(matching.content_path, "/activities/skill_05/activity_05_02.html");
 
   for (const obj of skill5.objectives) {
     assert.equal(detectActivityRendererType(obj.reflection), "reflection_text");

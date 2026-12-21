@@ -339,7 +339,17 @@
           : "Not quite—review your answers above and click Reset to try again.";
         if (allOk && window.parent !== window) {
           window.parent.postMessage(
-            { type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Video-Based_Activity_02_01" },
+            {
+              type: "SKILL8_ACTIVITY_COMPLETE",
+              itemId: "Video-Based_Activity_02_01",
+              completionEvidencePayload: {
+                answers: {
+                  0: placements.q1,
+                  1: placements.q2,
+                  2: placements.q3,
+                },
+              },
+            },
             window.location.origin,
           );
         }

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const contentPagePath = path.resolve("src/pages/ContentPage.jsx");
-const contentCssPath = path.resolve("src/pages/ContentPage.css");
+import { fileURLToPath } from "node:url";
+
+const contentPagePath = fileURLToPath(new URL("../pages/ContentPage.jsx", import.meta.url));
+const contentCssPath = fileURLToPath(new URL("../pages/ContentPage.css", import.meta.url));
 
 const contentPageSource = fs.readFileSync(contentPagePath, "utf8");
 const contentCssSource = fs.readFileSync(contentCssPath, "utf8");

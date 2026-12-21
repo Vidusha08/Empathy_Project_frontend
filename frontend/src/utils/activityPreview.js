@@ -1,35 +1,26 @@
+import { GENERATED_ACTIVITY_HTML_PATHS } from "./generatedActivityHtmlMap.js";
+
 export const SKILL8_HTML_ACTIVITY_IDS = new Set([
-  "activity_01_04_choose_regulation_tool",
   "Video-Based_Activity_02_01",
-  "activity_02_03_sorting",
-  "activity_02_04_late_assignment",
   "activity_03_03",
   "activity_04_01",
   "activity_04_03",
-  "activity_05_02",
   "activity_06_01",
   "activity_06_05",
   "activity_06_07",
-  "activity_07_02",
   "activity_08_02_thinking_traps",
-  "Activity_08_02",
   "Video-Based_Activity_08_03",
   "activity_08_03_compassion_or_weakness",
   "activity_08_05_compassionate_action",
 ]);
 
 export const HTML_ACTIVITY_SRC_BY_ID = {
-  activity_01_04_choose_regulation_tool: "/Lumi/skill_01/activity_01_04.html",
-  activity_02_03_sorting: "/Lumi/skill_02/activity_02_01.html",
   activity_03_03: "/Lumi/skill_03/activity_03_03.html",
   activity_04_01: "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html",
   activity_04_03: "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html",
-  activity_05_02: "/Lumi/skill_05/activity_05_01.html",
   activity_06_01: "/Lumi/skill_06/activity_06_01.html",
   activity_06_05: "/Lumi/skill_06/activity_06_05.html",
   activity_06_07: "/Lumi/skill_06/activity_06_07.html",
-  activity_07_02: "/Lumi/skill_07/skill%207%20Empathy%20Sorting_%20Affective%20or%20Cognitive_.html",
-  Activity_08_02: "/Lumi/skill_08/Activity_08_02.html",
 };
 
 const PREVIEW_STORAGE_PREFIX = "empathy_activity_preview:";
@@ -55,11 +46,17 @@ export function resolveHtmlActivityUrl(activity, explicitActivityId = "") {
   const activityId = explicitActivityId || getActivityId(activity);
   if (!activityId) return "";
 
+  if (GENERATED_ACTIVITY_HTML_PATHS[activityId]) {
+    return GENERATED_ACTIVITY_HTML_PATHS[activityId];
+  }
+
   if (HTML_ACTIVITY_SRC_BY_ID[activityId]) {
     return HTML_ACTIVITY_SRC_BY_ID[activityId];
   }
 
-  const assetPath = typeof activity?.asset_path === "string" ? activity.asset_path.trim() : "";
+  const assetPath = typeof (activity?.asset_path || activity?.content_path) === "string"
+    ? (activity.asset_path || activity.content_path).trim()
+    : "";
   if (assetPath && /\.html(?:[?#].*)?$/i.test(assetPath)) {
     return assetPath.startsWith("/") || /^https?:\/\//i.test(assetPath)
       ? assetPath
@@ -90,7 +87,7 @@ export function buildActivityPreviewUrl(activity, options = {}) {
   const objectiveId = options.objectiveId || activity?.objective_id || "";
   if (objectiveId) params.set("objectiveId", objectiveId);
 
-  const itemType = options.itemType || activity?.type || activity?.item_type || "";
+  const itemType = options.itemType || activity?.type || activity?.item_type || activity?.activity_type || "";
   if (itemType) params.set("itemType", itemType);
 
   const htmlUrl = resolveHtmlActivityUrl(activity, activityId);

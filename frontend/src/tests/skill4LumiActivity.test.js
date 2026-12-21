@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,9 +35,10 @@ test("Skill 04 obj_04_01 replaces video_04_01 with interactive Lumi activity_04_
   const activity = (obj1.activities || []).find((a) => a.item_id === "activity_04_01");
   assert.ok(activity, "activity_04_01 must exist in obj_04_01.activities");
   assert.equal(activity.type, "activity");
-  assert.equal(activity.title, "Two Voices â€“ A Bad Quiz Result");
+  assert.equal(activity.title, "Two Voices – A Bad Quiz Result");
   assert.equal(activity.category, "interactive");
-  assert.equal(activity.asset_path, "/Lumi/skill_04/Skill%2004%20-%20Activity%2001.html");
+  assert.equal(activity.rendering_method, "html");
+  assert.equal(activity.content_path, "/activities/skill_04/activity_04_01.html");
   assert.ok(obj1.required_items.includes("activity_04_01"));
 
   const resolved = resolveContentActivityFromSkill({
@@ -52,18 +53,15 @@ test("Skill 04 obj_04_01 replaces video_04_01 with interactive Lumi activity_04_
   assert.equal(isActivityDataComplete(resolved), true);
 });
 
-test("activity_04_01 maps to the Skill 04 Lumi HTML file in CompassionInAction.jsx", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_04_01["']/);
-  assert.match(
-    compassionSrc,
-    /activity_04_01:\s*["']\/Lumi\/skill_04\/Skill%2004%20-%20Activity%2001\.html["']/,
-  );
+test("activity_04_01 maps to the Skill 04 HTML file on disk", () => {
+  const skill4 = loadSkill4();
+  const obj1 = skill4.objectives.find((o) => o.objective_id === "obj_04_01");
+  const activity = (obj1.activities || []).find((a) => a.item_id === "activity_04_01");
+  assert.equal(activity.content_path, "/activities/skill_04/activity_04_01.html");
 
   const htmlPath = path.resolve(
     __dirname,
-    "../../public/Lumi/skill_04/Skill 04 - Activity 01.html",
+    "../../public/activities/skill_04/activity_04_01.html",
   );
   assert.equal(fs.existsSync(htmlPath), true, "Skill 04 HTML activity file must exist");
 });
@@ -90,7 +88,8 @@ test("Skill 04 obj_04_03 replaces activity_04_03_happiness_tracker with interact
   assert.equal(activity.type, "activity");
   assert.equal(activity.activity_mode, "interactive_html");
   assert.equal(activity.category, "interactive");
-  assert.equal(activity.asset_path, "/Lumi/skill_04/Skill%2004%20-%20Activity%2002.html");
+  assert.equal(activity.rendering_method, "html");
+  assert.equal(activity.content_path, "/activities/skill_04/activity_04_03.html");
   assert.ok(obj3.required_items.includes("activity_04_03"));
 
   const resolved = resolveContentActivityFromSkill({
@@ -105,18 +104,15 @@ test("Skill 04 obj_04_03 replaces activity_04_03_happiness_tracker with interact
   assert.equal(isActivityDataComplete(resolved), true);
 });
 
-test("activity_04_03 maps to the Skill 04 Activity 02 Lumi HTML file in CompassionInAction.jsx", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_04_03["']/);
-  assert.match(
-    compassionSrc,
-    /activity_04_03:\s*["']\/Lumi\/skill_04\/Skill%2004%20-%20Activity%2002\.html["']/,
-  );
+test("activity_04_03 maps to the Skill 04 Activity 02 HTML file on disk", () => {
+  const skill4 = loadSkill4();
+  const obj3 = skill4.objectives.find((o) => o.objective_id === "obj_04_03");
+  const activity = (obj3.activities || []).find((a) => a.item_id === "activity_04_03");
+  assert.equal(activity.content_path, "/activities/skill_04/activity_04_03.html");
 
   const htmlPath = path.resolve(
     __dirname,
-    "../../public/Lumi/skill_04/Skill 04 - Activity 02.html",
+    "../../public/activities/skill_04/activity_04_03.html",
   );
   assert.equal(fs.existsSync(htmlPath), true, "Skill 04 Activity 02 HTML file must exist");
 });

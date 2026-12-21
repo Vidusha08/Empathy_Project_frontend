@@ -1,7 +1,6 @@
 ﻿// frontend/src/utils/e2e_scenarios.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyQuickCheckAnswer } from "../utils/quickCheck.js";
 
 // =====================================================================
 // Scenario H: FRONTEND END-TO-END VALIDATION

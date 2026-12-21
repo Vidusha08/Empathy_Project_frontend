@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Match Sensation Words to Their Bodily Descriptions — Empathy Learning</title>
+  <link rel="stylesheet" href="../shared/activity-base.css" />
+</head>
+<body>
+  <div id="activity-root"></div>
+  <script>
+    window.ACTIVITY_CONFIG = {
+  "item_id": "activity_01_02_sensation_words",
+  "type": "activity",
+  "display_category": "Interactive Activity",
+  "activity_mode": "multi_bucket_drag_drop",
+  "title": "Match Sensation Words to Their Bodily Descriptions",
+  "duration": "5 minutes",
+  "instructions": "Sort each bodily sensation descriptor into the matching sensation group.",
+  "buckets": [
+    "Temperature & Circulation",
+    "Muscle & Stomach Tension",
+    "Touch & Support"
+  ],
+  "items": [
+    {
+      "id": "sw_1",
+      "text": "Warmth in your palms",
+      "correct_bucket": "Temperature & Circulation"
+    },
+    {
+      "id": "sw_2",
+      "text": "Cold or clammy hands",
+      "correct_bucket": "Temperature & Circulation"
+    },
+    {
+      "id": "sw_3",
+      "text": "Tightness in your shoulders",
+      "correct_bucket": "Muscle & Stomach Tension"
+    },
+    {
+      "id": "sw_4",
+      "text": "Butterflies in your stomach",
+      "correct_bucket": "Muscle & Stomach Tension"
+    },
+    {
+      "id": "sw_5",
+      "text": "Steady pressure of feet on the floor",
+      "correct_bucket": "Touch & Support"
+    },
+    {
+      "id": "sw_6",
+      "text": "Solid contact of your back against a chair",
+      "correct_bucket": "Touch & Support"
+    }
+  ],
+  "category": "activity",
+  "skill_id": "skill_01",
+  "objective_id": "obj_01_02"
+};
+  </script>
+  <script src="../shared/activity-engine.js"></script>
+</body>
+</html>
