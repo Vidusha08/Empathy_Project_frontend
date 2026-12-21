@@ -205,12 +205,22 @@ H5P.RequestQueue=function(i,t){function e(e){t.call(this),this.processingQueue=!
                     }
                 }
 
-                function notifyComplete() {
+                function notifyComplete(score, maxScore) {
                     showBubbles();
                     if (!completedSent && window.parent !== window) {
                         completedSent = true;
                         window.parent.postMessage(
-                            { type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Activity_08_02" },
+                            {
+                                type: "SKILL8_ACTIVITY_COMPLETE",
+                                itemId: "Activity_08_02",
+                                completionEvidencePayload: {
+                                    completed: true,
+                                    source: "lumi_h5p",
+                                    score: score,
+                                    total: maxScore,
+                                    percentage: 100
+                                }
+                            },
                             window.location.origin
                         );
                     }
@@ -221,10 +231,23 @@ H5P.RequestQueue=function(i,t){function e(e){t.call(this),this.processingQueue=!
                         window.H5P.externalDispatcher.on("xAPI", function (event) {
                             var verb = typeof event.getVerb === "function" ? event.getVerb() : "";
                             if (verb === "answered" || verb === "completed") {
-                                var score = typeof event.getScore === "function" ? event.getScore() : null;
-                                var maxScore = typeof event.getMaxScore === "function" ? event.getMaxScore() : null;
-                                if (maxScore !== null && maxScore > 0 && score >= maxScore) {
-                                    notifyComplete();
+                                var score = typeof event.getScore === "function" ? event.getScore() : 0;
+                                var maxScore = typeof event.getMaxScore === "function" ? event.getMaxScore() : 0;
+                                var passed = maxScore > 0 && score >= maxScore;
+                                if (window.parent !== window) {
+                                    window.parent.postMessage(
+                                        {
+                                            type: "LUMI_H5P_RESULT",
+                                            itemId: "Activity_08_02",
+                                            score: score,
+                                            maxScore: maxScore,
+                                            passed: passed
+                                        },
+                                        window.location.origin
+                                    );
+                                }
+                                if (passed) {
+                                    notifyComplete(score, maxScore);
                                 } else {
                                     showBubbles();
                                 }

@@ -42,7 +42,7 @@ test("Skill 03 activities, video, reflections, and quizzes normalize to valid co
     ["obj_03_05", "activity_03_05", "activity", "interactive_html"],
     ["obj_03_05", "video_03_01", "video", "video"],
     ["obj_03_05", "Video-Based_Activity_03_01", "activity", "interactive_html"],
-    ["obj_03_06", "activity_03_07", "practice", "interactive_html"],
+    ["obj_03_06", "activity_03_07", "activity", "interactive_html"],
   ];
 
   for (const [objectiveId, itemId, itemType, expectedRenderer] of expectedRenderers) {

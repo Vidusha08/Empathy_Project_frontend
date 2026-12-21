@@ -33,7 +33,6 @@ const TARGET_ITEMS = [
   { id: "activity_02_07_bring_attention_back", skillId: "skill_02", objectiveId: "obj_02_03" },
   { id: "activity_02_08_one_activity_full_attention", skillId: "skill_02", objectiveId: "obj_02_04" },
   { id: "activity_02_09_before_you_react", skillId: "skill_02", objectiveId: "obj_02_05" },
-  { id: "activity_03_07", skillId: "skill_03", objectiveId: "obj_03_06" },
   { id: "grounding_04_01", skillId: "skill_04", objectiveId: "obj_04_01" },
   { id: "grounding_04_05", skillId: "skill_04", objectiveId: "obj_04_05" },
   { id: "grounding_04_07", skillId: "skill_04", objectiveId: "obj_04_07" },

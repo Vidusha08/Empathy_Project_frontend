@@ -11,11 +11,11 @@ export const resolveEntityId = (item) =>
       item?.activityId ||
       item?.videoId ||
       item?.quizId ||
+      item?.id ||
       item?.objective_id ||
       item?.objectiveId ||
       item?.skill_id ||
-      item?.chapter_id ||
-      item?.id;
+      item?.chapter_id;
 
 const idOf = resolveEntityId;
 
@@ -210,6 +210,30 @@ export function resolveModalActivity(message) {
       }
     }
   }
+  const skillId = merged.skill_id
+    || merged.chapter_id
+    || message?.skill?.skill_id
+    || message?.skill?.id
+    || message?.skill?.chapter_id;
+  const objectiveId = merged.objective_id
+    || merged.progress_objective_id
+    || message?.progressObjectiveId
+    || message?.learningObjective?.objective_id
+    || message?.learningObjective?.id;
+  const skillTitle = merged.skill_title
+    || merged.skill_name
+    || message?.skill?.skill_title
+    || message?.skill?.title
+    || message?.skill?.name;
+  const objectiveTitle = merged.objective_title
+    || merged.objective_name
+    || message?.learningObjective?.objective_title
+    || message?.learningObjective?.title
+    || message?.learningObjective?.name;
+  if (skillId && !merged.skill_id) merged.skill_id = skillId;
+  if (objectiveId && !merged.objective_id) merged.objective_id = objectiveId;
+  if (skillTitle && !merged.skill_title) merged.skill_title = skillTitle;
+  if (objectiveTitle && !merged.objective_title) merged.objective_title = objectiveTitle;
   delete merged.best_answer;
   return merged;
 }
@@ -217,6 +241,30 @@ export function resolveModalActivity(message) {
 export function playableVideoUrlOf(item) {
   const url = typeof item?.url === "string" ? item.url.trim() : "";
   return url && (/^(https?:|blob:|data:)/i.test(url) || url.startsWith("/")) ? url : "";
+}
+
+/**
+ * Determines the rendering format ("html" or "mp4") for a video activity
+ * from an explicit format property or the playable URL's file extension.
+ */
+export function getVideoContentFormat(item) {
+  const explicit = String(
+    item?.content_format || item?.format || item?.rendering_method || item?.mime_type || item?.mimeType || "",
+  ).trim().toLowerCase();
+
+  if (explicit === "html" || explicit === "text/html") {
+    return "html";
+  }
+  if (explicit === "mp4" || explicit === "video/mp4" || explicit === "video") {
+    return "mp4";
+  }
+
+  const url = playableVideoUrlOf(item);
+  if (!url) return "";
+  if (/\.html?(?:[?#].*)?$/i.test(url)) {
+    return "html";
+  }
+  return "mp4";
 }
 
 export function detectActivityRendererType(activity) {
@@ -336,6 +384,7 @@ export function detectActivityRendererType(activity) {
   }
   if (
     normalizedType === "reflection"
+    || isReflectionItem(activity)
     || activity.interaction_type === "reflective"
     || activity.interaction_type === "combined"
   ) {
@@ -444,6 +493,7 @@ export function resolveContentActivityFromSkill({
   };
 
   let matched = null;
+  let matchedObjective = null;
   let matchedObjectiveId = objectiveId || "";
 
   if (objectiveId) {
@@ -452,6 +502,9 @@ export function resolveContentActivityFromSkill({
     );
     if (targetObj) {
       matched = findInObjective(targetObj);
+      if (matched) {
+        matchedObjective = targetObj;
+      }
     }
   }
 
@@ -460,6 +513,7 @@ export function resolveContentActivityFromSkill({
       const found = findInObjective(obj);
       if (found) {
         matched = found;
+        matchedObjective = obj;
         matchedObjectiveId = matchedObjectiveId || obj?.objective_id || obj?.id || "";
         break;
       }
@@ -477,6 +531,25 @@ export function resolveContentActivityFromSkill({
   const source = matched && typeof matched === "object" ? matched : {};
   if (!matched && !fallbackActivity) return null;
 
+  const resolvedSkillTitle =
+    source.skill_title
+    || source.skill_name
+    || base.skill_title
+    || base.skill_name
+    || skillObj?.skill_title
+    || skillObj?.title
+    || skillObj?.name
+    || undefined;
+  const resolvedObjectiveTitle =
+    source.objective_title
+    || source.objective_name
+    || base.objective_title
+    || base.objective_name
+    || matchedObjective?.objective_title
+    || matchedObjective?.title
+    || matchedObjective?.name
+    || undefined;
+
   const merged = {
     ...base,
     ...source,
@@ -484,6 +557,8 @@ export function resolveContentActivityFromSkill({
     item_id: source.item_id || base.item_id || activityId,
     skill_id: source.skill_id || base.skill_id || skillId || idOf(skillObj),
     objective_id: source.objective_id || base.objective_id || matchedObjectiveId || undefined,
+    ...(resolvedSkillTitle ? { skill_title: resolvedSkillTitle } : {}),
+    ...(resolvedObjectiveTitle ? { objective_title: resolvedObjectiveTitle } : {}),
     type: source.type || source.item_type || base.type || base.item_type || itemType || "activity",
   };
 
@@ -596,6 +671,7 @@ const INTERNAL_ACTIVITY_MODE_VALUES = new Set([
   "matching",
   "matching_pairs",
   "compassion_drag_drop",
+  "draganddrop_activity",
 ]);
 
 const ACTIVITY_MODE_TO_LABEL = {
@@ -612,13 +688,27 @@ const ACTIVITY_MODE_TO_LABEL = {
   guided_practice_steps: "Guided Practice",
 };
 
+export function isReflectionItem(item) {
+  if (!item || typeof item !== "object") return false;
+  const type = String(item.type || item.item_type || "").trim().toLowerCase();
+  const category = String(item.category || "").trim().toLowerCase();
+  const practiceSubtype = String(item.practice_subtype || item.activity_subtype || "").trim().toLowerCase();
+  const itemId = String(idOf(item) || "").trim().toLowerCase();
+  return (
+    type === "reflection"
+    || category === "reflection"
+    || practiceSubtype === "reflection"
+    || itemId.startsWith("reflection_")
+  );
+}
+
 export function isPersonalPractice(item) {
   if (!item || typeof item !== "object") return false;
   const type = String(item.type || item.item_type || "").trim().toLowerCase();
   const category = String(item.category || "").trim().toLowerCase();
   const displayCategory = String(item.display_category || "").trim().toLowerCase();
   return (
-    type === "reflection"
+    isReflectionItem(item)
     || type === "practice"
     || category === "grounding_practice"
     || category === "grounding"
@@ -628,10 +718,6 @@ export function isPersonalPractice(item) {
 
 export function getPersonalPracticeSubtype(item) {
   if (!isPersonalPractice(item)) return "";
-  const explicitSubtype = typeof item.activity_subtype === "string" && item.activity_subtype.trim()
-    ? item.activity_subtype.trim()
-    : (typeof item.practice_subtype === "string" ? item.practice_subtype.trim() : "");
-  if (explicitSubtype) return explicitSubtype;
   const category = String(item.category || "").trim().toLowerCase();
   const type = String(item.type || item.item_type || "").trim().toLowerCase();
   if (
@@ -642,15 +728,205 @@ export function getPersonalPracticeSubtype(item) {
   ) {
     return "Grounding Practice";
   }
+  if (isReflectionItem(item)) {
+    return "Reflection";
+  }
+  const explicitSubtype = typeof item.activity_subtype === "string" && item.activity_subtype.trim()
+    ? item.activity_subtype.trim()
+    : (typeof item.practice_subtype === "string" ? item.practice_subtype.trim() : "");
+  if (explicitSubtype && explicitSubtype.toLowerCase() !== "reflective activity") {
+    return explicitSubtype;
+  }
   return "Reflection";
+}
+
+function formatSkillNumber(activity) {
+  const rawNumber = activity?.skill_number;
+  if (rawNumber !== undefined && rawNumber !== null && String(rawNumber).trim()) {
+    const match = String(rawNumber).trim().match(/(\d+)/);
+    if (match) return match[1].padStart(2, "0");
+  }
+  const rawId = String(activity?.skill_id || activity?.chapter_id || "").trim();
+  const idMatch = rawId.match(/(\d+)/);
+  if (idMatch) return idMatch[1].padStart(2, "0");
+  const itemIdMatch = String(idOf(activity) || "").trim().match(/reflection_(\d+)(?:_\d+)?/i);
+  if (itemIdMatch) return itemIdMatch[1].padStart(2, "0");
+  return "";
+}
+
+function formatObjectiveNumber(activity, skillNum = "") {
+  const rawNumber = activity?.objective_number;
+  if (rawNumber !== undefined && rawNumber !== null && String(rawNumber).trim()) {
+    const pairMatch = String(rawNumber).trim().match(/(\d+)[_.-](\d+)/);
+    if (pairMatch) {
+      return `${pairMatch[1].padStart(2, "0")}.${pairMatch[2].padStart(2, "0")}`;
+    }
+    const singleMatch = String(rawNumber).trim().match(/(\d+)/);
+    if (singleMatch) {
+      return skillNum ? `${skillNum}.${singleMatch[1].padStart(2, "0")}` : singleMatch[1].padStart(2, "0");
+    }
+  }
+  const rawId = String(activity?.objective_id || activity?.progress_objective_id || "").trim();
+  const pairMatch = rawId.match(/(\d+)[_.-](\d+)/);
+  if (pairMatch) {
+    return `${pairMatch[1].padStart(2, "0")}.${pairMatch[2].padStart(2, "0")}`;
+  }
+  const singleMatch = rawId.match(/(\d+)/);
+  if (singleMatch) {
+    return skillNum ? `${skillNum}.${singleMatch[1].padStart(2, "0")}` : singleMatch[1].padStart(2, "0");
+  }
+  const itemIdMatch = String(idOf(activity) || "").trim().match(/reflection_(\d+)[_.-](\d+)/i);
+  if (itemIdMatch) {
+    return `${itemIdMatch[1].padStart(2, "0")}.${itemIdMatch[2].padStart(2, "0")}`;
+  }
+  return "";
+}
+
+const RENDERER_TYPE_LABELS = {
+  scenario_choice: "Activity · Multiple Choice",
+  multiple_choice: "Activity · Multiple Choice",
+  multi_bucket_drag_drop: "Activity · Drag and Drop",
+  sensation_drag_drop: "Activity · Drag and Drop",
+  body_map_sensation: "Activity · Drag and Drop",
+  compassion_drag_drop: "Activity · Drag and Drop",
+  sequence_ordering: "Activity · Ordering",
+  matching_pairs: "Activity · Matching",
+  interactive_dialogue: "Activity · Interactive Dialogue",
+  structured_prompts: "Activity · Structured Prompts",
+  strategy_selection: "Activity · Strategy Selection",
+  interdependence_meal: "Activity · Interactive Activity",
+};
+
+const ACTIVITY_LABEL_TO_STANDARD = {
+  "Multiple Choice Activity": "Activity · Multiple Choice",
+  "Drag and Drop Activity": "Activity · Drag and Drop",
+  "Video-Based Activity": "Activity · Video-Based",
+  "Reflective Activity": "Activity · Reflective",
+  "HTML Interactive Activity": "Activity · Interactive Activity",
+  "Interactive Activity": "Activity · Interactive Activity",
+};
+
+export function getStandardizedCategoryTypeLabel(activity, rendererTypeOverride = "") {
+  if (!activity || typeof activity !== "object") return "Activity";
+  const rendererType = rendererTypeOverride || detectActivityRendererType(activity);
+
+  if (rendererType === "learning_content") {
+    const category = String(activity.category || "").trim();
+    return category ? `Learning Content · ${category}` : "Learning Content · Lesson";
+  }
+
+  if (rendererType === "video") {
+    return "Video · Learning Video";
+  }
+
+  if (rendererType === "quiz") {
+    const isFinal = Boolean(activity.final_quiz) || /final/i.test(String(idOf(activity) || ""));
+    return isFinal ? "Quiz · Final Assessment" : "Quiz · Knowledge Check";
+  }
+
+  if (isPersonalPractice(activity)) {
+    const subtype = isReflectionItem(activity) || rendererType === "reflection_text"
+      ? "Reflection"
+      : getPersonalPracticeSubtype(activity) || "Practice";
+    return `Personal Practice · ${subtype}`;
+  }
+
+  if (RENDERER_TYPE_LABELS[rendererType]) {
+    return RENDERER_TYPE_LABELS[rendererType];
+  }
+
+  const userFacing = getUserFacingActivityType(activity, "Interactive Activity");
+  if (ACTIVITY_LABEL_TO_STANDARD[userFacing]) {
+    return ACTIVITY_LABEL_TO_STANDARD[userFacing];
+  }
+  const normalizedMode = String(activity.activity_mode || "").trim().toLowerCase();
+  if (RENDERER_TYPE_LABELS[normalizedMode]) {
+    return RENDERER_TYPE_LABELS[normalizedMode];
+  }
+  if (/^activity\s*·/i.test(userFacing)) {
+    return userFacing;
+  }
+  const cleaned = userFacing.replace(/\s+Activity$/i, "").trim();
+  return cleaned ? `Activity · ${cleaned}` : "Activity · Interactive Activity";
+}
+
+export function getStandardizedPreviewHeaderInfo(
+  activity,
+  { isLoading = false, rendererType = "" } = {},
+) {
+  const resolvedRenderer = rendererType || detectActivityRendererType(activity);
+  const isLearningContent = resolvedRenderer === "learning_content";
+  const categoryTypeLabel = getStandardizedCategoryTypeLabel(activity, resolvedRenderer);
+
+  if (isLoading) {
+    return {
+      categoryTypeLabel,
+      skillLine: isLearningContent ? "Loading content..." : "Loading activity...",
+      objectiveLine: "",
+      fallbackTitle: isLearningContent ? "Learning Content" : "Activity",
+    };
+  }
+
+  if (!activity || typeof activity !== "object") {
+    return {
+      categoryTypeLabel,
+      skillLine: "",
+      objectiveLine: "",
+      fallbackTitle: isLearningContent ? "Learning Content" : "Activity",
+    };
+  }
+
+  const skillNum = formatSkillNumber(activity);
+  const objectiveNum = formatObjectiveNumber(activity, skillNum);
+  const skillName = String(activity.skill_title || activity.skill_name || "").trim();
+  const objectiveName = String(activity.objective_title || activity.objective_name || "").trim();
+
+  const skillPrefix = skillNum ? `Skill ${skillNum}` : "";
+  const objectivePrefix = objectiveNum ? `Objective ${objectiveNum}` : "";
+
+  const skillLine = skillPrefix && skillName
+    ? `${skillPrefix} | ${skillName}`
+    : skillName || skillPrefix;
+  const objectiveLine = objectivePrefix && objectiveName
+    ? `${objectivePrefix} | ${objectiveName}`
+    : objectiveName || objectivePrefix;
+
+  const rawTitle = String(activity.title || "").trim();
+  const rawQuestion = String(activity.question || "").trim();
+  const fallbackTitle = rawTitle && rawTitle !== "No activity selected" && rawTitle !== rawQuestion
+    ? rawTitle
+    : isReflectionItem(activity) || resolvedRenderer === "reflection_text"
+      ? "Reflection"
+      : isLearningContent
+        ? "Learning Content"
+        : "Activity";
+
+  return {
+    categoryTypeLabel,
+    skillLine,
+    objectiveLine,
+    fallbackTitle,
+  };
+}
+
+export function getReflectionHeaderInfo(activity) {
+  const { skillLine, objectiveLine, fallbackTitle } = getStandardizedPreviewHeaderInfo(activity);
+  return { skillLine, objectiveLine, fallbackTitle };
+}
+
+export function getReflectionHeaderTitle(activity) {
+  const { skillLine, objectiveLine, fallbackTitle } = getReflectionHeaderInfo(activity);
+  if (skillLine && objectiveLine) {
+    return `${skillLine} | ${objectiveLine}`;
+  }
+  return skillLine || objectiveLine || fallbackTitle;
 }
 
 export function getUserFacingActivityType(activity, fallback = "Interactive Activity") {
   if (!activity || typeof activity !== "object") return fallback;
 
   if (isPersonalPractice(activity)) {
-    const displayCat = typeof activity.display_category === "string" ? activity.display_category.trim() : "";
-    return displayCat || "Personal Practice";
+    return "Personal Practice";
   }
 
   const isInternalMode = (value) =>

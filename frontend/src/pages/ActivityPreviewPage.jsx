@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Clock, Play } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { getSkill, getSkills } from "../api/contentApi";
 import progressApi from "../api/progressApi";
 import ActivityRunner from "../components/content/ActivityRunner";
+import PreviewPopupHeader from "../components/content/PreviewPopupHeader";
 import {
   getActivityId,
   loadActivityPreviewSnapshot,
@@ -11,10 +12,7 @@ import {
 } from "../utils/activityPreview";
 import {
   detectActivityRendererType,
-  getPersonalPracticeSubtype,
-  getUserFacingActivityType,
   isActivityDataComplete,
-  isPersonalPractice,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta";
 
@@ -180,22 +178,6 @@ export default function ActivityPreviewPage() {
 
   const resolvedId = getActivityId(activity) || activityId;
   const rendererType = detectActivityRendererType(activity);
-  const title = activity?.title && activity.title !== "No activity selected"
-    ? activity.title
-    : isLoading
-      ? "Loading activity..."
-      : "Activity Preview";
-  const activityMode = activity?.interaction_type
-    || (activity?.type === "reflection" ? "reflective" : "practical");
-  const personalPractice = isPersonalPractice(activity);
-  const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(activity) : "";
-  const badge = rendererType === "video"
-    ? "Video"
-    : rendererType === "quiz"
-      ? "Quiz"
-      : personalPractice
-        ? `Personal Practice · ${practiceSubtype}`
-        : getUserFacingActivityType(activity, activityMode === "reflective" ? "Reflection" : "Try this");
 
   const handleSubmit = async (_submissionText, submissionOptions = {}) => {
     const targetSkillId = skillId || activity?.skill_id || activity?.chapter_id;
@@ -316,35 +298,12 @@ export default function ActivityPreviewPage() {
         </div>
 
         <div className="flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-          <div className="flex items-start justify-between gap-3 border-b border-gray-100 bg-emerald-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-xs">
-                <Play size={16} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                    {badge}
-                  </span>
-                  {activity?.duration && (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
-                      <Clock size={11} />
-                      {activity.duration}
-                    </span>
-                  )}
-                  {isCompleted && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                      <CheckCircle2 size={11} />
-                      Completed
-                    </span>
-                  )}
-                </div>
-                <h1 className="mt-0.5 text-lg font-semibold text-gray-900">
-                  {title}
-                </h1>
-              </div>
-            </div>
-          </div>
+          <PreviewPopupHeader
+            activity={activity}
+            isLoading={isLoading}
+            isCompleted={isCompleted}
+            headingAs="h1"
+          />
 
           <div className="px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             <ActivityRunner
