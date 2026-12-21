@@ -540,6 +540,82 @@
     draw();
   }
 
+  var DEFAULT_BODY_MAP_FEEDBACK = {
+    heading: "Great job noticing your body's signals!",
+    paragraphs: [
+      "Before an important event like your viva voce, your body may respond to nervousness or anticipation in different ways.",
+      "You may notice changes in your heart rate, breathing, muscle tension, stomach, or hands. Recognizing these physical sensations is an important first step towards understanding your body's responses."
+    ],
+    takeaway: "Remember: Everyone experiences these sensations differently. Take a moment to notice what your body is telling you."
+  };
+
+  function computeBodyMapProgress(partCount, sensationCount, submitted) {
+    var stepsDone = (partCount > 0 ? 1 : 0) + (sensationCount > 0 ? 1 : 0);
+    if (submitted) {
+      return {
+        percent: 100,
+        stepsDone: 2,
+        totalSteps: 2,
+        readyToSubmit: true,
+        statusText: "Completed",
+        labelText: "2 of 2 steps completed",
+      };
+    }
+    if (stepsDone === 0) {
+      return {
+        percent: 0,
+        stepsDone: 0,
+        totalSteps: 2,
+        readyToSubmit: false,
+        statusText: "Select at least one body part and one physical sensation",
+        labelText: "0 of 2 steps selected",
+      };
+    }
+    if (stepsDone === 1) {
+      return {
+        percent: 50,
+        stepsDone: 1,
+        totalSteps: 2,
+        readyToSubmit: false,
+        statusText: partCount > 0
+          ? "Now select at least one physical sensation"
+          : "Now select at least one body part",
+        labelText: "1 of 2 steps selected",
+      };
+    }
+    return {
+      percent: 90,
+      stepsDone: 2,
+      totalSteps: 2,
+      readyToSubmit: true,
+      statusText: "Ready to submit (" + partCount + " body part" + (partCount === 1 ? "" : "s") + ", " + sensationCount + " sensation" + (sensationCount === 1 ? "" : "s") + ")",
+      labelText: "2 of 2 steps selected",
+    };
+  }
+
+  function renderBodyMapFeedback(container, feedbackCfg) {
+    var summary = el("div", "act-summary act-summary--ok");
+    summary.setAttribute("role", "status");
+    if (typeof feedbackCfg === "string") {
+      summary.textContent = feedbackCfg;
+      container.appendChild(summary);
+      return;
+    }
+    var fb = feedbackCfg && typeof feedbackCfg === "object" ? feedbackCfg : DEFAULT_BODY_MAP_FEEDBACK;
+    if (fb.heading) {
+      summary.appendChild(el("p", "act-summary-title", fb.heading));
+    }
+    if (Array.isArray(fb.paragraphs)) {
+      fb.paragraphs.forEach(function (text) {
+        if (text) summary.appendChild(el("p", "act-summary-text", text));
+      });
+    }
+    if (fb.takeaway) {
+      summary.appendChild(el("p", "act-summary-takeaway", fb.takeaway));
+    }
+    container.appendChild(summary);
+  }
+
   function renderBodyMapSensation(body, cfg) {
     var parts = cfg.body_parts || [];
     var sensations = cfg.sensations || [];
@@ -559,12 +635,37 @@
 
     function draw() {
       container.innerHTML = "";
+      var partCount = Object.keys(selectedParts).length;
+      var sensationCount = Object.keys(selectedSensations).length;
+      var progress = computeBodyMapProgress(partCount, sensationCount, submitted);
+
+      var progressBox = el("div", "act-progress");
+      var progressHeader = el("div", "act-progress-header");
+      progressHeader.appendChild(el("span", "", progress.labelText));
+      progressHeader.appendChild(el("span", "act-progress-status", progress.statusText));
+      progressBox.appendChild(progressHeader);
+      var track = el("div", "act-progress-track");
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", String(progress.percent));
+      var fill = el("div", "act-progress-fill");
+      fill.style.width = progress.percent + "%";
+      track.appendChild(fill);
+      progressBox.appendChild(track);
+      container.appendChild(progressBox);
+
       var pPool = el("div", "act-pool");
-      pPool.appendChild(el("div", "act-pool-title", "1. Select Body Parts"));
+      var pHeader = el("div", "act-pool-header");
+      pHeader.appendChild(el("div", "act-pool-title", "1. Select Body Parts (choose all that apply)"));
+      pHeader.appendChild(el("span", "act-pool-count", partCount + " selected"));
+      pPool.appendChild(pHeader);
       parts.forEach(function (p) {
-        var chip = el("button", "act-chip" + (selectedParts[p] ? " is-selected" : ""), p);
+        var isSelected = Boolean(selectedParts[p]);
+        var chip = el("button", "act-chip" + (isSelected ? " is-selected" : ""), p);
         chip.type = "button";
         chip.disabled = submitted;
+        chip.setAttribute("aria-pressed", isSelected ? "true" : "false");
         chip.addEventListener("click", function () {
           selectedParts[p] = !selectedParts[p];
           if (!selectedParts[p]) delete selectedParts[p];
@@ -575,11 +676,16 @@
       container.appendChild(pPool);
 
       var sPool = el("div", "act-pool");
-      sPool.appendChild(el("div", "act-pool-title", "2. Select Physical Sensations"));
+      var sHeader = el("div", "act-pool-header");
+      sHeader.appendChild(el("div", "act-pool-title", "2. Select Physical Sensations (choose all that apply)"));
+      sHeader.appendChild(el("span", "act-pool-count", sensationCount + " selected"));
+      sPool.appendChild(sHeader);
       sensations.forEach(function (s) {
-        var chip = el("button", "act-chip" + (selectedSensations[s] ? " is-selected" : ""), s);
+        var isSelected = Boolean(selectedSensations[s]);
+        var chip = el("button", "act-chip" + (isSelected ? " is-selected" : ""), s);
         chip.type = "button";
         chip.disabled = submitted;
+        chip.setAttribute("aria-pressed", isSelected ? "true" : "false");
         chip.addEventListener("click", function () {
           selectedSensations[s] = !selectedSensations[s];
           if (!selectedSensations[s]) delete selectedSensations[s];
@@ -598,8 +704,9 @@
       var actions = el("div", "act-actions");
       var btn = el("button", "act-btn act-btn--primary", submitted ? "Completed" : "Submit Body Map");
       btn.type = "button";
-      btn.disabled = submitted || Object.keys(selectedParts).length === 0 || Object.keys(selectedSensations).length === 0;
+      btn.disabled = submitted || !progress.readyToSubmit;
       btn.addEventListener("click", function () {
+        if (submitted || !progress.readyToSubmit) return;
         submitted = true;
         notifyComplete(cfg, {
           body_parts: Object.keys(selectedParts),
@@ -611,7 +718,7 @@
       container.appendChild(actions);
 
       if (submitted) {
-        container.appendChild(el("div", "act-summary act-summary--ok", "Great job noticing your body sensations!"));
+        renderBodyMapFeedback(container, cfg.completion_feedback || DEFAULT_BODY_MAP_FEEDBACK);
       }
     }
     draw();
@@ -783,7 +890,7 @@
         }
 
         var opts = el("div", "act-options");
-        var derivedBest = q.best_answer || q.correct_answer;
+        var derivedBest = q.best_answer || q.correct_answer || q.correct_option;
         if (!derivedBest && Array.isArray(q.options)) {
           q.options.forEach(function (opt, oIdx) {
             if (!derivedBest && opt && typeof opt === "object" && opt.is_correct === true) {
@@ -1328,6 +1435,58 @@
 
   function renderLumiEmbed(body, cfg) {
     var wrap = el("div");
+    var requireH5p = Boolean(cfg.require_h5p_completion);
+    var totalQuestions = (cfg.scoring && cfg.scoring.total_questions) || 0;
+    var completed = false;
+    var lastResult = null;
+
+    var statusContainer = null;
+    if (requireH5p) {
+      statusContainer = el("div");
+      wrap.appendChild(statusContainer);
+    }
+
+    function drawH5pStatus() {
+      if (!statusContainer) return;
+      statusContainer.innerHTML = "";
+      var pct = 0;
+      var labelText = totalQuestions ? "0 of " + totalQuestions + " checked" : "Waiting for submission";
+      var statusText = "Complete the activity and click Check";
+      if (lastResult) {
+        var max = lastResult.maxScore || totalQuestions;
+        var raw = typeof lastResult.score === "number" ? lastResult.score : 0;
+        pct = max > 0 ? Math.max(0, Math.min(100, Math.round((raw / max) * 100))) : (lastResult.passed ? 100 : 0);
+        labelText = max > 0 ? raw + " of " + max + " points" : (lastResult.passed ? "Completed" : "Try again");
+        statusText = lastResult.passed
+          ? "Completed (" + pct + "%)"
+          : "Score " + pct + "% — review and Retry to get 100%";
+      }
+      var progressBox = el("div", "act-progress");
+      var progressHeader = el("div", "act-progress-header");
+      progressHeader.appendChild(el("span", "", labelText));
+      progressHeader.appendChild(el("span", "act-progress-status", statusText));
+      progressBox.appendChild(progressHeader);
+      var track = el("div", "act-progress-track");
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", String(pct));
+      var fill = el("div", "act-progress-fill");
+      fill.style.width = pct + "%";
+      track.appendChild(fill);
+      progressBox.appendChild(track);
+      statusContainer.appendChild(progressBox);
+
+      if (lastResult) {
+        var summary = el("div", "act-summary " + (lastResult.passed ? "act-summary--ok" : "act-summary--err"));
+        summary.setAttribute("role", "status");
+        summary.textContent = lastResult.passed
+          ? "Excellent! All concepts sorted correctly. Activity completed."
+          : "You scored " + lastResult.score + " of " + (lastResult.maxScore || totalQuestions) + ". Review the feedback in the activity and click Retry to try again.";
+        statusContainer.appendChild(summary);
+      }
+    }
+
     var iframe = document.createElement("iframe");
     iframe.src = cfg.lumi_src;
     iframe.title = cfg.title || "Interactive Activity";
@@ -1338,20 +1497,46 @@
     iframe.allowFullscreen = true;
     wrap.appendChild(iframe);
 
-    var completed = false;
-    var actions = el("div", "act-actions");
-    var btn = el("button", "act-btn act-btn--primary", "Mark Activity Completed");
-    btn.type = "button";
-    btn.addEventListener("click", function () {
-      if (completed) return;
-      completed = true;
-      btn.disabled = true;
-      btn.textContent = "Completed";
-      notifyComplete(cfg, { source: "lumi_embed", lumi_src: cfg.lumi_src });
-      wrap.appendChild(el("div", "act-summary act-summary--ok", "Activity marked as completed."));
-    });
-    actions.appendChild(btn);
-    wrap.appendChild(actions);
+    if (requireH5p) {
+      drawH5pStatus();
+      window.addEventListener("message", function (event) {
+        if (event.origin && window.location && window.location.origin && event.origin !== window.location.origin) return;
+        var data = event.data;
+        if (!data || data.type !== "LUMI_H5P_RESULT") return;
+        if (data.itemId && cfg.item_id && data.itemId !== cfg.item_id) return;
+        lastResult = {
+          score: typeof data.score === "number" ? data.score : 0,
+          maxScore: typeof data.maxScore === "number" ? data.maxScore : totalQuestions,
+          passed: Boolean(data.passed),
+        };
+        drawH5pStatus();
+        if (lastResult.passed && !completed) {
+          completed = true;
+          notifyComplete(cfg, {
+            completed: true,
+            source: "lumi_embed",
+            lumi_src: cfg.lumi_src,
+            score: lastResult.score,
+            total: lastResult.maxScore,
+            percentage: 100,
+          });
+        }
+      });
+    } else {
+      var actions = el("div", "act-actions");
+      var btn = el("button", "act-btn act-btn--primary", "Mark Activity Completed");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        if (completed) return;
+        completed = true;
+        btn.disabled = true;
+        btn.textContent = "Completed";
+        notifyComplete(cfg, { source: "lumi_embed", lumi_src: cfg.lumi_src });
+        wrap.appendChild(el("div", "act-summary act-summary--ok", "Activity marked as completed."));
+      });
+      actions.appendChild(btn);
+      wrap.appendChild(actions);
+    }
     body.appendChild(wrap);
   }
 

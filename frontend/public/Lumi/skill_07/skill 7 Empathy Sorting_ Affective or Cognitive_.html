@@ -167,9 +167,29 @@ pool.addEventListener("drop",function(e){
 checkBtn.addEventListener("click",function(){
   checked=true;
   render();
-  var allOk=CARDS.every(function(c){return placed[c.id]===c.type});
-  if(allOk&&window.parent!==window){
-    window.parent.postMessage({type:"SKILL8_ACTIVITY_COMPLETE",itemId:"activity_07_02"},window.location.origin);
+  var correctCount=CARDS.filter(function(c){return placed[c.id]===c.type}).length;
+  var allOk=correctCount===CARDS.length;
+  if(window.parent!==window){
+    window.parent.postMessage({
+      type:"LUMI_H5P_RESULT",
+      itemId:"activity_07_02",
+      score:correctCount,
+      maxScore:CARDS.length,
+      passed:allOk
+    },window.location.origin);
+    if(allOk){
+      window.parent.postMessage({
+        type:"SKILL8_ACTIVITY_COMPLETE",
+        itemId:"activity_07_02",
+        completionEvidencePayload:{
+          completed:true,
+          source:"lumi_custom",
+          score:correctCount,
+          total:CARDS.length,
+          percentage:100
+        }
+      },window.location.origin);
+    }
   }
 });
 document.getElementById("reset").addEventListener("click",function(){

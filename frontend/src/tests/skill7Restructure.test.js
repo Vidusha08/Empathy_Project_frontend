@@ -120,4 +120,23 @@ test("activity_07_02 uses unified HTML rendering with valid content_path", () =>
   assert.equal(SKILL8_HTML_ACTIVITY_IDS.has("activity_07_02"), false);
   assert.equal(HTML_ACTIVITY_SRC_BY_ID.activity_07_02, undefined);
   assert.equal(resolveHtmlActivityUrl(activity), "/activities/skill_07/activity_07_02.html");
+
+  const htmlPath = path.resolve(__dirname, "../../public/activities/skill_07/activity_07_02.html");
+  const lumiPath = path.resolve(
+    __dirname,
+    "../../public/Lumi/skill_07/skill 7 Empathy Sorting_ Affective or Cognitive_.html",
+  );
+  assert.equal(fs.existsSync(lumiPath), true, "Skill 07 Lumi HTML file must exist");
+
+  const html = fs.readFileSync(htmlPath, "utf8");
+  const configMatch = html.match(/window\.ACTIVITY_CONFIG\s*=\s*(\{[\s\S]*?\});/);
+  assert.ok(configMatch, "Expected window.ACTIVITY_CONFIG in activity_07_02.html");
+  const config = JSON.parse(configMatch[1]);
+  assert.equal(config.lumi_src, "/Lumi/skill_07/skill%207%20Empathy%20Sorting_%20Affective%20or%20Cognitive_.html");
+  assert.equal(config.require_h5p_completion, true);
+  assert.equal(config.scoring?.total_questions, 4);
+
+  const lumiHtml = fs.readFileSync(lumiPath, "utf8");
+  assert.ok(lumiHtml.includes("LUMI_H5P_RESULT"));
+  assert.ok(lumiHtml.includes("SKILL8_ACTIVITY_COMPLETE"));
 });

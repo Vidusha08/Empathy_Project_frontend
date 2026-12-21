@@ -4,7 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { filterContentPageSkill } from "../utils/contentPageFilter.js";
-import { detectActivityRendererType, isActivityDataComplete } from "../utils/embeddedActivityMeta.js";
+import {
+  detectActivityRendererType,
+  getVideoContentFormat,
+  isActivityDataComplete,
+  playableVideoUrlOf,
+} from "../utils/embeddedActivityMeta.js";
 import { buildSkill2LearningSequence } from "../utils/skill2Flow.js";
 import { getSkill2PostVideoRecommendations } from "../utils/skill2VideoRecommendations.js";
 
@@ -167,5 +172,37 @@ test("obj_02_03 includes Catch the Wandering Mind scenario drag-and-drop activit
     assert.ok(config.buckets.includes(item.correct_bucket), `Invalid bucket for ${item.id}`);
     assert.ok(item.feedback && item.feedback.length > 0, `Missing feedback for ${item.id}`);
   }
+});
+
+test("Skill 02 video_02_01 (HTML) and video_02_02 (MP4) preserve type video and resolve format-aware rendering", () => {
+  const skill2 = loadSkill2();
+  const filtered = filterContentPageSkill(skill2);
+  const obj1 = filtered.objectives.find((o) => o.objective_id === "obj_02_01");
+  const obj5 = filtered.objectives.find((o) => o.objective_id === "obj_02_05");
+
+  const htmlVideo = obj1?.videos?.find((v) => v.item_id === "video_02_01");
+  assert.ok(htmlVideo);
+  assert.equal(htmlVideo.type, "video");
+  assert.equal(htmlVideo.url, "/Lumi/skill_02/video_02_01_pause_before_you_post.html");
+  assert.equal(playableVideoUrlOf(htmlVideo), "/Lumi/skill_02/video_02_01_pause_before_you_post.html");
+  assert.equal(detectActivityRendererType(htmlVideo), "video");
+  assert.equal(getVideoContentFormat(htmlVideo), "html");
+  assert.equal(isActivityDataComplete(htmlVideo), true);
+
+  const htmlFilePath = path.resolve(__dirname, "../../public", htmlVideo.url.replace(/^\//, ""));
+  assert.equal(fs.existsSync(htmlFilePath), true);
+
+  const mp4Video = obj5?.videos?.find((v) => v.item_id === "video_02_02");
+  assert.ok(mp4Video);
+  assert.equal(mp4Video.type, "video");
+  assert.equal(playableVideoUrlOf(mp4Video), "/Videos/video_02_02.mp4");
+  assert.equal(detectActivityRendererType(mp4Video), "video");
+  assert.equal(getVideoContentFormat(mp4Video), "mp4");
+  assert.equal(isActivityDataComplete(mp4Video), true);
+
+  assert.equal(getVideoContentFormat({ url: "/Videos/custom", content_format: "html" }), "html");
+  assert.equal(getVideoContentFormat({ url: "/Lumi/custom", rendering_method: "html" }), "html");
+  assert.equal(getVideoContentFormat({ url: "/custom/asset", content_format: "mp4" }), "mp4");
+  assert.equal(getVideoContentFormat({ url: "Lumi/relative/no-leading-slash.html" }), "");
 });
 

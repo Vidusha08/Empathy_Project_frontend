@@ -54,6 +54,22 @@ test("Skill 8 interactive HTML activities map to interactive_html and complete d
   assert.equal(dragDrop.content_path, "/activities/skill_08/Activity_08_02.html");
   assert.equal(detectActivityRendererType(dragDrop), "interactive_html");
   assert.equal(isActivityDataComplete(dragDrop), true);
+
+  const htmlPath = path.resolve(__dirname, "../../public/activities/skill_08/Activity_08_02.html");
+  const lumiPath = path.resolve(__dirname, "../../public/Lumi/skill_08/Activity_08_02.html");
+  assert.equal(fs.existsSync(lumiPath), true, "Lumi/skill_08/Activity_08_02.html must exist");
+
+  const html = fs.readFileSync(htmlPath, "utf8");
+  const configMatch = html.match(/window\.ACTIVITY_CONFIG\s*=\s*(\{[\s\S]*?\});/);
+  assert.ok(configMatch, "Expected window.ACTIVITY_CONFIG in Activity_08_02.html");
+  const config = JSON.parse(configMatch[1]);
+  assert.equal(config.lumi_src, "/Lumi/skill_08/Activity_08_02.html");
+  assert.equal(config.require_h5p_completion, true);
+  assert.equal(config.scoring?.total_questions, 3);
+
+  const lumiHtml = fs.readFileSync(lumiPath, "utf8");
+  assert.ok(lumiHtml.includes("LUMI_H5P_RESULT"));
+  assert.ok(lumiHtml.includes("SKILL8_ACTIVITY_COMPLETE"));
 });
 
 test("Skill 8 has exactly one final quiz quiz_08_final with 80% stored threshold (90% enforced on backend)", () => {
