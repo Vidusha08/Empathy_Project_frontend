@@ -215,8 +215,38 @@ export function filterContentPageSkill(detail) {
   if (!detail || typeof detail !== "object") return detail;
 
   const skillId = detail?.skill?.skill_id || detail?.skill_id || detail?.chapter_id;
-  if (skillId === "skill_08" || skillId === "skill_07" || skillId === "skill_05") {
+  if (skillId === "skill_07" || skillId === "skill_05") {
     return detail;
+  }
+
+  if (skillId === "skill_08") {
+    const filterHiddenOnlyTarget = (obj) => {
+      if (!obj || typeof obj !== "object") return obj;
+      const next = { ...obj };
+      for (const key of ["objectives", "learning_objectives", "learningObjectives", "goals", "learning_goals"]) {
+        if (Array.isArray(next[key])) {
+          next[key] = next[key].map((objective) => {
+            if (!objective || typeof objective !== "object") return objective;
+            const updated = { ...objective };
+            for (const listKey of ["items", "learning_items", "learning_content", "activities", "videos"]) {
+              if (Array.isArray(updated[listKey])) {
+                updated[listKey] = updated[listKey].filter((item) => !HIDDEN_CONTENT_ITEM_IDS.has(itemIdOf(item)));
+              }
+            }
+            if (Array.isArray(updated.required_items)) {
+              updated.required_items = updated.required_items.filter((id) => !HIDDEN_CONTENT_ITEM_IDS.has(id));
+            }
+            return updated;
+          });
+        }
+      }
+      return next;
+    };
+    const filtered = filterHiddenOnlyTarget(detail);
+    if (filtered.skill && typeof filtered.skill === "object") {
+      filtered.skill = filterHiddenOnlyTarget(filtered.skill);
+    }
+    return filtered;
   }
 
   if (skillId === "skill_01") {

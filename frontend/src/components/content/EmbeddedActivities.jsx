@@ -459,7 +459,15 @@ export function BodyMapSensationActivity({ activity, completed, completing, onCo
     setList(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
   };
 
+  const stepsDone = (selectedParts.length > 0 ? 1 : 0) + (selectedSensations.length > 0 ? 1 : 0);
   const canFinish = selectedParts.length > 0 && selectedSensations.length > 0;
+  const progressStatus = completed
+    ? "2 of 2 steps completed"
+    : stepsDone === 0
+      ? "0 of 2 steps selected — choose at least one body part and one physical sensation"
+      : stepsDone === 1
+        ? `1 of 2 steps selected — ${selectedParts.length > 0 ? "now select at least one physical sensation" : "now select at least one body part"}`
+        : `Ready to submit (${selectedParts.length} body area(s), ${selectedSensations.length} sensation(s) selected)`;
 
   const handleSubmit = async () => {
     if (!canFinish || completed || completing) return;
@@ -519,12 +527,25 @@ export function BodyMapSensationActivity({ activity, completed, completing, onCo
         <p style={{ fontSize: "0.9rem", opacity: 0.9 }}>{activity.example_note}</p>
       )}
 
+      {completed && (
+        <div className="scenario-choice-feedback is-correct" role="status">
+          <strong>{activity.completion_feedback?.heading || "Great job noticing your body's signals!"}</strong>
+          <p>
+            Before an important event like your viva voce, your body may respond to nervousness or anticipation in different ways.
+          </p>
+          <p>
+            You may notice changes in your heart rate, breathing, muscle tension, stomach, or hands. Recognizing these physical sensations is an important first step towards understanding your body's responses.
+          </p>
+          <p>
+            <strong>
+              {activity.completion_feedback?.takeaway || "Remember: Everyone experiences these sensations differently. Take a moment to notice what your body is telling you."}
+            </strong>
+          </p>
+        </div>
+      )}
+
       <div className="sensation-activity__completion">
-        <span>
-          {completed
-            ? "Activity completed"
-            : `${selectedParts.length} body area(s), ${selectedSensations.length} sensation(s) selected`}
-        </span>
+        <span>{progressStatus}</span>
         {!completed && (
           <button
             type="button"

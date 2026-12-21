@@ -40,7 +40,7 @@ test("Skill 01 Objective 01 integrates video_01_01 and activity_01_01_viva_bodym
 
   const sections = getSkill1ObjectiveSections(obj1);
   assert.deepEqual(sections.playableVideos.map((v) => v.item_id), ["video_01_01"]);
-  assert.equal(playableVideoUrlOf(sections.playableVideos[0]), "/Videos/calming-body-mind.mp4.mp4");
+  assert.equal(playableVideoUrlOf(sections.playableVideos[0]), "/Videos/Skill 1.mp4");
   assert.deepEqual(sections.videoBasedActivities.map((a) => a.item_id), ["activity_01_01_viva_bodymap"]);
   assert.deepEqual(sections.practiceActivities, []);
   assert.deepEqual(sections.groundingPractices.map((g) => g.item_id), []);

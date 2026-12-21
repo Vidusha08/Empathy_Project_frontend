@@ -1784,9 +1784,17 @@ export default function ChatPage() {
             ...baseActivity,
             ...safeItem,
             id: activityId,
+            skill_id: safeItem.skill_id || baseActivity?.skill_id || skillId,
+            objective_id: safeItem.objective_id || baseActivity?.objective_id || objectiveId,
             progress_item_id: baseActivity?.progress_item_id || activityId,
             progress_item_type: baseActivity?.progress_item_type || safeItem.type || "activity",
             progress_objective_id: baseActivity?.progress_objective_id || safeItem.objective_id || objectiveId,
+            ...(safeItem.skill_title || baseActivity?.skill_title || msg?.skill?.skill_title || msg?.skill?.title
+              ? { skill_title: safeItem.skill_title || baseActivity?.skill_title || msg?.skill?.skill_title || msg?.skill?.title }
+              : {}),
+            ...(safeItem.objective_title || baseActivity?.objective_title || msg?.learningObjective?.objective_title || msg?.learningObjective?.title
+              ? { objective_title: safeItem.objective_title || baseActivity?.objective_title || msg?.learningObjective?.objective_title || msg?.learningObjective?.title }
+              : {}),
           };
           setActiveActivityMessage((current) => (
             current?.id === msg.id

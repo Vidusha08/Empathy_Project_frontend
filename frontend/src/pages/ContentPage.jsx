@@ -24,6 +24,7 @@ import {
   getUserFacingActivityType,
   isActivityDataComplete,
   normalizeEmbeddedActivity,
+  playableVideoUrlOf,
   resolveContentActivityFromSkill,
   resolveEntityId as idOf,
 } from "../utils/embeddedActivityMeta";
@@ -50,10 +51,6 @@ const learningContentPreviewOf = (item) => {
   return normalized.length > 180 ? `${normalized.slice(0, 177).trimEnd()}...` : normalized;
 };
 const typeOf = (item, fallback = "learning_item") => String(item?.item_type || item?.type || fallback).toLowerCase();
-const playableVideoUrlOf = (item) => {
-  const url = typeof item?.url === "string" ? item.url.trim() : "";
-  return url && (/^(https?:|blob:|data:)/i.test(url) || url.startsWith("/")) ? url : "";
-};
 const keyOf = (item, index, prefix) => `${prefix}-${idOf(item) || titleOf(item)}-${index}`;
 const detailList = (detail, keys) => {
   const candidates = Array.isArray(keys) ? keys : [keys];
@@ -371,6 +368,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
             !a?.optional
             && !isGroundingCategory(a)
             && !(isSkill01 && idOf(a) === SKILL_1_BODYMAP_ID)
+            && !(isSkill08 && a?.activity_type === "videobased_activity")
             && !(
               skillId === "skill_02"
               && (idOf(a) === SKILL_2_LATE_ASSIGNMENT_ID || idOf(a) === SKILL_2_REEL_ACTIVITY_ID)
@@ -608,7 +606,14 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                           skillId,
                           objectiveId: objId,
                           activityId: refId,
-                          activity: { ...reflectionItem, type: "reflection", objective_id: objId },
+                          activity: {
+                            ...reflectionItem,
+                            type: "reflection",
+                            skill_id: skillId,
+                            objective_id: objId,
+                            skill_title: detail?.skill_title || detail?.title || "",
+                            objective_title: objective?.objective_title || objective?.title || "",
+                          },
                           itemType: "reflection",
                           savedReflection: savedText || "",
                         })}

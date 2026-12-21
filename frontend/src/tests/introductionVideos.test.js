@@ -22,12 +22,22 @@ test("normalizeIntroSkillId normalizes numeric and prefixed skill IDs", () => {
   assert.equal(normalizeIntroSkillId(null), "");
 });
 
-test("Skill 05 resolves to its introduction video file in public/Videos/Introduction Videos", () => {
-  const intro = getIntroductionVideoForSkill("skill_05");
-  assert.ok(intro);
-  assert.equal(intro.skillId, "skill_05");
-  assert.equal(intro.filename, "Skill 5.mp4");
-  assert.equal(intro.src, "/Videos/Introduction%20Videos/Skill%205.mp4");
+test("All skills (Skill 01 to Skill 08) resolve to their introduction video files in public/Videos/Introduction Videos", () => {
+  for (let skillNumber = 1; skillNumber <= 8; skillNumber += 1) {
+    const skillId = `skill_${String(skillNumber).padStart(2, "0")}`;
+    const expectedFilename = `Skill ${skillNumber}.mp4`;
+    const intro = getIntroductionVideoForSkill(skillId);
+
+    assert.ok(intro, `Expected introduction video entry for ${skillId}`);
+    assert.equal(intro.skillId, skillId);
+    assert.equal(intro.filename, expectedFilename);
+    assert.equal(intro.src, `/Videos/Introduction%20Videos/Skill%20${skillNumber}.mp4`);
+    assert.equal(intro.title, "Introduction Video");
+    assert.equal(
+      intro.description,
+      "Watch this introduction before beginning the learning objectives.",
+    );
+  }
 
   for (const entry of Object.values(SKILL_INTRODUCTION_VIDEOS)) {
     const filePath = path.join(introVideosDir, entry.filename);
@@ -36,7 +46,7 @@ test("Skill 05 resolves to its introduction video file in public/Videos/Introduc
 });
 
 test("Skills without an introduction video return null", () => {
-  for (const id of ["skill_01", "skill_02", "skill_03", "skill_04", "skill_06", "skill_07", "skill_08", "", null]) {
+  for (const id of ["skill_09", "skill_99", "", null]) {
     assert.equal(getIntroductionVideoForSkill(id), null);
   }
 });

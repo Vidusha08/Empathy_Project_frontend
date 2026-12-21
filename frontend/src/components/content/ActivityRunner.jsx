@@ -4,6 +4,7 @@ import {
   canSubmitActivityModal,
   detectActivityRendererType,
   getActivityFeedback,
+  getVideoContentFormat,
   isActivityDataComplete,
   normalizeEmbeddedActivity,
   playableVideoUrlOf,
@@ -91,7 +92,20 @@ export default function ActivityRunner({
     || activity?.type === "practice"
     || activity?.category === "grounding_practice"
     || ["guided_practice_steps", "naikan_practice"].includes(rendererType);
-  const instructions = activity?.instructions || activity?.content || activity?.description || activity?.question || "";
+  const rawInstructions = activity?.instructions || activity?.content || activity?.description || "";
+  const normalizedQuestion = String(activity?.question || "").trim();
+  const instructions = !activity?.scenario && normalizedQuestion && rawInstructions.trim() === normalizedQuestion
+    ? ""
+    : rawInstructions || (activity?.scenario ? activity?.question || "" : "");
+  const normalizedInstructions = String(instructions || "").trim();
+  const extraReflectionQuestions = Array.isArray(activity?.questions)
+    ? activity.questions.filter((q, idx, arr) => {
+        const text = String(q || "").trim();
+        if (!text) return false;
+        if (text === normalizedQuestion || text === normalizedInstructions) return false;
+        return arr.findIndex((item) => String(item || "").trim() === text) === idx;
+      })
+    : [];
   const effectiveCompleted = Boolean(completedFeedback) || (isCompleted && !retryingInReview);
   const rawVideoCheckQuestions = activity?.completion_check?.questions || activity?.questions;
   const videoCheckQuestions = activity?.completion_policy === "video_check"
@@ -793,18 +807,33 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {rendererType === "video" && (
+          {rendererType === "video" && (() => {
+            const videoUrl = playableVideoUrlOf(activity);
+            const videoFormat = getVideoContentFormat(activity);
+            return (
             <div className="space-y-3">
-              {playableVideoUrlOf(activity) ? (
-                <video
-                  className="w-full max-h-[62vh] rounded-xl border border-gray-200 bg-black object-contain"
-                  controls
-                  preload="metadata"
-                  aria-label={title}
-                >
-                  <source src={playableVideoUrlOf(activity)} type="video/mp4" />
-                  Your browser does not support the video tag.
-                </video>
+              {videoUrl ? (
+                videoFormat === "html" ? (
+                  <div className="w-full overflow-hidden rounded-xl border border-gray-200 bg-black">
+                    <iframe
+                      src={videoUrl}
+                      title={title}
+                      className="block w-full h-[clamp(360px,62vh,680px)] border-0"
+                      allowFullScreen
+                      loading="lazy"
+                    />
+                  </div>
+                ) : (
+                  <video
+                    className="w-full max-h-[62vh] rounded-xl border border-gray-200 bg-black object-contain"
+                    controls
+                    preload="metadata"
+                    aria-label={title}
+                  >
+                    <source src={videoUrl} type="video/mp4" />
+                    Your browser does not support the video tag.
+                  </video>
+                )
               ) : (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm text-gray-800 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -851,19 +880,20 @@ export default function ActivityRunner({
                     </fieldset>
                   ))}
                 </div>
-              ) : (
+              ) : !effectiveCompleted ? (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
                   Playback alone cannot complete this video. A server-authored knowledge check is not available yet.
                 </p>
-              )}
+              ) : null}
             </div>
-          )}
+            );
+          })()}
 
           {rendererType === "reflection_text" && (
             <div className="space-y-3">
-              {Array.isArray(activity.questions) && activity.questions.length > 0 && (
+              {extraReflectionQuestions.length > 0 && (
                 <ul className="list-disc pl-5 space-y-1 text-xs leading-5 text-gray-600">
-                  {activity.questions.map((q, idx) => (
+                  {extraReflectionQuestions.map((q, idx) => (
                     <li key={idx}>{q}</li>
                   ))}
                 </ul>
@@ -991,7 +1021,9 @@ export default function ActivityRunner({
                     ? "Saving..."
                     : rendererType === "learning_content"
                       ? "Mark as Read"
-                      : "Submit Activity"}
+                      : rendererType === "reflection_text"
+                        ? "Submit"
+                        : "Submit Activity"}
                 </button>
               </>
             )}

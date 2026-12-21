@@ -160,6 +160,7 @@ test("Skill 04 six activities have user-facing activity types matching their int
     {
       id: "activity_04_02_spot_thinking_trap",
       activityType: "Drag and Drop Activity",
+      rawActivityType: "draganddrop_activity",
       mode: "multi_bucket_drag_drop",
       renderer: "multi_bucket_drag_drop",
     },
@@ -190,6 +191,7 @@ test("Skill 04 six activities have user-facing activity types matching their int
     {
       id: "activity_04_04_aspiration_or_expectation",
       activityType: "Drag and Drop Activity",
+      rawActivityType: "draganddrop_activity",
       mode: "multi_bucket_drag_drop",
       renderer: "multi_bucket_drag_drop",
     },
@@ -199,7 +201,7 @@ test("Skill 04 six activities have user-facing activity types matching their int
     const act = byId.get(spec.id);
     assert.ok(act, `Missing activity ${spec.id}`);
     assert.equal(act.activity_mode, spec.mode);
-    assert.equal(act.activity_type, spec.activityType);
+    assert.equal(act.activity_type, spec.rawActivityType || spec.activityType);
     assert.equal(act.display_category, spec.activityType);
     assert.equal(getUserFacingActivityType(act), spec.activityType);
     assert.equal(detectActivityRendererType(act), "interactive_html");

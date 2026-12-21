@@ -149,7 +149,7 @@ test("filterContentPageSkill preserves skill_01 playable videos, activities, gro
       {
         objective_id: "obj_01_01",
         videos: [
-          { item_id: "video_01_01", type: "video", url: "/Videos/calming-body-mind.mp4.mp4" },
+          { item_id: "video_01_01", type: "video", url: "/Videos/Skill 1.mp4" },
           { item_id: "video_01_05_pending_sns", type: "video", url: null, pending_asset: true },
         ],
         activities: [{ item_id: "activity_01_01_viva_bodymap", type: "activity" }],
@@ -157,7 +157,7 @@ test("filterContentPageSkill preserves skill_01 playable videos, activities, gro
         quiz: { item_id: "quiz_01_01", type: "quiz", questions: [{ question_id: "q_01_01_01" }] },
         required_items: ["content_01_01", "video_01_01", "activity_01_01_viva_bodymap", "reflection_01_01", "quiz_01_01"],
         items: [
-          { item_id: "video_01_01", type: "video", url: "/Videos/calming-body-mind.mp4.mp4" },
+          { item_id: "video_01_01", type: "video", url: "/Videos/Skill 1.mp4" },
           { item_id: "video_01_05_pending_sns", type: "video", url: null },
           { item_id: "activity_01_01_viva_bodymap", type: "activity" },
           { item_id: "reflection_01_01", type: "reflection" },
