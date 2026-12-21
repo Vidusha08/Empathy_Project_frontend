@@ -15,9 +15,64 @@
   max-height: 90vh;
 }
 
+.activity-popup-modal input[type="radio"],
+.activity-popup-modal input[type="checkbox"] {
+  accent-color: var(--app-accent, #9333ea);
+}
+
+.activity-popup-modal__icon-btn:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--app-accent, #9333ea);
+}
+
+.activity-popup-modal__btn-primary {
+  background-color: var(--app-accent, #9333ea);
+  color: #ffffff;
+}
+
+.activity-popup-modal__btn-primary:hover:not(:disabled) {
+  background-color: var(--app-accent-hover, #7e22ce);
+}
+
+.activity-popup-modal__btn-secondary {
+  border: 1px solid color-mix(in srgb, var(--app-accent, #9333ea) 32%, transparent);
+  background-color: var(--app-accent-subtle, rgba(147, 51, 234, 0.14));
+  color: var(--app-accent, #9333ea);
+}
+
+.activity-popup-modal__btn-secondary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--app-accent, #9333ea) 22%, transparent);
+}
+
+.activity-popup-modal__tint-box {
+  border: 1px solid color-mix(in srgb, var(--app-accent, #9333ea) 24%, transparent);
+  background-color: color-mix(in srgb, var(--app-accent, #9333ea) 7%, #ffffff);
+}
+
+.activity-popup-modal__tint-heading {
+  color: var(--app-accent, #9333ea);
+}
+
+.activity-popup-modal__option-selected {
+  border-color: var(--app-accent, #9333ea);
+  background-color: color-mix(in srgb, var(--app-accent, #9333ea) 10%, #ffffff);
+  color: var(--app-text, #1f2937);
+  box-shadow: 0 0 0 1px var(--app-accent, #9333ea);
+}
+
+.activity-popup-modal__option-badge-selected {
+  background-color: var(--app-accent, #9333ea);
+  color: #ffffff;
+}
+
+.activity-popup-modal__textarea:focus {
+  border-color: var(--app-accent, #9333ea);
+  box-shadow: 0 0 0 3px var(--app-focus-ring, rgba(147, 51, 234, 0.16));
+}
+
 .activity-popup-modal__body {
   scrollbar-width: thin;
-  scrollbar-color: #c8d8cf #f7f9f8;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .activity-popup-modal__body::-webkit-scrollbar {
@@ -25,17 +80,18 @@
 }
 
 .activity-popup-modal__body::-webkit-scrollbar-track {
-  background: #f7f9f8;
+  background: transparent;
 }
 
 .activity-popup-modal__body::-webkit-scrollbar-thumb {
-  background-color: #c8d8cf;
+  background-color: var(--scrollbar-thumb);
   border-radius: 999px;
-  border: 2px solid #f7f9f8;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 .activity-popup-modal__body::-webkit-scrollbar-thumb:hover {
-  background-color: #9ed1bd;
+  background-color: var(--app-accent, #9333ea);
 }
 
 @media (max-width: 1024px) {
@@ -61,7 +117,7 @@
   padding: clamp(24px, 4vw, 48px);
   color: var(--progress-ink);
   background: transparent;
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
 }
 
 .content-page::-webkit-scrollbar {
@@ -188,8 +244,8 @@
 .content-page__eyebrow {
   margin: 0 0 7px;
   color: var(--progress-accent);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -197,17 +253,17 @@
 .content-page__title {
   margin: 0 0 8px;
   color: #172554;
-  font-size: clamp(28px, 4vw, 42px);
+  font-size: var(--text-page-title);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .content-page__subtitle {
   max-width: 620px;
   margin: 0 0 22px;
   color: var(--progress-muted);
-  font-size: 15px;
+  font-size: var(--text-subtitle);
   line-height: 1.6;
 }
 
@@ -304,14 +360,14 @@
 }
 
 .skill-card__title {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.3;
+  font-size: var(--text-card-title);
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .skill-card__description {
   color: var(--progress-muted);
-  font-size: 13px;
+  font-size: var(--text-body);
   line-height: 1.55;
 }
 
@@ -321,8 +377,8 @@
   align-items: center;
   margin-top: 8px;
   color: var(--progress-accent-dark);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: 700;
 }
 
 .skill-detail {
@@ -415,13 +471,15 @@
 
 .skill-detail__headline h1 {
   margin: 0 0 10px;
-  font-size: clamp(28px, 4vw, 42px);
-  line-height: 1.1;
+  font-size: var(--text-page-title);
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .skill-detail__headline p:last-child {
   margin: 0;
   color: var(--progress-muted);
+  font-size: var(--text-subtitle);
   line-height: 1.65;
 }
 
@@ -502,7 +560,8 @@
 
 .panel-block__header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-section-title);
+  font-weight: 700;
 }
 
 .panel-block__header--stacked {
@@ -544,21 +603,22 @@
 
 .objective-card__index {
   color: var(--progress-accent-dark);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .objective-card h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-card-title);
   line-height: 1.45;
 }
 
 .objective-card p {
   margin: 0;
   color: var(--progress-muted);
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 
@@ -706,7 +766,8 @@
   position: relative;
   z-index: 1;
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-section-title);
+  font-weight: 700;
 }
 
 .learning-item-card {
@@ -758,14 +819,15 @@
 
 .learning-item-card h4 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-card-title);
+  font-weight: 700;
   line-height: 1.4;
 }
 
 .learning-item-card p {
   margin: 0;
   color: var(--progress-muted);
-  font-size: 13px;
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 
@@ -1171,7 +1233,7 @@
 
 .resource-card h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-card-title);
 }
 
 .resource-card p {

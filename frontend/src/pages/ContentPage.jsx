@@ -30,6 +30,7 @@ import {
 } from "../utils/embeddedActivityMeta";
 import { filterContentPageSkill } from "../utils/contentPageFilter";
 import { getIntroductionVideoForSkill } from "../utils/introductionVideos";
+import { ambientSoundManager } from "../theme/ambientSoundManager";
 import "./ContentPage.css";
 
 const listOf = (value) => Array.isArray(value) ? value : [];
@@ -194,6 +195,14 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   const isSkill01 = skillId === "skill_01";
   const isSkill04 = skillId === "skill_04";
   const introVideo = getIntroductionVideoForSkill(skillId);
+  const introVideoSourceId = introVideo?.src ? `intro-video:${skillId}:${introVideo.src}` : null;
+
+  useEffect(() => {
+    if (!introVideoSourceId) return undefined;
+    return () => {
+      ambientSoundManager.resumeAfterVideo(introVideoSourceId);
+    };
+  }, [introVideoSourceId]);
   const objectives = detailList(detail, ["objectives", "learning_objectives"]);
   const definitions = detailList(detail, ["definitions", "concept_definitions", "definitionList"]);
   const rawConcepts = detailList(detail, ["key_concepts", "keyConcepts", "concepts", "learning_concepts", "learningConcepts"]);
@@ -347,6 +356,8 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
               preload="metadata"
               playsInline
               src={introVideo.src}
+              onPlay={() => ambientSoundManager.suspendForVideo(introVideoSourceId)}
+              onEnded={() => ambientSoundManager.resumeAfterVideo(introVideoSourceId)}
             >
               Your browser does not support the video tag.
             </video>

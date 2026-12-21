@@ -30,10 +30,10 @@ function ContactList({ contacts, urgentGuidance }) {
         </div>
       )}
       {contacts?.length ? (
-        <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
-          <p className="font-semibold text-indigo-900 text-sm mb-2">Approved counsellor support</p>
+        <div className="assessment-modal__tint-box rounded-2xl p-4">
+          <p className="assessment-modal__tint-heading font-semibold text-sm mb-2">Approved counsellor support</p>
           {contacts.map((contact) => (
-            <p key={`${contact.name}-${contact.contact}`} className="text-sm text-indigo-800">
+            <p key={`${contact.name}-${contact.contact}`} className="text-sm text-gray-800">
               {contact.name}: {contact.contact}
             </p>
           ))}
@@ -80,8 +80,8 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
         <p className="text-gray-700 leading-relaxed">
           {status?.message || "Because we noticed messages showing significant distress, normal chatbot access is paused for 24 hours so you can focus on real-world support."}
         </p>
-        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-gray-700 space-y-1">
-          <p className="font-medium text-indigo-950">What happens next</p>
+        <div className="assessment-modal__tint-box rounded-2xl p-4 text-sm text-gray-700 space-y-1">
+          <p className="assessment-modal__tint-heading font-medium">What happens next</p>
           {status?.restriction_expires_at && (
             <p>
               After 24 hours ({new Date(status.restriction_expires_at).toLocaleString()}), you will be asked to complete a brief wellbeing check-in, followed by an authorised counsellor or admin review before chat resumes.

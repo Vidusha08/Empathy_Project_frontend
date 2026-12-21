@@ -14,6 +14,8 @@ import {
 } from "../../utils/activityPreview";
 import { MultiBucketDragDropActivity } from "./EmbeddedActivities";
 import { normalizeEmbeddedActivity } from "../../utils/embeddedActivityMeta";
+import { ambientSoundManager } from "../../theme/ambientSoundManager";
+import { useSettingsStore } from "../../store/settingsStore";
 import "./CompassionInAction.css";
 
 export { SKILL8_HTML_ACTIVITY_IDS };
@@ -27,7 +29,139 @@ export function Skill8HtmlActivityFrame({
 }) {
   const activityId =
     propActivityId || activity?.item_id || activity?.activity_id || "";
+  const theme = useSettingsStore((state) => state.theme);
   const completionRequested = useRef(false);
+  const iframeRef = useRef(null);
+  const mediaCleanupRef = useRef(() => {});
+  const iframeVideoSourceId = activityId ? `iframe-video:${activityId}` : null;
+
+  const syncIframeTheme = (rootIframe) => {
+    if (!rootIframe || typeof document === "undefined") return;
+    try {
+      const doc = rootIframe.contentDocument;
+      if (!doc?.documentElement) return;
+      const parentStyle = getComputedStyle(document.documentElement);
+      const accent = parentStyle.getPropertyValue("--app-accent").trim();
+      const accentHover = parentStyle.getPropertyValue("--app-accent-hover").trim();
+      if (accent) {
+        doc.documentElement.style.setProperty("--act-primary", accent);
+        doc.documentElement.style.setProperty("--act-primary-hover", accentHover || accent);
+        doc.documentElement.style.setProperty(
+          "--act-primary-soft",
+          `color-mix(in srgb, ${accent} 10%, #ffffff)`
+        );
+        doc.documentElement.style.setProperty(
+          "--act-primary-border",
+          `color-mix(in srgb, ${accent} 30%, #ffffff)`
+        );
+      }
+    } catch {
+      // Cross-origin iframe
+    }
+  };
+
+  useEffect(() => {
+    syncIframeTheme(iframeRef.current);
+  }, [theme, activityId]);
+
+  const attachMediaListeners = (rootIframe) => {
+    mediaCleanupRef.current();
+    if (!rootIframe || !iframeVideoSourceId) return;
+
+    const cleanups = [];
+    const attachedDocs = new WeakSet();
+
+    const handleVideoPlay = (event) => {
+      if (event.target?.tagName === "VIDEO") {
+        ambientSoundManager.suspendForVideo(iframeVideoSourceId);
+      }
+    };
+
+    const handleVideoEnded = (event) => {
+      if (event.target?.tagName === "VIDEO") {
+        ambientSoundManager.resumeAfterVideo(iframeVideoSourceId);
+      }
+    };
+
+    const bindDocument = (doc) => {
+      if (!doc || attachedDocs.has(doc)) return;
+      attachedDocs.add(doc);
+
+      doc.addEventListener("play", handleVideoPlay, true);
+      doc.addEventListener("ended", handleVideoEnded, true);
+      cleanups.push(() => {
+        try {
+          doc.removeEventListener("play", handleVideoPlay, true);
+          doc.removeEventListener("ended", handleVideoEnded, true);
+        } catch {
+          // Ignore detached iframe document errors
+        }
+      });
+
+      const bindNestedIframe = (nestedIframe) => {
+        if (!nestedIframe) return;
+        const onNestedLoad = () => {
+          try {
+            if (nestedIframe.contentDocument) {
+              bindDocument(nestedIframe.contentDocument);
+            }
+          } catch {
+            // Cross-origin iframe
+          }
+        };
+        nestedIframe.addEventListener("load", onNestedLoad);
+        cleanups.push(() => {
+          try {
+            nestedIframe.removeEventListener("load", onNestedLoad);
+          } catch {
+            // Ignore detached iframe errors
+          }
+        });
+        onNestedLoad();
+      };
+
+      doc.querySelectorAll("iframe").forEach(bindNestedIframe);
+
+      if (typeof MutationObserver !== "undefined" && doc.documentElement) {
+        const observer = new MutationObserver((mutations) => {
+          for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+              if (node?.nodeType !== 1) continue;
+              if (node.tagName === "IFRAME") {
+                bindNestedIframe(node);
+              } else if (typeof node.querySelectorAll === "function") {
+                node.querySelectorAll("iframe").forEach(bindNestedIframe);
+              }
+            }
+          }
+        });
+        observer.observe(doc.documentElement, { childList: true, subtree: true });
+        cleanups.push(() => observer.disconnect());
+      }
+    };
+
+    try {
+      if (rootIframe.contentDocument) {
+        bindDocument(rootIframe.contentDocument);
+      }
+    } catch {
+      // Cross-origin iframe
+    }
+
+    mediaCleanupRef.current = () => {
+      cleanups.forEach((fn) => fn());
+      cleanups.length = 0;
+    };
+  };
+
+  useEffect(() => {
+    return () => {
+      mediaCleanupRef.current();
+      if (iframeVideoSourceId) {
+        ambientSoundManager.resumeAfterVideo(iframeVideoSourceId);
+      }
+    };
+  }, [iframeVideoSourceId]);
 
   useEffect(() => {
     completionRequested.current = false;
@@ -77,10 +211,15 @@ export function Skill8HtmlActivityFrame({
   return (
     <div className="skill8-iframe-wrap" data-testid={`skill8-iframe-${activityId}`}>
       <iframe
+        ref={iframeRef}
         src={iframeSrc}
         title={activity?.title || activityId}
         className="skill8-activity-iframe"
         allowFullScreen
+        onLoad={() => {
+          syncIframeTheme(iframeRef.current);
+          attachMediaListeners(iframeRef.current);
+        }}
       />
       {(completed || completing) && (
         <div className="skill8-iframe-status">

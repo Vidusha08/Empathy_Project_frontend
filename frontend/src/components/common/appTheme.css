@@ -16,6 +16,16 @@
   --content-card-border: rgba(255, 255, 255, 0.65);
   --content-card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
 
+  /* Standardized UI Typography Scale */
+  --font-ui: var(--font-sans, "Inter", "Segoe UI", sans-serif);
+  --text-page-title: clamp(1.5rem, 2.2vw, 1.875rem);
+  --text-section-title: 1.125rem;
+  --text-card-title: 1rem;
+  --text-subtitle: 0.9375rem;
+  --text-body: 0.875rem;
+  --text-caption: 0.75rem;
+  --text-eyebrow: 0.75rem;
+
   /* Accessible High-Contrast Text System */
   --text-primary: #1f2937;
   --text-secondary: #4b5563;
@@ -243,6 +253,7 @@
    3. Global App Shell & Full Viewport Background Image
    ========================================================================== */
 .app-shell {
+  font-family: var(--font-ui);
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
