@@ -181,12 +181,12 @@ export default function StudentDashboard() {
         </div>
 
         {/* Stat cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <StatCard icon={Flame} label="Day streak" value="—" accent="#D9765E" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+          {/*<StatCard icon={Flame} label="Day streak" value="—" accent="#D9765E" />*/}
           <StatCard icon={Trophy} label="Skills completed" value={`${completedCount}/8`} accent="#6E9887" />
           <StatCard icon={BookOpen} label="In progress" value={inProgressCount} accent="#D9A85E" />
           <StatCard icon={Heart} label="Not started" value={notStartedCount} accent="#9B8E7E" />
-        </div>
+      </div>
 
         {/* Charts */}
         <div className="grid lg:grid-cols-3 gap-4 mb-4">

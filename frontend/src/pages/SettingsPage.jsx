@@ -39,7 +39,7 @@ export default function SettingsPage() {
       <header className="settings-page__header">
         <p className="settings-page__eyebrow">Personalize your space</p>
         <h1>Settings</h1>
-        <p>Choose an immersive theme that combines your background, accent colour, and ambient sound together.</p>
+        <p>Choose backgrounds, colours, and sounds that match your mood.</p>
       </header>
 
       {/* Complete Theme System Gallery */}
@@ -48,7 +48,7 @@ export default function SettingsPage() {
           <span className="settings-card__icon"><Palette size={20} /></span>
           <div>
             <h2 id="theme-gallery-title">Theme Experience</h2>
-            <p>Selecting a theme instantly bundles its unique background image, single accent colour, and soothing ambient sound.</p>
+            <p>Pick a theme that helps you feel relaxed, focused, and comfortable.</p>
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Appearance / Light & Dark Mode */}
+      {/* Appearance / Light & Dark Mode 
       <section className="settings-card" aria-labelledby="appearance-title">
         <div className="settings-card__heading">
           <span className="settings-card__icon"><Sun size={20} /></span>
@@ -156,7 +156,7 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
-      </section>
+      </section>*/}
     </div>
   );
 }
