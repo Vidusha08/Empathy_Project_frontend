@@ -591,7 +591,7 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                   <div className="learning-item-card__top">
                     <span className="learning-item-card__type">{reflectionItem.display_category || "Reflection"}</span>
                     <span className={`status ${refDone ? "status--done" : "status--pending"}`}>
-                      {refDone ? "Saved" : reflectionUnlocked ? (isSkill01 ? "Required" : "Optional") : "Locked"}
+                      {refDone ? "Saved" : reflectionUnlocked ? (isSkill01 ? "Not Required" : "Optional") : "Locked"}
                     </span>
                   </div>
                   <h4>{reflectionItem?.title || "Reflection"}</h4>
