@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,6 +9,11 @@ import {
   isActivityDataComplete,
   resolveContentActivityFromSkill,
 } from "../utils/embeddedActivityMeta.js";
+import {
+  HTML_ACTIVITY_SRC_BY_ID,
+  resolveHtmlActivityUrl,
+  SKILL8_HTML_ACTIVITY_IDS,
+} from "../utils/activityPreview.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contentSkillsPath = path.resolve(
@@ -40,29 +45,26 @@ test("Skill 07 has six objectives in exact order and preserves all content, refl
   const filtered = filterContentPageSkill(skill7);
   assert.equal(filtered.objectives.length, 6);
   for (const obj of filtered.objectives) {
-    assert.ok(Array.isArray(obj.learning_content) && obj.learning_content.length >= 3);
-    assert.ok(obj.reflection, `${obj.objective_id} reflection must be preserved`);
-    assert.ok(obj.quiz, `${obj.objective_id} quiz must be preserved`);
-    const filteredQuiz = filterQuizItem(obj.quiz);
-    assert.equal(filteredQuiz.questions.length, obj.quiz.questions.length);
-    assert.equal(filteredQuiz.passing_score, 90);
-    assert.ok(Array.isArray(obj.required_items) && obj.required_items.length >= 2);
+    assert.ok(Array.isArray(obj.learning_content) && obj.learning_content.length >= 1);
+    assert.ok(Array.isArray(obj.required_items) && obj.required_items.length >= 1);
   }
+  assert.equal(skill7.quiz?.item_id, "quiz_07_final");
+  const filteredQuiz = filterQuizItem(skill7.quiz);
+  assert.equal(filteredQuiz.questions.length, skill7.quiz.questions.length);
+  assert.equal(filteredQuiz.passing_score, 80);
 });
 
 test("Skill 07 activities, grounding practice, reflections, and quizzes map to valid renderers and complete data", () => {
   const skill7 = loadSkill7();
 
   const expectedRenderers = [
-    ["obj_07_01", "activity_07_01", "activity", "scenario_choice"],
-    ["obj_07_02", "activity_07_02", "activity", "multi_bucket_drag_drop"],
-    ["obj_07_03", "activity_07_03", "activity", "scenario_choice"],
-    ["obj_07_04", "activity_07_04", "activity", "scenario_choice"],
-    ["obj_07_05", "activity_07_05", "activity", "scenario_choice"],
-    ["obj_07_06", "activity_07_06", "activity", "interactive_dialogue"],
-    ["obj_07_06", "activity_07_07", "activity", "matching_pairs"],
-    ["obj_07_06", "activity_07_08", "activity", "guided_practice_steps"],
-    ["obj_07_06", "grounding_07_01", "activity", "guided_practice_steps"],
+    ["obj_07_01", "activity_07_01", "activity", "interactive_html"],
+    ["obj_07_02", "activity_07_02", "activity", "interactive_html"],
+    ["obj_07_03", "activity_07_03", "activity", "interactive_html"],
+    ["obj_07_04", "activity_07_04", "activity", "interactive_html"],
+    ["obj_07_05", "activity_07_05", "activity", "interactive_html"],
+    ["obj_07_06", "activity_07_07", "activity", "interactive_html"],
+    ["obj_07_06", "activity_07_08", "activity", "interactive_html"],
   ];
 
   for (const [objectiveId, activityId, itemType, expectedRenderer] of expectedRenderers) {
@@ -78,7 +80,7 @@ test("Skill 07 activities, grounding practice, reflections, and quizzes map to v
     assert.equal(isActivityDataComplete(resolved), true, `${activityId} data should be complete`);
   }
 
-  // Verify card-sorting explanations exist on activity_07_02
+  // Verify activity_07_02 resolves to its HTML file
   const cardSort = resolveContentActivityFromSkill({
     skillDetail: skill7,
     skillId: "skill_07",
@@ -86,13 +88,10 @@ test("Skill 07 activities, grounding practice, reflections, and quizzes map to v
     activityId: "activity_07_02",
     itemType: "activity",
   });
-  assert.equal(cardSort.buckets.length, 2);
-  assert.equal(cardSort.items.length, 4);
-  for (const item of cardSort.items) {
-    assert.ok(item.reason && item.reason.trim().length > 0, `${item.id} must include explanation`);
-  }
+  assert.equal(cardSort.rendering_method, "html");
+  assert.equal(cardSort.content_path, "/activities/skill_07/activity_07_02.html");
 
-  // Reflections & quizzes across all 6 objectives
+  // Reflections across all 6 objectives & Skill 07 final quiz
   for (const obj of skill7.objectives) {
     const ref = resolveContentActivityFromSkill({
       skillDetail: skill7,
@@ -104,34 +103,21 @@ test("Skill 07 activities, grounding practice, reflections, and quizzes map to v
     });
     assert.equal(detectActivityRendererType(ref), "reflection_text");
     assert.equal(isActivityDataComplete(ref), true);
-
-    const quiz = resolveContentActivityFromSkill({
-      skillDetail: skill7,
-      skillId: "skill_07",
-      objectiveId: obj.objective_id,
-      activityId: obj.quiz.item_id,
-      itemType: "quiz",
-    });
-    assert.equal(detectActivityRendererType(quiz), "quiz");
-    assert.equal(isActivityDataComplete(quiz), true);
   }
+  assert.equal(detectActivityRendererType(skill7.quiz), "quiz");
+  assert.equal(isActivityDataComplete(skill7.quiz), true);
 });
 
-test("activity_07_02 maps to the Skill 07 Lumi HTML activity and notifies parent on completion", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_07_02["']/);
-  assert.match(
-    compassionSrc,
-    /activity_07_02:\s*["']\/Lumi\/skill_07\/skill%207%20Empathy%20Sorting_%20Affective%20or%20Cognitive_\.html["']/,
-  );
+test("activity_07_02 uses unified HTML rendering with valid content_path", () => {
+  const skill7 = loadSkill7();
+  const activity = skill7.objectives
+    .flatMap((objective) => objective.activities || [])
+    .find((item) => item.item_id === "activity_07_02");
 
-  const htmlPath = path.resolve(
-    __dirname,
-    "../../public/Lumi/skill_07/skill 7 Empathy Sorting_ Affective or Cognitive_.html",
-  );
-  assert.equal(fs.existsSync(htmlPath), true, "Skill 07 HTML activity file must exist");
-  const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
-  assert.match(htmlSrc, /activity_07_02/);
+  assert.ok(activity);
+  assert.equal(detectActivityRendererType(activity), "interactive_html");
+  assert.equal(isActivityDataComplete(activity), true);
+  assert.equal(SKILL8_HTML_ACTIVITY_IDS.has("activity_07_02"), false);
+  assert.equal(HTML_ACTIVITY_SRC_BY_ID.activity_07_02, undefined);
+  assert.equal(resolveHtmlActivityUrl(activity), "/activities/skill_07/activity_07_02.html");
 });

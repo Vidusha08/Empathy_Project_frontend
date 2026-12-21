@@ -4,8 +4,6 @@ const HIDDEN_CONTENT_ITEM_IDS = new Set([
   "activity_01_07_tracking",
 
   // Skill 2
-  "activity_02_01",
-  "activity_02_02",
   "reflection_02_01",
 
   // Skill 3

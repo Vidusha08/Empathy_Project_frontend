@@ -156,7 +156,7 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
           id: "single",
           scenario: activity.scenario,
           options: listOf(activity.options),
-          best_answer: activity.best_answer || activity.bestAnswer || "B",
+          best_answer: activity.best_answer || activity.bestAnswer || "",
           feedback: activity.feedback || {},
         },
       ];
@@ -171,10 +171,13 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
   const checked = Boolean(checkedSteps[currentKey]);
 
   const options = listOf(current?.options);
-  const bestAnswer = current?.best_answer || current?.bestAnswer || "B";
+  const bestAnswer = current?.best_answer || current?.bestAnswer || "";
   const feedback = current?.feedback || {};
   const isCorrect = selectedOption === bestAnswer;
   const allChecked = activeScenarios.every((s, idx) => Boolean(checkedSteps[s?.id || String(idx)]));
+  const allCorrect = allChecked && activeScenarios.every(
+    (scenario, idx) => selectedOptions[scenario?.id || String(idx)] === (scenario?.best_answer || scenario?.bestAnswer || ""),
+  );
 
   const checkAnswer = () => {
     if (!selectedOption || checked) return;
@@ -182,7 +185,7 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
   };
 
   const finishActivity = async () => {
-    if (!allChecked || completed || completing) return;
+    if (!allCorrect || completed || completing) return;
     await onComplete(idOf(activity), "activity", {
       selectedOption: isMulti ? undefined : selectedOption,
       selectedOptions: isMulti ? selectedOptions : undefined,
@@ -248,6 +251,19 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
               Next {stepLabel} →
             </button>
           )}
+          {allChecked && !allCorrect && (
+            <button
+              type="button"
+              className="mini-button"
+              onClick={() => {
+                setSelectedOptions({});
+                setCheckedSteps({});
+                setStepIndex(0);
+              }}
+            >
+              Try Again
+            </button>
+          )}
         </div>
       )}
       {checked && !completed && (
@@ -264,10 +280,12 @@ export function ScenarioChoiceActivity({ activity, completed, completing, onComp
           {completed
             ? "Activity completed"
             : allChecked
-              ? `All ${stepLabelLower}s checked`
+              ? allCorrect
+                ? `All ${stepLabelLower}s correct`
+                : `Review your ${stepLabelLower}s and try again`
               : "Choose an answer to continue"}
         </span>
-        {!completed && allChecked && (
+        {!completed && allCorrect && (
           <button
             type="button"
             className="mini-button"

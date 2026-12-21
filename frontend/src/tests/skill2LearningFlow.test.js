@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -55,18 +55,11 @@ test("Late Assignment Submission is a Video-Based Activity without dialogue, wit
   assert.equal(act.title, "Late Assignment Submission");
   assert.equal(act.display_category, "Video-Based Activity");
   assert.equal(act.requires_video, "video_02_02");
-  assert.equal(detectActivityRendererType(act), "interactive_dialogue");
+  assert.equal(detectActivityRendererType(act), "interactive_html");
   assert.equal(isActivityDataComplete(act), true);
+  assert.equal(act.rendering_method, "html");
+  assert.equal(act.content_path, "/activities/skill_02/activity_02_04_late_assignment.html");
   assert.equal(act.dialogue_lines, undefined);
-
-  assert.deepEqual(
-    act.breakdown_rows.map((r) => [r.component, r.detail]),
-    [
-      ["Heedfulness", "Notices the urge and the potential harm before acting."],
-      ["Mindfulness", "Recalls the value that should guide the reply."],
-      ["Awareness", "Monitors tone and words in the present moment and adjusts."],
-    ],
-  );
 
   assert.equal(obj5.reflection?.item_id, "reflection_02_05");
   assert.equal(obj5.reflection?.display_category, "Video-Based Activity");
@@ -116,8 +109,9 @@ test("Pause Before You Post reel (video_02_01) gates Video-Based_Activity_02_01 
   const reelAct = obj1.activities.find((a) => a.item_id === "Video-Based_Activity_02_01");
   assert.ok(reelAct);
   assert.equal(reelAct.requires_video, "video_02_01");
-  assert.equal(reelAct.questions?.length, 3);
-  assert.equal(detectActivityRendererType(reelAct), "compassion_drag_drop");
+  assert.equal(reelAct.rendering_method, "html");
+  assert.equal(reelAct.content_path, "/activities/skill_02/Video-Based_Activity_02_01.html");
+  assert.equal(detectActivityRendererType(reelAct), "interactive_html");
   assert.equal(isActivityDataComplete(reelAct), true);
 
   const beforeReel = getSkill2PostVideoRecommendations({
@@ -138,5 +132,40 @@ test("Pause Before You Post reel (video_02_01) gates Video-Based_Activity_02_01 
     afterReel.map((r) => [r.activityId, r.itemType, r.typeLabel]),
     [["Video-Based_Activity_02_01", "activity", "Video-Based Activity"]],
   );
+});
+
+test("obj_02_03 includes Catch the Wandering Mind scenario drag-and-drop activity with valid HTML config", () => {
+  const skill2 = loadSkill2();
+  const filtered = filterContentPageSkill(skill2);
+  const obj3 = filtered.objectives.find((o) => o.objective_id === "obj_02_03");
+  assert.ok(obj3);
+
+  const act = obj3.activities.find((a) => a.item_id === "activity_02_10_catch_wandering_mind");
+  assert.ok(act);
+  assert.equal(act.title, "Catch the Wandering Mind");
+  assert.equal(act.activity_mode, "multi_bucket_drag_drop");
+  assert.equal(act.rendering_method, "html");
+  assert.equal(act.content_path, "/activities/skill_02/activity_02_10_catch_wandering_mind.html");
+  assert.equal(detectActivityRendererType(act), "interactive_html");
+  assert.equal(isActivityDataComplete(act), true);
+
+  const htmlPath = path.resolve(__dirname, "../../public", act.content_path.replace(/^\//, ""));
+  assert.equal(fs.existsSync(htmlPath), true);
+  const html = fs.readFileSync(htmlPath, "utf8");
+  const match = html.match(/window\.ACTIVITY_CONFIG\s*=\s*(\{[\s\S]*?\});/);
+  assert.ok(match, "Expected ACTIVITY_CONFIG in HTML file");
+  const config = JSON.parse(match[1]);
+  assert.equal(config.item_id, "activity_02_10_catch_wandering_mind");
+  assert.equal(config.objective_id, "obj_02_03");
+  assert.deepEqual(config.buckets, [
+    "Attention Drift",
+    "Metacognitive Awareness",
+    "Intentional Redirection",
+  ]);
+  assert.equal(config.items.length, 9);
+  for (const item of config.items) {
+    assert.ok(config.buckets.includes(item.correct_bucket), `Invalid bucket for ${item.id}`);
+    assert.ok(item.feedback && item.feedback.length > 0, `Missing feedback for ${item.id}`);
+  }
 });
 

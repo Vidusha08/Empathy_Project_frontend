@@ -125,6 +125,94 @@ export function buildIncompleteObjectiveGuidance({
   };
 }
 
+const cleanTitle = (value) => String(value || "").trim().replace(/[.!?:;]+$/, "");
+
+/**
+ * Suggested questions shown on the "Up Next" preview card. Uses questions the
+ * objective already carries when present, otherwise builds them from the
+ * objective title and its non-assessment learning items.
+ */
+export function buildNextObjectivePreviewQuestions(objective, maxCount = 3) {
+  const provided = listOf(
+    objective?.suggested_questions || objective?.suggestedQuestions,
+  ).filter((question) => typeof question === "string" && question.trim());
+
+  const title = cleanTitle(titleOf(objective));
+  const generated = [];
+  if (title) {
+    generated.push(`What will I learn in "${title}"?`);
+    objectiveItems(objective)
+      .filter((item) => !["quiz", "assessment"].includes(item?.type))
+      .map((item) => cleanTitle(item?.title))
+      .filter(Boolean)
+      .slice(0, 1)
+      .forEach((itemTitle) => generated.push(`What is "${itemTitle}" about?`));
+    generated.push(`Why is "${title}" important for empathy?`);
+  }
+
+  const seen = new Set();
+  return [...provided, ...generated]
+    .map((question) => question.trim())
+    .filter((question) => {
+      const key = question.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, maxCount);
+}
+
+/**
+ * Builds the chat message for the "Up Next" preview card. The next objective
+ * is not started until the student clicks "Explore next objective".
+ */
+export function buildNextObjectivePreviewMessage({ objective, skill, feedback = "" } = {}) {
+  return {
+    content: [feedback, "Your saved progress confirms this objective is complete."]
+      .filter(Boolean)
+      .join(" "),
+    skill,
+    flowAction: "objective",
+    nextObjective: objective,
+    previewQuestions: buildNextObjectivePreviewQuestions(objective),
+  };
+}
+
+/**
+ * Returns the Up Next card fields, or null when there is no valid next
+ * objective (final objective reached, missing id/title, or the recommendation
+ * points back at the objective that was just completed).
+ */
+export function resolveNextObjectivePreview({ recommendation, completedObjectiveId, feedback = "" } = {}) {
+  const objective = recommendation?.objective;
+  const objectiveId = idOf(objective);
+  if (!objectiveId || !titleOf(objective)) return null;
+  if (completedObjectiveId && objectiveId === completedObjectiveId) return null;
+  return buildNextObjectivePreviewMessage({ objective, skill: recommendation.skill, feedback });
+}
+
+/** The chat message sent when the student clicks "Explore next objective". */
+export function buildObjectiveStartPrompt(objective) {
+  const title = cleanTitle(titleOf(objective));
+  return title ? `I'd like to learn about ${title}.` : "";
+}
+
+/**
+ * Shown when the backend answers the "Explore next objective" request with a
+ * different objective: the approved objective content is displayed instead.
+ */
+export function buildObjectiveStartFallbackMessage(objective) {
+  const title = titleOf(objective);
+  return {
+    content: `Your next incomplete objective is "${title}". ${objective?.content || "Start with the approved SEEK content for this objective."}`,
+    learningObjective: objective,
+    step: {
+      type: "objective",
+      content: objective?.content || `Approved learning objective: ${title}.`,
+    },
+  };
+}
+
 export function validateNextObjectiveResponse(response, targetObjectiveId) {
   const responseContext = response?.learning_context || response;
   const responseObjective = responseContext?.learning_objective

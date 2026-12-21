@@ -1,7 +1,12 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, Clock, ExternalLink, Play, X } from "lucide-react";
-import { detectActivityRendererType } from "../../utils/embeddedActivityMeta";
+import { BookOpen, CheckCircle2, Clock, ExternalLink, Play, X } from "lucide-react";
+import {
+  detectActivityRendererType,
+  getPersonalPracticeSubtype,
+  getUserFacingActivityType,
+  isPersonalPractice,
+} from "../../utils/embeddedActivityMeta";
 import {
   buildActivityPreviewUrl,
   getActivityId,
@@ -25,7 +30,7 @@ function ActivityPopupModalContent({
   isCompleted = false,
   isSubmitting = false,
   submitError = "",
-  continueLabel = "Continue to Quick Check",
+  continueLabel = "Continue",
   savedReflection = "",
   quizScore = null,
   onSubmit,
@@ -55,22 +60,31 @@ function ActivityPopupModalContent({
     };
   }, [isOpen, isSubmitting, onClose]);
 
+  const isLearningContent = rendererType === "learning_content";
   const title = activity?.title && activity.title !== "No activity selected"
     ? activity.title
     : isLoading
-      ? "Loading activity..."
-      : "Activity";
+      ? isLearningContent
+        ? "Loading content..."
+        : "Loading activity..."
+      : isLearningContent
+        ? "Learning Content"
+        : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
-  const badge = rendererType === "video"
-    ? "Video"
-    : rendererType === "quiz"
-      ? "Quiz"
-      : activityMode === "reflective"
-        ? "Reflection"
-        : "Try this";
+  const personalPractice = isPersonalPractice(activity);
+  const practiceSubtype = personalPractice ? getPersonalPracticeSubtype(activity) : "";
+  const badge = isLearningContent
+    ? "Learning Content"
+    : rendererType === "video"
+      ? "Video"
+      : rendererType === "quiz"
+        ? "Quiz"
+        : personalPractice
+          ? `Personal Practice · ${practiceSubtype}`
+          : getUserFacingActivityType(activity, activityMode === "reflective" ? "Reflection" : "Try this");
 
-  const previewUrl = !isLoading && !loadError && activityId
+  const previewUrl = !isLearningContent && !isLoading && !loadError && activityId
     ? buildActivityPreviewUrl(activity, { activityId })
     : "";
 
@@ -106,7 +120,7 @@ function ActivityPopupModalContent({
         <div className="activity-popup-modal__header shrink-0 flex items-start justify-between gap-3 border-b border-gray-100 bg-emerald-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-xs">
-              <Play size={16} />
+              {isLearningContent ? <BookOpen size={16} /> : <Play size={16} />}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -150,7 +164,7 @@ function ActivityPopupModalContent({
               type="button"
               onClick={() => !isSubmitting && onClose?.()}
               disabled={isSubmitting}
-              aria-label="Close activity"
+              aria-label={isLearningContent ? "Close content" : "Close activity"}
               className="rounded-lg p-1.5 text-gray-400 hover:bg-white/80 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
               <X size={18} />

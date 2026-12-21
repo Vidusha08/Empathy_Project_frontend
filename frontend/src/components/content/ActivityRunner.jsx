@@ -5,10 +5,12 @@ import {
   detectActivityRendererType,
   getActivityFeedback,
   isActivityDataComplete,
+  normalizeEmbeddedActivity,
   playableVideoUrlOf,
 } from "../../utils/embeddedActivityMeta";
 import { resolveActivityModalAction } from "../../utils/activitySafety";
-import { getActivityId, SKILL8_HTML_ACTIVITY_IDS } from "../../utils/activityPreview";
+import { getActivityId, resolveHtmlActivityUrl, SKILL8_HTML_ACTIVITY_IDS } from "../../utils/activityPreview";
+import { buildLearningContentBlocks, resolvePdfImageUrl } from "../../utils/learningContentImages";
 import {
   BodyMapSensationActivity,
   GuidedPracticeStepsActivity,
@@ -34,7 +36,7 @@ export default function ActivityRunner({
   isCompleted = false,
   isSubmitting = false,
   submitError = "",
-  continueLabel = "Continue to Quick Check",
+  continueLabel = "Continue",
   closeLabel = "Close",
   savedReflection = "",
   quizScore = null,
@@ -52,7 +54,9 @@ export default function ActivityRunner({
   const [retryingInReview, setRetryingInReview] = useState(false);
   const [reviewNotice, setReviewNotice] = useState("");
   const [quizAnswers, setQuizAnswers] = useState({});
+  const [videoAnswers, setVideoAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
+  const [failedImages, setFailedImages] = useState({});
 
   const activityId = getActivityId(activity);
   const rendererType = detectActivityRendererType(activity);
@@ -83,9 +87,29 @@ export default function ActivityRunner({
       : "Activity";
   const activityMode = activity?.interaction_type
     || (activity?.type === "reflection" ? "reflective" : "practical");
+  const isPersonalPractice = String(activity?.display_category || "").trim().toLowerCase() === "personal practice"
+    || activity?.type === "practice"
+    || activity?.category === "grounding_practice"
+    || ["guided_practice_steps", "naikan_practice"].includes(rendererType);
   const instructions = activity?.instructions || activity?.content || activity?.description || activity?.question || "";
   const effectiveCompleted = Boolean(completedFeedback) || (isCompleted && !retryingInReview);
-  const canSubmit = canSubmitActivityModal(activity, {
+  const rawVideoCheckQuestions = activity?.completion_check?.questions || activity?.questions;
+  const videoCheckQuestions = activity?.completion_policy === "video_check"
+    && Array.isArray(rawVideoCheckQuestions)
+    ? rawVideoCheckQuestions.filter((question) => (
+        question
+        && typeof question === "object"
+        && Array.isArray(question.options)
+        && ["answer", "correct_answer", "correctAnswer", "correct_option", "best_answer", "bestAnswer"]
+          .some((key) => question[key] !== undefined && question[key] !== null)
+      ))
+    : [];
+  const canSubmit = rendererType === "video"
+    ? videoCheckQuestions.length > 0
+      && videoCheckQuestions.every((_, index) => videoAnswers[index] !== undefined)
+      && !isSubmitting
+      && !effectiveCompleted
+    : canSubmitActivityModal(activity, {
     selectedOption,
     reflectionText,
     practiceConfirmed,
@@ -131,7 +155,7 @@ export default function ActivityRunner({
   };
 
   const handleEmbeddedComplete = async (_id, _type, details = {}) => {
-    if (isCompleted) {
+    if (isCompleted && !isPersonalPractice) {
       setReviewNotice("Practice reviewed! Your previous completion is already saved.");
       setRetryingInReview(false);
       return true;
@@ -145,12 +169,13 @@ export default function ActivityRunner({
     const action = resolveActivityModalAction({
       text: combinedFreeText,
       actionType: "submit",
-      isCompleted,
+      isCompleted: isCompleted && !isPersonalPractice,
     });
     if (action.route === "chat_interrupt" && onInterruptToChat) {
       await onInterruptToChat(combinedFreeText);
       return false;
     }
+    const isPracticeReattempt = Boolean(isPersonalPractice && (isCompleted || retryingInReview));
     const summaryText = rawReflection
       ? `Completed "${title}" with reflection: ${rawReflection}`
       : `I've completed "${title}".`;
@@ -161,9 +186,17 @@ export default function ActivityRunner({
       activityReflectionText: rawReflection || undefined,
       activityReflectionResponses: rawResponses.length > 0 ? rawResponses : undefined,
       activityDetails: details,
+      ...(isPracticeReattempt ? { isPracticeReattempt: true } : {}),
     });
     if (ok) {
-      setCompletedFeedback(`Great work! You've completed "${title}".`);
+      if (isPracticeReattempt) {
+        setReviewNotice(
+          `Your Personal Practice response for "${title}" has been saved. Existing course progress was preserved.`,
+        );
+        setRetryingInReview(false);
+      } else {
+        setCompletedFeedback(`Great work! You've completed "${title}".`);
+      }
     }
     return Boolean(ok);
   };
@@ -173,6 +206,8 @@ export default function ActivityRunner({
     if (!canSubmit) {
       if (!hasCompleteData) {
         setValidationError("The approved activity content is incomplete and cannot be submitted.");
+      } else if (rendererType === "video") {
+        setValidationError("Playback alone does not complete a video. Answer its server-authored knowledge check.");
       } else if (rendererType === "scenario_choice" && !selectedOption) {
         setValidationError("Please choose an option before submitting.");
       } else if (rendererType === "reflection_text" && !reflectionText.trim()) {
@@ -197,26 +232,44 @@ export default function ActivityRunner({
         activityConfirmation: true,
         activityResponse: submissionText,
         selectedOption,
+        completionEvidencePayload: { selectedOption },
       };
     } else if (rendererType === "video") {
-      submissionText = `I've watched "${title}".`;
+      submissionText = `Answered the knowledge check for "${title}".`;
+      const answers = videoCheckQuestions.reduce((result, question, index) => {
+        result[question.question_id || question.id || String(index)] = videoAnswers[index];
+        return result;
+      }, {});
       options = {
         activitySubmission: true,
         activityConfirmation: true,
         activityResponse: submissionText,
+        completionEvidencePayload: { answers },
       };
     } else if (rendererType === "reflection_text") {
       const trimmed = reflectionText.trim();
+      const hasPreviousReflection = typeof savedReflection === "string" && savedReflection.trim().length > 0;
       submissionText = trimmed;
       options = {
         activitySubmission: true,
         activityResponse: trimmed,
         activityReflectionText: trimmed,
         activityConfirmation: activityMode === "combined" ? practiceConfirmed : true,
+        ...(isCompleted || hasPreviousReflection ? { isReflectionReattempt: true } : {}),
+        ...(isPersonalPractice && (isCompleted || hasPreviousReflection) ? { isPracticeReattempt: true } : {}),
       };
+    } else if (rendererType === "learning_content") {
+      submissionText = `Completed reading "${title}".`;
+      options = {
+        activitySubmission: true,
+        activityConfirmation: true,
+        completionEvidencePayload: { acknowledged: true },
+      };
+    } else if (isPersonalPractice && isCompleted) {
+      options.isPracticeReattempt = true;
     }
 
-    if (isCompleted) {
+    if (isCompleted && rendererType !== "reflection_text" && !isPersonalPractice) {
       setCompletedFeedback(
         rendererType === "scenario_choice" && activity.feedback
           ? getActivityFeedback(activity, selectedOption)
@@ -229,7 +282,7 @@ export default function ActivityRunner({
     const action = resolveActivityModalAction({
       text: rendererType === "reflection_text" ? reflectionText.trim() : submissionText,
       actionType: "submit",
-      isCompleted,
+      isCompleted: isCompleted && rendererType !== "reflection_text" && !isPersonalPractice,
     });
     if (action.route === "chat_interrupt" && onInterruptToChat) {
       await onInterruptToChat(rendererType === "reflection_text" ? reflectionText.trim() : submissionText);
@@ -238,7 +291,17 @@ export default function ActivityRunner({
 
     const ok = await onSubmit?.(submissionText, options);
     if (ok) {
-      if (rendererType === "scenario_choice" && activity.feedback) {
+      if (rendererType === "reflection_text" && options?.isReflectionReattempt) {
+        setCompletedFeedback(
+          "Your new reflection response has been saved. Existing course progress was preserved.",
+        );
+        setRetryingInReview(false);
+      } else if (options?.isPracticeReattempt) {
+        setCompletedFeedback(
+          `Your Personal Practice response for "${title}" has been saved. Existing course progress was preserved.`,
+        );
+        setRetryingInReview(false);
+      } else if (rendererType === "scenario_choice" && activity.feedback) {
         setCompletedFeedback(getActivityFeedback(activity, selectedOption));
       } else {
         onClose?.();
@@ -255,7 +318,14 @@ export default function ActivityRunner({
     };
 
     const htmlActivityId = activity?.item_id || activity?.activity_id || activity?.id || activity?.progress_item_id;
-    if (htmlActivityId && SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId)) {
+    const htmlActivityUrl = htmlActivityId ? resolveHtmlActivityUrl(activity, htmlActivityId) : "";
+    if (
+      htmlActivityId
+      && (SKILL8_HTML_ACTIVITY_IDS.has(htmlActivityId) || htmlActivityUrl)
+      && rendererType !== "video"
+      && rendererType !== "quiz"
+      && rendererType !== "reflection_text"
+    ) {
       return <Skill8HtmlActivityFrame {...commonProps} activityId={htmlActivityId} />;
     }
 
@@ -268,7 +338,16 @@ export default function ActivityRunner({
         return <MultiBucketDragDropActivity {...commonProps} />;
       case "matching_pairs":
         return <MatchingPairsActivity {...commonProps} />;
-      case "compassion_drag_drop":
+      case "compassion_drag_drop": {
+        const normalized = normalizeEmbeddedActivity(activity);
+        if (
+          Array.isArray(normalized?.buckets)
+          && Array.isArray(normalized?.items)
+        ) {
+          return <MultiBucketDragDropActivity {...commonProps} activity={normalized} />;
+        }
+        return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
+      }
       case "interactive_html":
         return <Skill8HtmlActivityFrame {...commonProps} activityId={activityId} />;
       case "scenario_choice":
@@ -586,10 +665,97 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {instructions && (
+          {instructions && rendererType !== "learning_content" && (
             <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
               {instructions}
             </p>
+          )}
+
+          {rendererType === "learning_content" && (
+            <div className="learning-content-modal space-y-4">
+              {activity.category && (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-200/80">
+                  {activity.category}
+                </span>
+              )}
+              {Array.isArray(activity.sections) && activity.sections.length > 0 ? (
+                <div className="space-y-3">
+                  {activity.sections.map((sec, sIdx) => (
+                    <section
+                      key={sIdx}
+                      className="learning-content-modal__section rounded-xl border border-gray-100 bg-gray-50/70 p-4 space-y-1.5"
+                    >
+                      {sec.heading && (
+                        <h3 className="text-sm font-semibold text-gray-900">
+                          {sec.heading}
+                        </h3>
+                      )}
+                      {sec.content && (
+                        <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                          {sec.content}
+                        </p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {buildLearningContentBlocks(activity).map((block) => (
+                    block.type === "paragraph" ? (
+                      <p key={block.key} className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                        {block.text}
+                      </p>
+                    ) : (
+                      <div
+                        key={block.key}
+                        className={`learning-content-figures ${
+                          block.images.length > 1 ? "learning-content-figures--multi" : ""
+                        }`}
+                      >
+                        {block.images.map((img, imgIdx) => {
+                          const imgKey = `${block.key}-${img.imageId || imgIdx}`;
+                          const src = resolvePdfImageUrl(img.imageUrl);
+                          const hasFailed = !src || Boolean(failedImages[imgKey]);
+                          return (
+                            <figure key={imgKey} className="learning-content-figure">
+                              {hasFailed ? (
+                                <div className="learning-content-figure__fallback" role="img" aria-label={img.alt || img.caption || "Diagram unavailable"}>
+                                  <span>{img.alt || img.caption || "Illustration currently unavailable."}</span>
+                                </div>
+                              ) : (
+                                <img
+                                  src={src}
+                                  alt={img.alt || img.caption || title}
+                                  loading="lazy"
+                                  className="learning-content-figure__img"
+                                  onError={() => {
+                                    setFailedImages((prev) => ({ ...prev, [imgKey]: true }));
+                                  }}
+                                />
+                              )}
+                              {img.caption && (
+                                <figcaption className="learning-content-figure__caption">
+                                  {img.caption}
+                                </figcaption>
+                              )}
+                            </figure>
+                          );
+                        })}
+                      </div>
+                    )
+                  ))}
+                  {Array.isArray(activity.stages) && activity.stages.length > 0 && (
+                    <ol className="list-decimal pl-5 space-y-2 text-sm leading-6 text-gray-700">
+                      {activity.stages.map((stage, stIdx) => (
+                        <li key={stIdx}>
+                          <strong className="text-gray-900">{stage.name}:</strong> {stage.description}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )}
+            </div>
           )}
 
           {rendererType === "scenario_choice" && (
@@ -634,10 +800,6 @@ export default function ActivityRunner({
                   className="w-full max-h-[62vh] rounded-xl border border-gray-200 bg-black object-contain"
                   controls
                   preload="metadata"
-                  onEnded={() => {
-                    setPracticeConfirmed(true);
-                    setValidationError("");
-                  }}
                   aria-label={title}
                 >
                   <source src={playableVideoUrlOf(activity)} type="video/mp4" />
@@ -659,18 +821,41 @@ export default function ActivityRunner({
                   )}
                 </div>
               )}
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={practiceConfirmed}
-                  onChange={(event) => {
-                    setPracticeConfirmed(event.target.checked);
-                    setValidationError("");
-                  }}
-                  disabled={isSubmitting || effectiveCompleted}
-                />
-                I&apos;ve watched this video
-              </label>
+              {videoCheckQuestions.length > 0 ? (
+                <div className="space-y-4" aria-label="Video knowledge check">
+                  {videoCheckQuestions.map((question, questionIndex) => (
+                    <fieldset key={question.question_id || question.id || questionIndex} className="rounded-xl border border-indigo-100 p-3">
+                      <legend className="px-1 text-sm font-medium text-gray-800">{question.question}</legend>
+                      <div className="mt-2 space-y-2">
+                        {question.options.map((option, optionIndex) => {
+                          const optionValue = option?.id || option?.key || option?.label || option;
+                          const optionText = option?.text || option?.value || optionValue;
+                          return (
+                            <label key={optionValue || optionIndex} className="flex items-center gap-2 text-sm text-gray-700">
+                              <input
+                                type="radio"
+                                name={`video-check-${activityId}-${questionIndex}`}
+                                value={optionValue}
+                                checked={videoAnswers[questionIndex] === optionValue}
+                                disabled={isSubmitting || effectiveCompleted}
+                                onChange={() => {
+                                  setVideoAnswers((current) => ({ ...current, [questionIndex]: optionValue }));
+                                  setValidationError("");
+                                }}
+                              />
+                              <span>{optionText}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+                  Playback alone cannot complete this video. A server-authored knowledge check is not available yet.
+                </p>
+              )}
             </div>
           )}
 
@@ -682,6 +867,15 @@ export default function ActivityRunner({
                     <li key={idx}>{q}</li>
                   ))}
                 </ul>
+              )}
+              {typeof savedReflection === "string" && savedReflection.trim() && (
+                <div
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700"
+                  data-testid="previous-reflection-response"
+                >
+                  <p className="font-semibold text-slate-800">Previous Response</p>
+                  <p className="mt-1 whitespace-pre-wrap">{savedReflection.trim()}</p>
+                </div>
               )}
               <label className="sr-only" htmlFor={`modal-activity-response-${activityId}`}>
                 Your reflection
@@ -738,7 +932,7 @@ export default function ActivityRunner({
           <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
             {effectiveCompleted ? (
               <>
-                {isCompleted && (
+                {isCompleted && rendererType !== "learning_content" && (
                   <button
                     type="button"
                     onClick={() => {
@@ -793,7 +987,11 @@ export default function ActivityRunner({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
                 >
                   <Check size={14} />
-                  {isSubmitting ? "Saving..." : "Submit Activity"}
+                  {isSubmitting
+                    ? "Saving..."
+                    : rendererType === "learning_content"
+                      ? "Mark as Read"
+                      : "Submit Activity"}
                 </button>
               </>
             )}

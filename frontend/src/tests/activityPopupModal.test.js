@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canSubmitActivityModal,
@@ -9,7 +9,7 @@ import {
   isScenarioChoiceActivity,
   resolveModalActivity,
 } from "../utils/embeddedActivityMeta.js";
-import { findActiveQuickCheckMessage, verifyQuickCheckAnswer } from "../utils/quickCheck.js";
+import { findActiveQuickCheckMessage } from "../utils/quickCheck.js";
 
 const APPROVED_ACTIVITY_01_02 = {
   id: "activity_01_02",
@@ -34,7 +34,15 @@ const APPROVED_ACTIVITY_01_02 = {
   },
 };
 
-function createActivityModalHarness({ completeItemFn, completeObjectiveFn }) {
+function createActivityModalHarness({
+  completeItemFn,
+  sendMessageFn = async (answer) => ({
+    assessment: {
+      outcome: answer === "False" ? "correct" : "incorrect",
+      suggested_next_step: answer === "False" ? "continue_to_next_objective" : "retry",
+    },
+  }),
+}) {
   const activityMessage = {
     id: "msg-act-1",
     role: "assistant",
@@ -79,7 +87,10 @@ function createActivityModalHarness({ completeItemFn, completeObjectiveFn }) {
     activityModalError: "",
     inFlight: new Set(),
     completeItemCalls: [],
-    completeObjectiveCalls: [],
+    completeItemAttempts: [],
+    assessmentCalls: [],
+    submissionOrder: [],
+    pendingReflectionCompletions: new Map(),
   };
 
   function openModal(msg) {
@@ -92,19 +103,65 @@ function createActivityModalHarness({ completeItemFn, completeObjectiveFn }) {
     state.activeActivityMessage = null;
   }
 
-  async function submitActivity(text, options) {
+  async function submitActivity(text, options = {}) {
     const sourceMessage = state.activeActivityMessage;
     if (!sourceMessage || sourceMessage.flowHandled || state.inFlight.has(sourceMessage.id)) {
       return false;
     }
     state.inFlight.add(sourceMessage.id);
     try {
-      await completeItemFn(
-        sourceMessage.skill.id,
-        sourceMessage.progressItemId,
-        sourceMessage.progressItemType,
-        "chatbot",
-      );
+      const reflectionText = options.activityReflectionText;
+      if (typeof reflectionText === "string" && reflectionText.trim()) {
+        const reflectionQuestion = `Reflection: ${reflectionText.trim()}`;
+        let verifiedReflection = state.pendingReflectionCompletions.get(sourceMessage.id);
+        if (!verifiedReflection) {
+          const assessmentResponse = await sendMessageFn(reflectionQuestion);
+          state.assessmentCalls.push(reflectionQuestion);
+          state.submissionOrder.push("assessment");
+          if (
+            assessmentResponse?.assessment?.verified !== true
+            || assessmentResponse?.assessment?.objective_completed !== false
+            || assessmentResponse?.assessment?.objective_completion_eligible !== false
+            || typeof assessmentResponse?.interactionId !== "string"
+          ) return false;
+          verifiedReflection = {
+            interactionId: assessmentResponse.interactionId,
+            reflectionText: reflectionText.trim(),
+          };
+          state.pendingReflectionCompletions.set(sourceMessage.id, verifiedReflection);
+          state.messages.push({
+            role: "assistant",
+            content: assessmentResponse.response || "",
+            assessment: assessmentResponse.assessment,
+            interactionId: assessmentResponse.interactionId,
+          });
+        }
+        state.completeItemAttempts.push({
+          assessmentInteractionId: verifiedReflection.interactionId,
+          reflectionText: verifiedReflection.reflectionText,
+        });
+        await completeItemFn(
+          sourceMessage.skill.id,
+          sourceMessage.progressItemId,
+          sourceMessage.progressItemType,
+          "chatbot",
+          undefined,
+          {
+            reflection_text: verifiedReflection.reflectionText,
+            assessment_interaction_id: verifiedReflection.interactionId,
+          },
+        );
+        state.submissionOrder.push("item-completion");
+        state.pendingReflectionCompletions.delete(sourceMessage.id);
+      } else {
+        await completeItemFn(
+          sourceMessage.skill.id,
+          sourceMessage.progressItemId,
+          sourceMessage.progressItemType,
+          "chatbot",
+        );
+        state.submissionOrder.push("item-completion");
+      }
       state.completeItemCalls.push({
         skillId: sourceMessage.skill.id,
         itemId: sourceMessage.progressItemId,
@@ -137,18 +194,16 @@ function createActivityModalHarness({ completeItemFn, completeObjectiveFn }) {
   async function answerQuickCheck(answerText) {
     const qcMsg = findActiveQuickCheckMessage(state.messages);
     if (!qcMsg) return;
+    state.messages.push({ id: `user-${state.messages.length}`, role: "user", content: answerText });
+    const response = await sendMessageFn(answerText);
+    state.assessmentCalls.push(answerText);
     qcMsg.flowHandled = true;
-    const isCorrect = verifyQuickCheckAnswer(qcMsg.step, answerText);
-    if (isCorrect) {
-      await completeObjectiveFn(qcMsg.skill.id, qcMsg.learningObjective.id, {
-        quick_check_answer: false,
-      });
-      state.completeObjectiveCalls.push({ objectiveId: qcMsg.learningObjective.id });
-    } else {
+    if (response.assessment?.suggested_next_step === "retry") {
       state.messages.push({
         id: `qc-retry-${state.messages.length}`,
         role: "assistant",
-        content: "Not quite. Let's explain the idea another way.",
+        content: response.response || "Not quite. Let's explain the idea another way.",
+        assessment: response.assessment,
         skill: qcMsg.skill,
         learningObjective: qcMsg.learningObjective,
         step: qcMsg.step,
@@ -156,6 +211,13 @@ function createActivityModalHarness({ completeItemFn, completeObjectiveFn }) {
         flowIndex: qcMsg.flowIndex,
         learningSteps: qcMsg.learningSteps,
         flowHandled: false,
+      });
+    } else {
+      state.messages.push({
+        id: `assessment-${state.messages.length}`,
+        role: "assistant",
+        content: response.response || "Assessment complete.",
+        assessment: response.assessment,
       });
     }
   }
@@ -175,7 +237,6 @@ test("approved activity payload preserves scenario, instructions, options, and f
 test("closing the activity modal does not complete the activity", () => {
   const { state, openModal, closeModal } = createActivityModalHarness({
     completeItemFn: async () => ({ ok: true }),
-    completeObjectiveFn: async () => ({ ok: true }),
   });
 
   openModal(state.messages[0]);
@@ -187,10 +248,9 @@ test("closing the activity modal does not complete the activity", () => {
   assert.equal(state.completeItemCalls.length, 0);
 });
 
-test("successful activity submission records completion once and advances to Quick Check retry flow", async () => {
+test("successful activity submission records completion once and keeps True/False Quick Check active", async () => {
   const { state, openModal, closeModal, submitActivity, answerQuickCheck } = createActivityModalHarness({
     completeItemFn: async () => ({ ok: true }),
-    completeObjectiveFn: async () => ({ ok: true }),
   });
 
   openModal(state.messages[0]);
@@ -214,13 +274,98 @@ test("successful activity submission records completion once and advances to Qui
 
   closeModal();
 
-  // Quick Check retry flow still works
   await answerQuickCheck("True");
-  assert.equal(state.completeObjectiveCalls.length, 0);
-  assert.ok(findActiveQuickCheckMessage(state.messages));
+  assert.deepEqual(state.assessmentCalls, ["True"]);
+  assert.equal(findActiveQuickCheckMessage(state.messages)?.id, "qc-retry-4");
+});
 
-  await answerQuickCheck("False");
-  assert.equal(state.completeObjectiveCalls.length, 1);
+test("activity-modal reflection is assessed before validated item completion", async () => {
+  const { state, openModal, submitActivity } = createActivityModalHarness({
+    sendMessageFn: async (question) => ({
+      response: "Reflection received.",
+      interactionId: "assessment-1",
+      assessment: {
+        verified: true,
+        outcome: "reflective_acknowledged",
+        objective_completion_eligible: false,
+        objective_completed: false,
+      },
+      question,
+    }),
+    completeItemFn: async () => ({ ok: true }),
+  });
+
+  openModal(state.messages[0]);
+  const ok = await submitActivity("I noticed tension in my shoulders.", {
+    activitySubmission: true,
+    activityConfirmation: true,
+    activityReflectionText: "I noticed tension in my shoulders.",
+  });
+
+  assert.equal(ok, true);
+  assert.deepEqual(state.assessmentCalls, [
+    "Reflection: I noticed tension in my shoulders.",
+  ]);
+  assert.deepEqual(state.submissionOrder, ["assessment", "item-completion"]);
+  assert.equal(state.completeItemCalls.length, 1);
+  assert.equal(state.completeItemAttempts[0].assessmentInteractionId, "assessment-1");
+  assert.equal(state.messages[0].flowHandled, true);
+});
+
+test("verified reflection assessment is reused after progress API failure", async () => {
+  let completionAttempts = 0;
+  const { state, openModal, submitActivity } = createActivityModalHarness({
+    sendMessageFn: async () => ({
+      interactionId: "assessment-retry-1",
+      assessment: {
+        verified: true,
+        objective_completed: false,
+        objective_completion_eligible: false,
+        outcome: "reflective_acknowledged",
+      },
+    }),
+    completeItemFn: async () => {
+      completionAttempts += 1;
+      if (completionAttempts === 1) throw new Error("temporary progress API failure");
+      return { ok: true };
+    },
+  });
+
+  openModal(state.messages[0]);
+  const submission = {
+    activitySubmission: true,
+    activityConfirmation: true,
+    activityReflectionText: "I noticed tension in my shoulders.",
+  };
+  assert.equal(await submitActivity("I noticed tension in my shoulders.", submission), false);
+  assert.equal(state.pendingReflectionCompletions.size, 1);
+
+  assert.equal(await submitActivity("I noticed tension in my shoulders.", submission), true);
+  assert.equal(state.assessmentCalls.length, 1);
+  assert.equal(state.completeItemAttempts.length, 2);
+  assert.deepEqual(state.completeItemAttempts[0], state.completeItemAttempts[1]);
+  assert.equal(state.pendingReflectionCompletions.size, 0);
+});
+
+test("unverified activity-modal reflection does not complete the item", async () => {
+  const { state, openModal, submitActivity } = createActivityModalHarness({
+    sendMessageFn: async () => ({
+      response: "Please add more detail.",
+      assessment: { verified: false, outcome: "incorrect" },
+    }),
+    completeItemFn: async () => ({ ok: true }),
+  });
+
+  openModal(state.messages[0]);
+  const ok = await submitActivity("I felt tense.", {
+    activitySubmission: true,
+    activityReflectionText: "I felt tense.",
+  });
+
+  assert.equal(ok, false);
+  assert.equal(state.assessmentCalls.length, 1);
+  assert.equal(state.completeItemCalls.length, 0);
+  assert.equal(state.messages[0].flowHandled, false);
 });
 
 test("failed activity submission shows error and does not mark activity complete", async () => {
@@ -228,7 +373,6 @@ test("failed activity submission shows error and does not mark activity complete
     completeItemFn: async () => {
       throw new Error("Could not save progress");
     },
-    completeObjectiveFn: async () => ({ ok: true }),
   });
 
   openModal(state.messages[0]);
@@ -420,7 +564,6 @@ test("activity button transitions Not Started -> Resume -> Review and reopening 
 
   const { state, openModal, closeModal, submitActivity } = createActivityModalHarness({
     completeItemFn: async () => ({ ok: true }),
-    completeObjectiveFn: async () => ({ ok: true }),
   });
 
   openModal(state.messages[0]);

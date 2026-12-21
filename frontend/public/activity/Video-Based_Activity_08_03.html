@@ -173,7 +173,14 @@
         feedbackEl.className = "feedback " + (ok ? "ok" : "err");
         feedbackEl.textContent = ok ? FEEDBACK.correct : FEEDBACK.incorrect;
         if (ok && window.parent !== window) {
-          window.parent.postMessage({ type: "SKILL8_ACTIVITY_COMPLETE", itemId: "Video-Based_Activity_08_03" }, "*");
+          window.parent.postMessage(
+            {
+              type: "SKILL8_ACTIVITY_COMPLETE",
+              itemId: "Video-Based_Activity_08_03",
+              completionEvidencePayload: { answers: { 0: selected } },
+            },
+            "*",
+          );
         }
       } else {
         feedbackEl.className = "";

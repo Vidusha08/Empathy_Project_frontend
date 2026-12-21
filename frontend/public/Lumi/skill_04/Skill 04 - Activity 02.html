@@ -558,5 +558,47 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 style=""
                 class="h5p-content lag" data-content-id="6b169c691765ddd2c70c6bc5"></div>        
         </div>        
+    
+        <script>
+            (function () {
+                var completedSent = false;
+                function notifyComplete() {
+                    if (!completedSent && window.parent !== window) {
+                        completedSent = true;
+                        window.parent.postMessage(
+                            {
+                                type: "SKILL8_ACTIVITY_COMPLETE",
+                                itemId: "activity_04_03",
+                                completionEvidencePayload: { completed: true, source: "h5p_xapi" }
+                            },
+                            window.location.origin
+                        );
+                    }
+                }
+                function attachH5PListener() {
+                    if (!window.H5P || !H5P.externalDispatcher || typeof H5P.externalDispatcher.on !== "function") {
+                        return false;
+                    }
+                    H5P.externalDispatcher.on("xAPI", function (event) {
+                        var verb = event && typeof event.getVerb === "function" ? event.getVerb() : "";
+                        var result = event && event.data && event.data.statement && event.data.statement.result;
+                        if ((verb === "completed" || verb === "answered") && (!result || result.completion !== false)) {
+                            notifyComplete();
+                        }
+                    });
+                    return true;
+                }
+                window.addEventListener("load", function () {
+                    if (attachH5PListener()) return;
+                    var attempts = 0;
+                    var timer = setInterval(function () {
+                        attempts += 1;
+                        if (attachH5PListener() || attempts >= 20) {
+                            clearInterval(timer);
+                        }
+                    }, 250);
+                });
+            })();
+        </script>
     </body>
 </html>

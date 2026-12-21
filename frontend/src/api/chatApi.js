@@ -1,6 +1,23 @@
 // src/api/chatApi.js
 import api from "../utils/axiosInstance.js";
 
+/**
+ * @typedef {Object} LearningResponse
+ * @property {string} [action] Optional backend-owned response action.
+ * @property {Object} [action_metadata] Optional backend action details.
+ * @property {string} [status] Explicit backend status, normalized from its status fields.
+ * @property {Object[]} steps Backend step objects; `type` distinguishes answers, objectives, activities, and checks.
+ * @property {Object} [assessment] Complete AssessmentAgent result, when supplied.
+ * @property {Object} learning_context Backend learning context.
+ * @property {string} message Backward-compatible display alias.
+ * @property {Object|null} learningObjective Backward-compatible objective alias.
+ * @property {Object|null} recommendedActivity Backward-compatible activity alias.
+ */
+/**
+ * @returns {Promise<LearningResponse>}
+ * Preserves backend-owned actions, typed steps, and assessment outcomes.
+ * Status is normalized only from explicit backend status fields.
+ */
 export async function sendMessage(
   question,
   answerStyleOrOptions = "short",
@@ -8,26 +25,23 @@ export async function sendMessage(
   conversationIdParam = "default",
   requestIdParam = null,
 ) {
-  let answerStyle = "short";
-  let history = [];
-  let conversationId = "default";
-  let requestId = null;
-
-  if (typeof answerStyleOrOptions === "object" && answerStyleOrOptions !== null) {
-    answerStyle = answerStyleOrOptions.answerStyle || answerStyleOrOptions.answer_style || "short";
-    history = answerStyleOrOptions.history || [];
-    conversationId = answerStyleOrOptions.conversationId || answerStyleOrOptions.conversation_id || "default";
-    requestId = answerStyleOrOptions.requestId || answerStyleOrOptions.request_id || null;
-  } else {
-    answerStyle = answerStyleOrOptions || "short";
-    history = historyParam || [];
-    conversationId = conversationIdParam || "default";
-    requestId = requestIdParam;
-  }
+  const hasOptionsObject = typeof answerStyleOrOptions === "object" && answerStyleOrOptions !== null;
+  const answerStyle = hasOptionsObject
+    ? answerStyleOrOptions.answerStyle || answerStyleOrOptions.answer_style || "short"
+    : answerStyleOrOptions || "short";
+  const history = hasOptionsObject
+    ? answerStyleOrOptions.history || []
+    : historyParam || [];
+  const conversationId = hasOptionsObject
+    ? answerStyleOrOptions.conversationId || answerStyleOrOptions.conversation_id || "default"
+    : conversationIdParam || "default";
+  const requestId = hasOptionsObject
+    ? answerStyleOrOptions.requestId || answerStyleOrOptions.request_id || null
+    : requestIdParam;
 
   const finalRequestId = requestId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
-  const { data } = await api.post("/api/learning-response", {
+  const apiResponse = await api.post("/api/learning-response", {
     question,
     answer_style: answerStyle,
     request_id: finalRequestId,
@@ -35,49 +49,90 @@ export async function sendMessage(
     history: Array.isArray(history) ? history : [],
   });
 
-  const context = data.learning_context ?? data;
-  const messageText = data.response ?? data.educational_response ?? data.answer ?? context.message ?? "";
+  const data = apiResponse?.data;
+  const responseData = data && typeof data === "object" && !Array.isArray(data)
+    ? data
+    : {};
+  const context = responseData.learning_context
+    && typeof responseData.learning_context === "object"
+    && !Array.isArray(responseData.learning_context)
+    ? responseData.learning_context
+    : responseData;
+  const steps = Array.isArray(responseData.steps) ? responseData.steps : [];
+  const hasAssessment = responseData.assessment !== null
+    && typeof responseData.assessment === "object"
+    && !Array.isArray(responseData.assessment);
+  const isAssessmentResponse = responseData.active_agent === "assessment_agent" || hasAssessment;
+  const recommendedActivity = context.recommended_activity
+    ?? context.recommendedActivity
+    ?? responseData.recommended_activity
+    ?? responseData.recommendedActivity
+    ?? null;
+  const messageText = responseData.response
+    ?? responseData.educational_response
+    ?? responseData.answer
+    ?? context.message
+    ?? "";
 
   return {
-    // Keep the controller response available to consumers that need metadata
-    // beyond the presentation fields below.
+    ...responseData,
     learning_context: context,
     message: messageText,
-    response: data.response ?? messageText,
-    educational_response: data.educational_response ?? messageText,
-    active_agent: data.active_agent ?? context.active_agent ?? (Array.isArray(data.steps) && data.steps.length > 0 ? "tutor_agent" : "general_empathy_agent"),
-    role: data.role ?? "assistant",
-    status: context.status,
+    response: responseData.response ?? messageText,
+    educational_response: responseData.educational_response ?? messageText,
+    active_agent: responseData.active_agent
+      ?? context.active_agent
+      ?? (isAssessmentResponse
+        ? "assessment_agent"
+        : steps.length > 0
+          ? "tutor_agent"
+          : "general_empathy_agent"),
+    role: responseData.role ?? "assistant",
+    status: context.status ?? responseData.status ?? responseData.assessment_status,
     emotion: context.detected_emotion ?? "calm",
-    skill: context.skill ?? null,
-    topic: context.topic ?? null,
-    learningObjective: context.learning_objective ?? null,
-    nextIncompleteObjective: context.next_incomplete_objective ?? null,
-    progressRecommendation: context.progress_recommendation ?? null,
-    recommendedActivity: context.recommended_activity ?? null,
-    progressItemId: context.recommended_activity?.progress_item_id ?? null,
-    progressObjectiveId: context.recommended_activity?.progress_objective_id ?? null,
-    progressItemType: context.recommended_activity?.progress_item_type ?? null,
-    sourcePage: context.source_page ?? null,
-    steps: Array.isArray(data.steps) ? data.steps : [],
-    suggested_questions: Array.isArray(data.suggested_questions)
-      ? data.suggested_questions
+    skill: context.skill ?? responseData.skill ?? null,
+    topic: context.topic ?? responseData.topic ?? null,
+    learningObjective: context.learning_objective
+      ?? context.learningObjective
+      ?? responseData.learningObjective
+      ?? responseData.learning_objective
+      ?? null,
+    nextIncompleteObjective: context.next_incomplete_objective
+      ?? context.nextIncompleteObjective
+      ?? responseData.nextIncompleteObjective
+      ?? null,
+    progressRecommendation: context.progress_recommendation
+      ?? context.progressRecommendation
+      ?? responseData.progressRecommendation
+      ?? null,
+    recommendedActivity,
+    followupActivity: context.followup_activity ?? context.followupActivity ?? null,
+    personalPracticeCompleted: Boolean(
+      context.personal_practice_completed ?? context.personalPracticeCompleted,
+    ),
+    progressItemId: recommendedActivity?.progress_item_id ?? null,
+    progressObjectiveId: recommendedActivity?.progress_objective_id ?? null,
+    progressItemType: recommendedActivity?.progress_item_type ?? null,
+    sourcePage: context.source_page ?? context.sourcePage ?? responseData.sourcePage ?? null,
+    steps,
+    suggested_questions: Array.isArray(responseData.suggested_questions)
+      ? responseData.suggested_questions
         .filter((q) => typeof q === "string" && q.trim())
         .map((q) => q.trim())
       : [],
-    interactionId: data.interaction_id ?? null,
-    conversationId: data.conversation_id ?? conversationId,
-    safety: data.safety === true,
-    riskLevel: data.risk_level ?? null,
-    qualifyingEventCount: data.qualifying_event_count ?? null,
-    accessRestricted: data.access_restricted === true,
-    restrictionActive: data.restriction_active === true,
-    screeningRequired: data.screening_required === true,
-    screeningCompleted: data.screening_completed === true,
-    authorisationStatus: data.authorisation_status ?? "none",
-    restrictionExpiresAt: data.restriction_expires_at ?? null,
-    counsellorContacts: data.counsellor_contacts ?? [],
-    urgentGuidance: data.urgent_guidance ?? null,
+    interactionId: responseData.interaction_id ?? responseData.interactionId ?? null,
+    conversationId: responseData.conversation_id ?? responseData.conversationId ?? conversationId,
+    safety: responseData.safety === true,
+    riskLevel: responseData.risk_level ?? responseData.riskLevel ?? null,
+    qualifyingEventCount: responseData.qualifying_event_count ?? responseData.qualifyingEventCount ?? null,
+    accessRestricted: responseData.access_restricted === true || responseData.accessRestricted === true,
+    restrictionActive: responseData.restriction_active === true || responseData.restrictionActive === true,
+    screeningRequired: responseData.screening_required === true || responseData.screeningRequired === true,
+    screeningCompleted: responseData.screening_completed === true || responseData.screeningCompleted === true,
+    authorisationStatus: responseData.authorisation_status ?? responseData.authorisationStatus ?? "none",
+    restrictionExpiresAt: responseData.restriction_expires_at ?? responseData.restrictionExpiresAt ?? null,
+    counsellorContacts: responseData.counsellor_contacts ?? responseData.counsellorContacts ?? [],
+    urgentGuidance: responseData.urgent_guidance ?? responseData.urgentGuidance ?? null,
   };
 }
 

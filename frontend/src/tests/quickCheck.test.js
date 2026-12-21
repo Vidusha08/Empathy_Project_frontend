@@ -1,283 +1,301 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 import {
   findActiveQuickCheckMessage,
+  getAssessmentPresentation,
+  isTrueFalseQuickCheck,
   isQuickCheckResponse,
-  verifyQuickCheckAnswer,
+  resolveQuickCheckSubmission,
 } from "../utils/quickCheck.js";
 
-function createQuickCheckHarness({ completeObjectiveFn, recommendNextFn, sendMessageFn }) {
-  const state = {
-    messages: [
-      {
-        id: "qc-1",
-        role: "assistant",
-        content: "Let's check one idea from what we explored.",
-        skill: { id: "skill_01" },
-        learningObjective: { id: "obj_01_02", objective_id: "obj_01_02", title: "Resilient Zone" },
-        step: {
-          step: 4,
-          type: "practice_check",
-          question_type: "true_false",
-          question: "True or false: Leaving the resilient zone is unnatural.",
-          correct_answer: false,
-        },
-        flowAction: "practice",
-        flowIndex: 3,
-        learningSteps: [
-          { step: 1, type: "direct_answer", content: "Direct answer" },
-          { step: 2, type: "learning_objective", content: "It is natural to be bumped out of the resilient zone." },
-          { step: 3, type: "activity", content: "Activity" },
-          {
-            step: 4,
-            type: "practice_check",
-            question_type: "true_false",
-            question: "True or false: Leaving the resilient zone is unnatural.",
-            correct_answer: false,
-          },
-        ],
-        interactionId: "int-1",
-        flowHandled: false,
-      },
-    ],
-    suggestedQuestions: ["Stale suggestion?"],
-    objectiveCompletedCalls: [],
+function makeQuickCheck(overrides = {}) {
+  return {
+    id: "qc-1",
+    role: "assistant",
+    flowAction: "practice",
+    flowHandled: false,
+    step: {
+      type: "practice_check",
+      question_type: "multiple_choice",
+      question: "Which response is most helpful?",
+      options: ["A", "B"],
+      correct_answer: "B",
+    },
+    ...overrides,
   };
-
-  async function handleFlowMessage(text, action, sourceMessage) {
-    if (!sourceMessage || sourceMessage.flowHandled) return;
-    sourceMessage.flowHandled = true;
-    state.suggestedQuestions = [];
-    state.messages.push({ id: `user-${state.messages.length}`, role: "user", content: text });
-
-    const result = verifyQuickCheckAnswer(sourceMessage.step, text);
-    if (action === "practice") {
-      if (result === null) {
-        state.messages.push({
-          id: `ai-${state.messages.length}`,
-          role: "assistant",
-          content: "I couldn't verify that answer, so I won't mark the objective complete. Let's keep practising.",
-        });
-        return;
-      }
-      if (result === true) {
-        try {
-          const payload = {
-            source: "chatbot",
-            interaction_id: sourceMessage.interactionId,
-            quick_check_answer: ["true", "yes"].includes(text.trim().toLowerCase()),
-          };
-          await completeObjectiveFn(sourceMessage.skill.id, sourceMessage.learningObjective.id, payload);
-          state.objectiveCompletedCalls.push(payload);
-        } catch (error) {
-          state.messages.push({
-            id: `ai-${state.messages.length}`,
-            role: "assistant",
-            content: error.message || "I could not save your learning objective progress yet.",
-          });
-          return;
-        }
-        const nextQuestions = await recommendNextFn(sourceMessage, true);
-        state.suggestedQuestions = nextQuestions;
-      } else {
-        const conceptStep = sourceMessage.learningSteps.find((s) => s.type === "learning_objective");
-        state.messages.push({
-          id: `ai-${state.messages.length}`,
-          role: "assistant",
-          content: `Not quite. Let's explain the idea another way:\n\n${conceptStep.content}`,
-          skill: sourceMessage.skill,
-          step: sourceMessage.step,
-          flowAction: "practice",
-          flowIndex: sourceMessage.flowIndex,
-          learningSteps: sourceMessage.learningSteps,
-          learningObjective: sourceMessage.learningObjective,
-          interactionId: sourceMessage.interactionId,
-          flowHandled: false,
-        });
-      }
-    }
-  }
-
-  async function handleSend(text) {
-    const question = text.trim();
-    const activeQuickCheck = findActiveQuickCheckMessage(state.messages);
-    if (activeQuickCheck) {
-      if (isQuickCheckResponse(activeQuickCheck.step, question)) {
-        await handleFlowMessage(question, "practice", activeQuickCheck);
-        return;
-      }
-      state.suggestedQuestions = [];
-      state.messages.push({ id: `user-${state.messages.length}`, role: "user", content: question });
-      state.messages.push({
-        id: `ai-${state.messages.length}`,
-        role: "assistant",
-        content: "Please answer the Quick Check above before we move on. You can select an option or type True or False.",
-      });
-      return;
-    }
-    await sendMessageFn(question);
-  }
-
-  return { state, handleFlowMessage, handleSend };
 }
 
-test("verifies matching true and false answers", () => {
-  assert.equal(
-    verifyQuickCheckAnswer({ correct_answer: true }, "True"),
-    true,
-  );
-  assert.equal(
-    verifyQuickCheckAnswer({ correct_answer: false }, "No"),
-    true,
-  );
+function makeTrueFalseQuickCheck() {
+  return {
+    ...makeQuickCheck(),
+    step: {
+      type: "practice_check",
+      question_type: "true_false",
+      question: "True or false: Leaving the resilient zone is unnatural.",
+      options: ["True", "False"],
+      correct_answer: false,
+    },
+  };
+}
+
+function createConversationHarness({ sendMessageFn }) {
+  const state = {
+    messages: [makeQuickCheck()],
+    suggestedQuestions: ["Old suggestion"],
+    assessmentLoading: false,
+    assessmentRequests: [],
+    inFlight: false,
+  };
+
+  async function handleSend(question) {
+    if (state.inFlight) return;
+    state.inFlight = true;
+    state.assessmentLoading = true;
+    state.suggestedQuestions = [];
+    state.messages.push({ role: "user", content: question });
+
+    try {
+      const response = await sendMessageFn(question);
+      state.assessmentRequests.push(question);
+      if (response.safety) {
+        state.messages.push({
+          role: "assistant",
+          content: response.message,
+          emotion: "concerned",
+        });
+        return;
+      }
+
+      const presentation = getAssessmentPresentation(
+        response.assessment,
+        response.duplicate_submission,
+      );
+      state.messages.push({
+        role: "assistant",
+        content: response.response,
+        assessment: presentation,
+      });
+      if (response.assessment?.suggested_next_step === "retry") {
+        state.messages.push({
+          ...makeQuickCheck({ id: `qc-retry-${state.messages.length}` }),
+          flowHandled: false,
+        });
+      } else if (response.assessment) {
+        state.messages[0].flowHandled = true;
+      }
+      state.suggestedQuestions = response.suggested_questions || [];
+    } catch (error) {
+      if (error?.response?.status === 423) {
+        state.messages.push({
+          role: "assistant",
+          content: error.response.data.message,
+          emotion: "concerned",
+        });
+      } else {
+        throw error;
+      }
+    } finally {
+      state.assessmentLoading = false;
+      state.inFlight = false;
+    }
+  }
+
+  return { state, handleSend };
+}
+
+test("True/False Quick Checks are active learning prompts and route True/False answers", () => {
+  const check = makeTrueFalseQuickCheck();
+  assert.equal(isTrueFalseQuickCheck(check.step), true);
+  assert.equal(isQuickCheckResponse(check.step, "True"), true);
+  assert.equal(isQuickCheckResponse(check.step, "False"), true);
+  assert.deepEqual(resolveQuickCheckSubmission([check], "True"), {
+    mode: "quick_check",
+    activeQuickCheck: check,
+  });
+  assert.equal(findActiveQuickCheckMessage([check]), check);
 });
 
-test("rejects incorrect answers", () => {
+test("Multiple-choice Quick Check routing validates answer shape, not correctness", () => {
+  const check = makeQuickCheck();
+  assert.equal(isQuickCheckResponse(check.step, "A"), true);
+  assert.equal(isQuickCheckResponse(check.step, "B"), true);
+  assert.equal(isQuickCheckResponse(check.step, "Maybe"), false);
+  assert.deepEqual(resolveQuickCheckSubmission([check], "A"), {
+    mode: "quick_check",
+    activeQuickCheck: check,
+  });
+  assert.equal(resolveQuickCheckSubmission([check], "What is stress?").mode, "chat");
+});
+
+test("Yes/No, True/False, and multiple-choice formats remain routed to the backend", () => {
+  assert.equal(isQuickCheckResponse({ question_type: "yes_no" }, "No"), true);
+  assert.equal(isQuickCheckResponse({ question_type: "true_false" }, "True"), true);
   assert.equal(
-    verifyQuickCheckAnswer({ correct_answer: true }, "False"),
+    isQuickCheckResponse({ question_type: "multiple_choice", options: ["A", "B"] }, "B"),
+    true,
+  );
+  assert.equal(
+    isQuickCheckResponse({ question_type: "multiple_choice", options: ["A", "B"] }, "C"),
     false,
   );
 });
 
-test("verifies matching string answers for multiple choice", () => {
-  assert.equal(
-    verifyQuickCheckAnswer({ correct_answer: "Self-compassion" }, "Self-compassion"),
-    true,
-  );
-  assert.equal(
-    verifyQuickCheckAnswer({ correct_answer: "Self-compassion" }, "Criticism"),
-    false,
-  );
-});
-
-test("does not verify missing or invalid answer keys or responses", () => {
-  assert.equal(verifyQuickCheckAnswer({}, "True"), null);
-  assert.equal(verifyQuickCheckAnswer({ correct_answer: 1 }, "True"), null);
-  assert.equal(verifyQuickCheckAnswer({ correct_answer: null }, "True"), null);
-  assert.equal(verifyQuickCheckAnswer({ correct_answer: true }, "Maybe"), null);
-  assert.equal(verifyQuickCheckAnswer({ correct_answer: "Option" }, null), null);
-});
-
-test("findActiveQuickCheckMessage returns latest unhandled practice message", () => {
+test("findActiveQuickCheckMessage returns the latest unhandled practice message", () => {
   const active = findActiveQuickCheckMessage([
-    { id: 1, role: "assistant", flowAction: "practice", flowHandled: true, step: { type: "practice_check" } },
-    { id: 2, role: "user", content: "True" },
-    { id: 3, role: "assistant", flowAction: "practice", flowHandled: false, step: { type: "practice_check" } },
+    makeQuickCheck({ id: "qc-done", flowHandled: true }),
+    { role: "user", content: "False" },
+    makeQuickCheck({ id: "qc-active" }),
   ]);
-  assert.equal(active?.id, 3);
+  assert.equal(active?.id, "qc-active");
+  assert.equal(findActiveQuickCheckMessage([makeQuickCheck({ flowHandled: true })]), null);
+});
+
+test("backend correct and incorrect results drive assessment presentation", () => {
+  const correct = getAssessmentPresentation({
+    outcome: "correct",
+    verified: true,
+    feedback: "Correct.",
+    objective_completed: true,
+    progress_mutation_applied: true,
+  });
+  assert.equal(correct.title, "Correct");
+  assert.equal(correct.objectiveCompleted, true);
+  assert.match(correct.detail, /Correct/);
+
+  const incorrect = getAssessmentPresentation({
+    outcome: "incorrect",
+    feedback: "Try again.",
+    objective_completed: false,
+  });
+  assert.equal(incorrect.title, "Not quite yet");
+  assert.equal(incorrect.objectiveCompleted, false);
+
   assert.equal(
-    findActiveQuickCheckMessage([
-      { id: 1, role: "assistant", flowAction: "practice", flowHandled: true, step: { type: "practice_check" } },
-    ]),
-    null,
+    getAssessmentPresentation({ outcome: "correct", verified: false }).title,
+    "Assessment result needs review",
   );
 });
 
-test("isQuickCheckResponse matches True/False and multiple choice options only", () => {
-  assert.equal(isQuickCheckResponse({ correct_answer: false }, "True"), true);
-  assert.equal(isQuickCheckResponse({ correct_answer: false }, "false"), true);
-  assert.equal(isQuickCheckResponse({ correct_answer: false }, "What is stress?"), false);
-  assert.equal(
-    isQuickCheckResponse({ correct_answer: "B", options: ["A", "B", "C"] }, "b"),
-    true,
-  );
-  assert.equal(
-    isQuickCheckResponse({ correct_answer: "B", options: ["A", "B", "C"] }, "hello"),
-    false,
-  );
+test("reflection result stays separate from objective completion; absent fields remain absent", () => {
+  const reflection = getAssessmentPresentation({
+    outcome: "reflective_acknowledged",
+    feedback: "Thank you for sharing.",
+    objective_completion_eligible: false,
+    objective_completed: false,
+  });
+  assert.equal(reflection.title, "Reflection received");
+  assert.equal(reflection.objectiveCompleted, false);
+  assert.equal(getAssessmentPresentation(null), null);
+  assert.equal(getAssessmentPresentation({}).title, "Assessment update");
 });
 
-test("incorrect Quick Check answer displays retry with preserved metadata and hides Suggested Questions", async () => {
-  const { state, handleFlowMessage } = createQuickCheckHarness({
-    completeObjectiveFn: async () => {
-      throw new Error("should not complete on wrong answer");
+test("Quick Check answer is submitted through learning-response and backend retry result is shown", async () => {
+  const calls = [];
+  const { state, handleSend } = createConversationHarness({
+    sendMessageFn: async (question) => {
+      calls.push(question);
+      return {
+        response: "That answer is not quite right.",
+        assessment: {
+          outcome: "incorrect",
+          verified: false,
+          feedback: "Review the idea and try again.",
+          suggested_next_step: "retry",
+          objective_completed: false,
+        },
+      };
     },
-    recommendNextFn: async () => ["Next?"],
-    sendMessageFn: async () => {},
   });
 
-  await handleFlowMessage("True", "practice", state.messages[0]);
+  await handleSend("A");
 
-  assert.equal(state.suggestedQuestions.length, 0);
-  assert.equal(state.objectiveCompletedCalls.length, 0);
-  const retryMsg = state.messages.at(-1);
-  assert.equal(retryMsg.flowAction, "practice");
-  assert.equal(retryMsg.flowIndex, 3);
-  assert.equal(retryMsg.flowHandled, false);
-  assert.equal(retryMsg.learningObjective.id, "obj_01_02");
-  assert.match(retryMsg.content, /Not quite\./);
+  assert.deepEqual(calls, ["A"]);
+  assert.deepEqual(state.assessmentRequests, ["A"]);
+  assert.equal(state.messages.at(-2).assessment.title, "Not quite yet");
+  assert.ok(findActiveQuickCheckMessage(state.messages));
 });
 
-test("correct answer on retry triggers objective completion and reveals next Suggested Questions", async () => {
-  const { state, handleFlowMessage } = createQuickCheckHarness({
-    completeObjectiveFn: async () => ({ ok: true }),
-    recommendNextFn: async () => ["How can I practice grounding?"],
-    sendMessageFn: async () => {},
-  });
-
-  await handleFlowMessage("True", "practice", state.messages[0]);
-  assert.equal(state.suggestedQuestions.length, 0);
-
-  const retryMsg = findActiveQuickCheckMessage(state.messages);
-  assert.ok(retryMsg);
-  await handleFlowMessage("False", "practice", retryMsg);
-
-  assert.equal(state.objectiveCompletedCalls.length, 1);
-  assert.equal(state.objectiveCompletedCalls[0].quick_check_answer, false);
-  assert.deepEqual(state.suggestedQuestions, ["How can I practice grounding?"]);
-});
-
-test("typed True/False routes through existing Quick Check verification logic", async () => {
-  const { state, handleSend } = createQuickCheckHarness({
-    completeObjectiveFn: async () => ({ ok: true }),
-    recommendNextFn: async () => ["Follow-up?"],
+test("backend-confirmed correct outcome is displayed without client progress calls", async () => {
+  let requestCount = 0;
+  const { state, handleSend } = createConversationHarness({
     sendMessageFn: async () => {
-      throw new Error("should not call sendMessage when answering Quick Check");
+      requestCount += 1;
+      return {
+        response: "Correct.",
+        assessment: {
+          outcome: "correct",
+          verified: true,
+          feedback: "Great job.",
+          objective_completed: true,
+          progress_mutation_applied: true,
+          suggested_next_step: "continue_to_next_objective",
+        },
+        suggested_questions: ["What would you like to explore next?"],
+      };
     },
   });
 
-  await handleSend("false");
-  assert.equal(state.objectiveCompletedCalls.length, 1);
-  assert.equal(state.objectiveCompletedCalls[0].quick_check_answer, false);
-  assert.deepEqual(state.suggestedQuestions, ["Follow-up?"]);
+  await handleSend("B");
+
+  assert.equal(requestCount, 1);
+  assert.equal(state.messages.at(-1).assessment.objectiveCompleted, true);
+  assert.equal(findActiveQuickCheckMessage(state.messages), null);
+  assert.deepEqual(state.suggestedQuestions, ["What would you like to explore next?"]);
 });
 
-test("unrelated chat message during active Quick Check does not interrupt the quiz", async () => {
-  let sendCalled = false;
-  const { state, handleSend } = createQuickCheckHarness({
-    completeObjectiveFn: async () => ({ ok: true }),
-    recommendNextFn: async () => ["Follow-up?"],
-    sendMessageFn: async () => {
-      sendCalled = true;
+test("assessment processing state blocks duplicate submissions", async () => {
+  let resolveResponse;
+  let requestCount = 0;
+  const { state, handleSend } = createConversationHarness({
+    sendMessageFn: () => {
+      requestCount += 1;
+      return new Promise((resolve) => {
+        resolveResponse = resolve;
+      });
     },
   });
 
-  await handleSend("Tell me about empathy");
-  assert.equal(sendCalled, false);
-  assert.equal(state.suggestedQuestions.length, 0);
+  const firstSubmission = handleSend("False");
+  await Promise.resolve();
+  assert.equal(state.assessmentLoading, true);
+  await handleSend("False");
+  assert.equal(requestCount, 1);
+
+  resolveResponse({
+    response: "Correct.",
+    assessment: { outcome: "correct", feedback: "Correct.", suggested_next_step: "continue" },
+  });
+  await firstSubmission;
+  assert.equal(state.assessmentLoading, false);
+});
+
+test("HTTP 423 keeps the Quick Check resumable and displays the structured safety message", async () => {
+  const { state, handleSend } = createConversationHarness({
+    sendMessageFn: async () => {
+      throw {
+        response: {
+          status: 423,
+          data: { message: "Please reach out for support.", access_restricted: true },
+        },
+      };
+    },
+  });
+
+  await handleSend("False");
+  assert.match(state.messages.at(-1).content, /reach out for support/);
   assert.equal(findActiveQuickCheckMessage(state.messages)?.id, "qc-1");
-  assert.match(state.messages.at(-1).content, /Please answer the Quick Check above/);
 });
 
-test("completion API failure handles error without marking objective complete or showing Suggested Questions", async () => {
-  let recommendCalled = false;
-  const { state, handleFlowMessage } = createQuickCheckHarness({
-    completeObjectiveFn: async () => {
-      throw new Error("Complete the objective activity before completing this objective.");
+test("unrelated empathy conversation is sent to the backend and leaves Quick Check pending", async () => {
+  let sentMessage;
+  const { state, handleSend } = createConversationHarness({
+    sendMessageFn: async (question) => {
+      sentMessage = question;
+      return { response: "I'm here to listen." };
     },
-    recommendNextFn: async () => {
-      recommendCalled = true;
-      return ["Should not appear"];
-    },
-    sendMessageFn: async () => {},
   });
 
-  await handleFlowMessage("False", "practice", state.messages[0]);
-  assert.equal(state.objectiveCompletedCalls.length, 0);
-  assert.equal(recommendCalled, false);
-  assert.equal(state.suggestedQuestions.length, 0);
-  assert.equal(
-    state.messages.at(-1).content,
-    "Complete the objective activity before completing this objective.",
-  );
+  await handleSend("I'm stressed about my exams.");
+  assert.equal(sentMessage, "I'm stressed about my exams.");
+  assert.equal(findActiveQuickCheckMessage(state.messages)?.id, "qc-1");
 });

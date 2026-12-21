@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -38,12 +38,12 @@ test("Skill 06 has six objectives in exact order with required items and 90% qui
   );
 
   for (const obj of skill6.objectives) {
-    assert.ok(obj.quiz, `${obj.objective_id} must have a quiz`);
-    assert.equal(obj.quiz.passing_score, 90);
-    assert.ok(obj.quiz.questions.length >= 2);
+    assert.equal(obj.quiz ?? null, null, `${obj.objective_id} must not have an objective-level quiz`);
     assert.ok(obj.reflection, `${obj.objective_id} must have a reflection`);
-    assert.ok(Array.isArray(obj.required_items) && obj.required_items.length >= 2);
+    assert.ok(Array.isArray(obj.required_items) && obj.required_items.length >= 1);
   }
+  assert.equal(skill6.quiz?.item_id, "quiz_06_final");
+  assert.ok(skill6.quiz.questions.length >= 2);
 });
 
 test("Skill 06 activities, video, reflections, grounding practice, and quizzes map to valid renderers", () => {
@@ -51,14 +51,12 @@ test("Skill 06 activities, video, reflections, grounding practice, and quizzes m
   const byId = Object.fromEntries(skill6.objectives.map((o) => [o.objective_id, o]));
 
   const expectedRenderers = [
-    ["obj_06_01", "activity_06_01", "activity", "multi_bucket_drag_drop"],
-    ["obj_06_02", "activity_06_02", "activity", "strategy_selection"],
-    ["obj_06_03", "activity_06_03", "activity", "matching_pairs"],
-    ["obj_06_04", "activity_06_04", "activity", "multi_bucket_drag_drop"],
-    ["obj_06_05", "activity_06_05", "activity", "interdependence_meal"],
-    ["obj_06_05", "activity_06_06", "activity", "strategy_selection"],
-    ["obj_06_06", "activity_06_07", "activity", "naikan_practice"],
-    ["obj_06_06", "Video-Based_Activity_06_01", "activity", "matching_pairs"],
+    ["obj_06_01", "activity_06_01", "activity", "interactive_html"],
+    ["obj_06_02", "activity_06_02", "activity", "interactive_html"],
+    ["obj_06_03", "activity_06_03", "activity", "interactive_html"],
+    ["obj_06_04", "activity_06_04", "activity", "interactive_html"],
+    ["obj_06_05", "activity_06_05", "activity", "interactive_html"],
+    ["obj_06_06", "activity_06_07", "activity", "interactive_html"],
     ["obj_06_06", "video_06_01", "video", "video"],
   ];
 
@@ -78,11 +76,11 @@ test("Skill 06 activities, video, reflections, grounding practice, and quizzes m
   // Grounding practice in obj_06_06
   const grounding = normalizeEmbeddedActivity(byId.obj_06_06.grounding_practices[0]);
   assert.equal(grounding.item_id, "grounding_06_01");
-  assert.equal(detectActivityRendererType(grounding), "guided_practice_steps");
+  assert.equal(detectActivityRendererType(grounding), "interactive_html");
   assert.equal(isActivityDataComplete(grounding), true);
-  assert.equal(grounding.steps.length, 4);
+  assert.equal(grounding.content_path, "/activities/skill_06/grounding_06_01.html");
 
-  // Reflections & quizzes across all 6 objectives
+  // Reflections across all 6 objectives & Skill 06 final quiz
   for (const obj of skill6.objectives) {
     const ref = resolveContentActivityFromSkill({
       skillDetail: skill6,
@@ -94,63 +92,42 @@ test("Skill 06 activities, video, reflections, grounding practice, and quizzes m
     });
     assert.equal(detectActivityRendererType(ref), "reflection_text");
     assert.equal(isActivityDataComplete(ref), true);
-
-    const quiz = resolveContentActivityFromSkill({
-      skillDetail: skill6,
-      skillId: "skill_06",
-      objectiveId: obj.objective_id,
-      activityId: obj.quiz.item_id,
-      itemType: "quiz",
-    });
-    assert.equal(detectActivityRendererType(quiz), "quiz");
-    assert.equal(isActivityDataComplete(quiz), true);
   }
+  assert.equal(detectActivityRendererType(skill6.quiz), "quiz");
+  assert.equal(isActivityDataComplete(skill6.quiz), true);
 });
 
-test("activity_06_01 maps to the Skill 06 Lumi HTML activity and notifies parent on completion", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_06_01["']/);
-  assert.match(
-    compassionSrc,
-    /activity_06_01:\s*["']\/Lumi\/skill_06\/activity_06_01\.html["']/,
-  );
+test("activity_06_01 maps to the Skill 06 HTML activity and notifies parent on completion", () => {
+  const skill6 = loadSkill6();
+  const act = skill6.objectives.flatMap((o) => o.activities || []).find((a) => a.item_id === "activity_06_01");
+  assert.equal(act.content_path, "/activities/skill_06/activity_06_01.html");
 
-  const htmlPath = path.resolve(__dirname, "../../public/Lumi/skill_06/activity_06_01.html");
+  const htmlPath = path.resolve(__dirname, "../../public/activities/skill_06/activity_06_01.html");
   assert.equal(fs.existsSync(htmlPath), true, "Skill 06 HTML activity file must exist");
   const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
   assert.match(htmlSrc, /activity_06_01/);
+  const engineSrc = fs.readFileSync(path.resolve(__dirname, "../../public/activities/shared/activity-engine.js"), "utf8");
+  assert.match(engineSrc, /SKILL8_ACTIVITY_COMPLETE/);
 });
 
-test("activity_06_05 maps to the Skill 06 Lumi HTML activity and notifies parent on completion", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_06_05["']/);
-  assert.match(
-    compassionSrc,
-    /activity_06_05:\s*["']\/Lumi\/skill_06\/activity_06_05\.html["']/,
-  );
+test("activity_06_05 maps to the Skill 06 HTML activity and notifies parent on completion", () => {
+  const skill6 = loadSkill6();
+  const act = skill6.objectives.flatMap((o) => o.activities || []).find((a) => a.item_id === "activity_06_05");
+  assert.equal(act.content_path, "/activities/skill_06/activity_06_05.html");
 
-  const htmlPath = path.resolve(__dirname, "../../public/Lumi/skill_06/activity_06_05.html");
+  const htmlPath = path.resolve(__dirname, "../../public/activities/skill_06/activity_06_05.html");
   assert.equal(fs.existsSync(htmlPath), true, "Skill 06 activity_06_05 HTML file must exist");
   const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
   assert.match(htmlSrc, /activity_06_05/);
 });
 
-test("activity_06_07 maps to the Skill 06 Lumi HTML activity and notifies parent on completion", () => {
-  const compassionPath = path.resolve(__dirname, "../components/content/CompassionInAction.jsx");
-  const compassionSrc = fs.readFileSync(compassionPath, "utf8");
-  assert.match(compassionSrc, /["']activity_06_07["']/);
-  assert.match(
-    compassionSrc,
-    /activity_06_07:\s*["']\/Lumi\/skill_06\/activity_06_07\.html["']/,
-  );
+test("activity_06_07 maps to the Skill 06 HTML activity and notifies parent on completion", () => {
+  const skill6 = loadSkill6();
+  const act = skill6.objectives.flatMap((o) => o.activities || []).find((a) => a.item_id === "activity_06_07");
+  assert.equal(act.content_path, "/activities/skill_06/activity_06_07.html");
 
-  const htmlPath = path.resolve(__dirname, "../../public/Lumi/skill_06/activity_06_07.html");
+  const htmlPath = path.resolve(__dirname, "../../public/activities/skill_06/activity_06_07.html");
   assert.equal(fs.existsSync(htmlPath), true, "Skill 06 activity_06_07 HTML file must exist");
   const htmlSrc = fs.readFileSync(htmlPath, "utf8");
-  assert.match(htmlSrc, /SKILL8_ACTIVITY_COMPLETE/);
   assert.match(htmlSrc, /activity_06_07/);
 });

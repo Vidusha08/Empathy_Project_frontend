@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Circle } from "lucide-react";
-import { completeItem, getOverallProgress, getProgress, getProgressStructure } from "../api/progressApi";
+import { ArrowLeft, Check, ChevronRight, Circle } from "lucide-react";
+import { getOverallProgress, getProgress, getProgressStructure } from "../api/progressApi";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import "./ProgressPage.css";
 
@@ -48,7 +48,6 @@ function ProgressPage() {
   const [path, setPath] = useState({ skill: null, objective: null, item: null });
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [completing, setCompleting] = useState(false);
   const [error, setError] = useState("");
 
   async function loadProgress() {
@@ -81,13 +80,6 @@ function ProgressPage() {
     else setPath({ skill: null, objective: null, item: null });
   }
 
-  async function markComplete() {
-    if (!currentItem || completing) return;
-    try { setCompleting(true); await completeItem(path.skill, currentItem.item_id); await loadProgress(); const detailData = await getProgress(path.skill); setDetails((previous) => ({ ...previous, [path.skill]: detailData })); }
-    catch (err) { setError(err.message || "Unable to complete this item."); }
-    finally { setCompleting(false); }
-  }
-
   if (loading) return <div className="progress-page"><div className="progress-loading"><LoadingSpinner label="Loading your learning progress" /></div></div>;
   if (error && !progress) return <div className="progress-page"><div className="progress-error"><h2>Unable to load progress</h2><p>{error}</p><button type="button" onClick={loadProgress}>Try Again</button></div></div>;
 
@@ -104,7 +96,7 @@ function ProgressPage() {
   if (!path.item) return <DrilldownList backLabel={`Back to ${currentSkill.title || currentSkill.name}`} onBack={goBack} eyebrow="Objective" title={currentObjective.title} subtitle={`${percentageOf(objectiveProgress) ?? "-"}% · ${statusOf(objectiveProgress)}`} sectionLabel="Learning Items" action={<button type="button" className="complete-button" onClick={markObjectiveComplete} disabled={objectiveProgress?.completed || completingObjective}>{objectiveProgress?.completed ? "Objective completed" : completingObjective ? "Saving..." : "Complete objective"}</button>}>{itemsOf(currentObjective).map((item) => { const completed = itemIsComplete(item, itemProgressOf(objectiveProgress, item.item_id), detail); return <button type="button" className={`activity-row ${completed ? "is-complete" : ""}`} key={item.item_id} onClick={() => setPath((previous) => ({ ...previous, item: item.item_id }))}><span className="activity-status">{completed ? <Check size={15} /> : <Circle size={15} />}</span><span className="activity-main"><strong>{item.title}</strong><span>{completed ? "Completed" : "Not Started"}</span></span><ChevronRight className="journey-arrow" size={18} aria-hidden="true" /></button>; })}</DrilldownList>;
 
   const completed = itemIsComplete(currentItem, itemProgressOf(objectiveProgress, currentItem.item_id), detail);
-  return <div className="activity-detail"><button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} /> Back to {currentObjective.title}</button><p className="detail-eyebrow">Learning Item</p><h1>{currentItem.title}</h1><div className="activity-detail-card"><p>{currentItem.content || currentItem.description || "This learning item will appear here when you are ready to explore it."}</p><button type="button" className="complete-button" onClick={markComplete} disabled={completed || completing}>{completed ? "Completed" : completing ? "Saving..." : "Mark as complete"} {!completed && <ArrowRight size={16} />}</button></div></div>;
+  return <div className="activity-detail"><button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} /> Back to {currentObjective.title}</button><p className="detail-eyebrow">Learning Item</p><h1>{currentItem.title}</h1><div className="activity-detail-card"><p>{currentItem.content || currentItem.description || "This learning item will appear here when you are ready to explore it."}</p><p role="status">Completion must be submitted through the activity so its evidence can be verified.</p><button type="button" className="complete-button" disabled>{completed ? "Completed" : "Open activity from Skills to complete"}</button></div></div>;
 }
 
 function DrilldownList({ backLabel, onBack, eyebrow, title, subtitle, sectionLabel, loading, action, children }) {
