@@ -116,15 +116,30 @@ function ActivityPopupModalContent({
         }
       }}
     >
-      <div className="activity-popup-modal flex flex-col rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden font-sans">
-        <div className="activity-popup-modal__header shrink-0 flex items-start justify-between gap-3 border-b border-gray-100 bg-emerald-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
+      <div
+        className="activity-popup-modal flex flex-col rounded-2xl border bg-white shadow-xl overflow-hidden font-sans"
+        style={{ borderColor: "color-mix(in srgb, var(--app-accent, #9333ea) 25%, #e5e7eb)" }}
+      >
+        <div
+          className="activity-popup-modal__header shrink-0 flex items-start justify-between gap-3 border-b px-4 py-3.5 sm:px-6 sm:py-4"
+          style={{
+            background: "color-mix(in srgb, var(--app-accent, #9333ea) 10%, #ffffff)",
+            borderColor: "color-mix(in srgb, var(--app-accent, #9333ea) 20%, #e5e7eb)",
+          }}
+        >
           <div className="flex items-start gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-xs">
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs"
+              style={{ color: "var(--app-accent, #9333ea)" }}
+            >
               {isLearningContent ? <BookOpen size={16} /> : <Play size={16} />}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                <span
+                  className="text-[11px] font-semibold uppercase tracking-wide"
+                  style={{ color: "var(--app-accent, #9333ea)" }}
+                >
                   {badge}
                 </span>
                 {activity?.duration && (
@@ -134,7 +149,13 @@ function ActivityPopupModalContent({
                   </span>
                 )}
                 {isCompleted && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      background: "var(--app-accent-subtle, rgba(147, 51, 234, 0.14))",
+                      color: "var(--app-accent, #9333ea)",
+                    }}
+                  >
                     <CheckCircle2 size={11} />
                     Completed
                   </span>
@@ -155,7 +176,7 @@ function ActivityPopupModalContent({
                 onClick={handleOpenInNewTab}
                 title="Open in New Tab"
                 aria-label="Open in New Tab"
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-white/80 hover:text-emerald-700 transition-colors"
+                className="activity-popup-modal__icon-btn rounded-lg p-1.5 text-gray-500 transition-colors"
               >
                 <ExternalLink size={17} />
               </button>
@@ -165,7 +186,7 @@ function ActivityPopupModalContent({
               onClick={() => !isSubmitting && onClose?.()}
               disabled={isSubmitting}
               aria-label={isLearningContent ? "Close content" : "Close activity"}
-              className="rounded-lg p-1.5 text-gray-400 hover:bg-white/80 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="activity-popup-modal__icon-btn rounded-lg p-1.5 text-gray-500 transition-colors disabled:opacity-50"
             >
               <X size={18} />
             </button>

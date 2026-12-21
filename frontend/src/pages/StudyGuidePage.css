@@ -6,6 +6,7 @@
   margin: 0 auto;
   padding: 24px 24px 48px;
   color: var(--text-primary, #1f2937);
+  font-family: var(--font-ui);
 }
 
 .study-guide-header {
@@ -27,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: var(--text-eyebrow);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -40,15 +41,16 @@
 
 .study-guide-header__title {
   margin: 0;
-  font-size: 1.65rem;
+  font-size: var(--text-page-title);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--text-primary, #111827);
 }
 
 .study-guide-header__subtitle {
   margin: 6px 0 0;
-  font-size: 0.95rem;
+  font-size: var(--text-subtitle);
   line-height: 1.5;
   color: var(--text-secondary, #4b5563);
   max-width: 660px;
@@ -244,7 +246,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-size: var(--text-section-title);
   font-weight: 700;
   color: var(--text-primary, #111827);
 }
@@ -257,7 +259,7 @@
 }
 
 .study-guide-objectives__list li {
-  font-size: 0.94rem;
+  font-size: var(--text-body);
   line-height: 1.55;
   color: var(--text-secondary, #374151);
 }
@@ -290,7 +292,7 @@
 
 .study-guide-topic-card__title {
   margin: 0;
-  font-size: 1.18rem;
+  font-size: var(--text-section-title);
   font-weight: 700;
   color: var(--text-primary, #111827);
 }
@@ -323,7 +325,7 @@
 
 .study-guide-paragraph {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: var(--text-body);
   line-height: 1.72;
   color: var(--text-primary, #1f2937);
 }

@@ -8,10 +8,10 @@ export const Choice = ({ selected, onClick, children }) => (
     type="button"
     onClick={onClick}
     aria-pressed={selected}
-    className={`assessment-choice flex-1 min-w-[110px] px-3 py-2.5 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+    className={`assessment-choice flex-1 min-w-[110px] px-3 py-2.5 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
       selected
-        ? "bg-indigo-600 border-indigo-600 text-white shadow-md"
-        : "bg-white border-gray-200 text-gray-600 hover:border-indigo-300"
+        ? "assessment-choice--selected text-white shadow-md"
+        : "bg-white border-gray-200 text-gray-600"
     }`}
   >
     {children}
@@ -21,7 +21,7 @@ export const Choice = ({ selected, onClick, children }) => (
 export const Question = ({ number, text, options, value, onChange, invalid, stacked = false }) => (
   <div className={`assessment-question rounded-2xl border-2 p-4 transition-colors ${invalid ? "border-red-300 bg-red-50" : "border-gray-100"}`}>
     <p className="text-sm font-semibold text-gray-800 mb-3">
-      {number != null && <span className="text-indigo-500 mr-1.5">{number}.</span>}
+      {number != null && <span className="assessment-question__num mr-1.5">{number}.</span>}
       {text}
     </p>
     <div className={stacked ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
@@ -68,9 +68,9 @@ export function ModalShell({ title, titleClassName = "", subtitle, progress, scr
   return (
     <div className="assessment-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="assessment-modal w-full max-w-2xl max-h-[92vh] flex flex-col bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="px-6 md:px-10 pt-6 pb-5 bg-linear-to-r from-indigo-600 via-purple-600 to-pink-500 text-white shrink-0">
+        <div className="assessment-modal__header px-6 md:px-10 pt-6 pb-5 text-white shrink-0">
           <h2 className={`text-xl md:text-2xl font-bold ${titleClassName}`}>{title}</h2>
-          {subtitle && <p className="text-indigo-100 text-sm mt-1">{subtitle}</p>}
+          {subtitle && <p className="text-white/85 text-sm mt-1">{subtitle}</p>}
           {progress != null && (
             <div
               className="mt-3 h-2 rounded-full bg-white/20 overflow-hidden"
@@ -95,8 +95,8 @@ export function ModalShell({ title, titleClassName = "", subtitle, progress, scr
 }
 
 export const primaryBtn =
-  "bg-linear-to-r from-indigo-600 to-purple-600 text-white font-bold px-8 py-3 rounded-xl hover:from-indigo-700 hover:to-purple-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-lg";
+  "assessment-btn-primary text-white font-bold px-8 py-3 rounded-xl focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-lg";
 export const ghostBtn =
-  "px-5 py-3 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-0 transition-all";
+  "assessment-btn-ghost px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-0 transition-all";
 export const plainBtn =
   "px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-60 transition-all";

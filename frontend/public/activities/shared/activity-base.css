@@ -1,12 +1,12 @@
 :root {
-  --act-bg: #f4f7f6;
+  --act-bg: #f8fafc;
   --act-surface: #ffffff;
-  --act-surface-muted: #f8faf9;
-  --act-border: #dce5e1;
-  --act-primary: #0f766e;
-  --act-primary-hover: #0d5e58;
-  --act-primary-soft: #ecfdf5;
-  --act-primary-border: #a7f3d0;
+  --act-surface-muted: #f8fafc;
+  --act-border: #e2e8f0;
+  --act-primary: #4f46e5;
+  --act-primary-hover: #4338ca;
+  --act-primary-soft: #eef2ff;
+  --act-primary-border: #c7d2fe;
   --act-accent: #c17f59;
   --act-accent-soft: #fdf4ee;
   --act-text: #1e293b;
@@ -54,7 +54,7 @@ html, body {
 
 .act-header {
   padding: 20px 24px 16px;
-  background: linear-gradient(135deg, #ecfdf5 0%, #f8faf9 100%);
+  background: linear-gradient(135deg, var(--act-primary-soft) 0%, var(--act-surface-muted) 100%);
   border-bottom: 1px solid var(--act-border);
 }
 
@@ -189,7 +189,7 @@ html, body {
 .act-chip.is-selected {
   border-color: var(--act-primary);
   background: var(--act-primary-soft);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--act-primary) 18%, transparent);
 }
 
 .act-buckets {
@@ -214,7 +214,7 @@ html, body {
 .act-bucket.is-drop-ready {
   border-style: dashed;
   border-color: var(--act-primary);
-  background: #f4fbf9;
+  background: var(--act-primary-soft);
 }
 
 .act-bucket-header {
@@ -487,7 +487,7 @@ html, body {
 .act-textarea:focus {
   outline: none;
   border-color: var(--act-primary);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--act-primary) 16%, transparent);
 }
 
 /* Actions & Summary */

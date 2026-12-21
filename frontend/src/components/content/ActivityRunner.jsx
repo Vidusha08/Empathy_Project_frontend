@@ -429,7 +429,7 @@ export default function ActivityRunner({
                   <button
                     type="button"
                     onClick={() => onClose?.()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
                   >
                     <Check size={14} />
                     {continueLabel}
@@ -446,7 +446,7 @@ export default function ActivityRunner({
                   setReviewNotice("");
                   setRetryingInReview(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                className="activity-popup-modal__btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors"
               >
                 <RotateCcw size={13} />
                 Try Again
@@ -455,7 +455,7 @@ export default function ActivityRunner({
                 <button
                   type="button"
                   onClick={() => onClose?.()}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                  className="activity-popup-modal__btn-primary rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
                 >
                   {closeLabel}
                 </button>
@@ -611,7 +611,7 @@ export default function ActivityRunner({
                   <button
                     type="submit"
                     disabled={isSubmitting || questions.some((_, idx) => quizAnswers[idx] === undefined)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                    className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
                   >
                     <Check size={14} />
                     {isSubmitting ? "Saving..." : "Submit Quiz"}
@@ -632,7 +632,7 @@ export default function ActivityRunner({
                       setValidationError("");
                       setRetryingInReview(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                    className="activity-popup-modal__btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors"
                   >
                     <RotateCcw size={13} />
                     {quizResult && !quizResult.completed ? "Retry Quiz" : "Retake Quiz"}
@@ -642,7 +642,7 @@ export default function ActivityRunner({
                   <button
                     type="button"
                     onClick={() => onClose?.()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
                   >
                     <Check size={14} />
                     {isCompleted ? closeLabel : continueLabel}
@@ -657,8 +657,8 @@ export default function ActivityRunner({
       {!isLoading && !loadError && hasCompleteData && !isEmbeddedRenderer && rendererType !== "quiz" && (
         <form onSubmit={handleNativeSubmit} className="space-y-4">
           {activity.scenario && (
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
+            <div className="activity-popup-modal__tint-box rounded-xl p-3.5">
+              <p className="activity-popup-modal__tint-heading text-[11px] font-semibold uppercase tracking-wide">
                 Situation
               </p>
               <p className="mt-1.5 text-sm leading-relaxed text-gray-800">
@@ -668,7 +668,7 @@ export default function ActivityRunner({
           )}
 
           {activity.question && !activity.scenario && (
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+            <div className="activity-popup-modal__tint-box rounded-xl p-3.5">
               <p className="text-sm font-medium leading-relaxed text-gray-900">
                 {activity.question}
               </p>
@@ -684,7 +684,7 @@ export default function ActivityRunner({
           {rendererType === "learning_content" && (
             <div className="learning-content-modal space-y-4">
               {activity.category && (
-                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-200/80">
+                <span className="activity-popup-modal__btn-secondary inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium">
                   {activity.category}
                 </span>
               )}
@@ -785,13 +785,13 @@ export default function ActivityRunner({
                     }}
                     className={`flex items-start gap-2.5 rounded-xl border p-3 text-left text-sm transition-all ${
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-950 ring-1 ring-emerald-500"
+                        ? "activity-popup-modal__option-selected font-medium"
                         : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
                     } disabled:opacity-70`}
                   >
                     <span
                       className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                        isSelected ? "bg-emerald-600 text-white" : "bg-gray-100 text-gray-600"
+                        isSelected ? "activity-popup-modal__option-badge-selected" : "bg-gray-100 text-gray-600"
                       }`}
                     >
                       {optId}
@@ -818,11 +818,11 @@ export default function ActivityRunner({
                   Your browser does not support the video tag.
                 </video>
               ) : (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm text-gray-800 space-y-1.5">
+                <div className="activity-popup-modal__tint-box rounded-xl p-4 text-sm text-gray-800 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="text-emerald-900">{title}</strong>
+                    <strong className="activity-popup-modal__tint-heading">{title}</strong>
                     {activity?.duration && (
-                      <span className="text-xs font-medium text-emerald-700">{activity.duration}</span>
+                      <span className="activity-popup-modal__tint-heading text-xs font-medium">{activity.duration}</span>
                     )}
                   </div>
                   <p className="text-xs text-gray-600">
@@ -836,7 +836,7 @@ export default function ActivityRunner({
               {videoCheckQuestions.length > 0 ? (
                 <div className="space-y-4" aria-label="Video knowledge check">
                   {videoCheckQuestions.map((question, questionIndex) => (
-                    <fieldset key={question.question_id || question.id || questionIndex} className="rounded-xl border border-indigo-100 p-3">
+                    <fieldset key={question.question_id || question.id || questionIndex} className="activity-popup-modal__tint-box rounded-xl p-3">
                       <legend className="px-1 text-sm font-medium text-gray-800">{question.question}</legend>
                       <div className="mt-2 space-y-2">
                         {question.options.map((option, optionIndex) => {
@@ -903,7 +903,7 @@ export default function ActivityRunner({
                 rows={4}
                 maxLength={1000}
                 placeholder="Write a short reflection..."
-                className="w-full rounded-xl border border-gray-200 p-3 text-sm leading-6 text-gray-800 focus:border-indigo-400 focus:outline-none"
+                className="activity-popup-modal__textarea w-full rounded-xl border border-gray-200 p-3 text-sm leading-6 text-gray-800 focus:outline-none"
               />
               {activityMode === "combined" && (
                 <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -954,7 +954,7 @@ export default function ActivityRunner({
                       setPracticeConfirmed(false);
                       setRetryingInReview(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                    className="activity-popup-modal__btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors"
                   >
                     <RotateCcw size={13} />
                     Try Again
@@ -964,7 +964,7 @@ export default function ActivityRunner({
                   <button
                     type="button"
                     onClick={() => onClose?.()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
                   >
                     <Check size={14} />
                     {isCompleted ? closeLabel : continueLabel}
@@ -978,7 +978,7 @@ export default function ActivityRunner({
                     type="button"
                     onClick={() => onInterruptToChat(reflectionText.trim())}
                     disabled={isSubmitting}
-                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors disabled:opacity-50"
+                    className="activity-popup-modal__btn-secondary rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50"
                   >
                     Talk in Chat
                   </button>
@@ -996,7 +996,7 @@ export default function ActivityRunner({
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                  className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
                 >
                   <Check size={14} />
                   {isSubmitting

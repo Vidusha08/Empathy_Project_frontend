@@ -119,16 +119,22 @@ export default function EditProfileModal({ user, onClose }) {
         aria-labelledby="edit-profile-title"
         className="app-modal w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
+        <div
+          className="flex items-start justify-between border-b px-6 py-5"
+          style={{
+            background: "color-mix(in srgb, var(--app-accent, #9333ea) 8%, #ffffff)",
+            borderColor: "color-mix(in srgb, var(--app-accent, #9333ea) 20%, #e5e7eb)",
+          }}
+        >
           <div>
-            <h2 id="edit-profile-title" className="text-xl font-bold text-gray-900">Edit profile</h2>
+            <h2 id="edit-profile-title" className="text-xl font-bold" style={{ color: "var(--app-text, #1f2937)" }}>Edit profile</h2>
             <p className="mt-1 text-sm text-gray-500">Update your account details. Profile photo is stored locally on this device.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close edit profile"
-            className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+            className="rounded-lg p-2 text-gray-500 hover:bg-white/80 hover:text-[var(--app-accent)] transition-colors"
           >
             <X size={20} />
           </button>
@@ -136,7 +142,13 @@ export default function EditProfileModal({ user, onClose }) {
 
         <form onSubmit={handleSubmit} className="space-y-5 px-6 py-5">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-orange-100 text-orange-600">
+            <div
+              className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full"
+              style={{
+                background: "var(--app-accent-subtle, rgba(147, 51, 234, 0.14))",
+                color: "var(--app-accent, #9333ea)",
+              }}
+            >
               {profileImage
                 ? <img src={profileImage} alt="Profile preview" className="h-full w-full object-cover" />
                 : <span className="text-xl font-semibold">{username.trim().charAt(0).toUpperCase() || "?"}</span>}
@@ -243,7 +255,7 @@ export default function EditProfileModal({ user, onClose }) {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+              className="primary-btn rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save profile"}
             </button>
