@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, RotateCcw } from "lucide-react";
+import { ambientSoundManager } from "../../theme/ambientSoundManager";
 import {
   canSubmitActivityModal,
   detectActivityRendererType,
@@ -60,6 +61,15 @@ export default function ActivityRunner({
 
   const activityId = getActivityId(activity);
   const rendererType = detectActivityRendererType(activity);
+  const playableVideoUrl = rendererType === "video" ? playableVideoUrlOf(activity) : "";
+  const videoSourceId = playableVideoUrl ? `activity-video:${activityId || playableVideoUrl}` : null;
+
+  useEffect(() => {
+    if (!videoSourceId) return undefined;
+    return () => {
+      ambientSoundManager.resumeAfterVideo(videoSourceId);
+    };
+  }, [videoSourceId]);
   const hasCompleteData = isActivityDataComplete(activity);
   const isMultiScenario = rendererType === "scenario_choice"
     && Array.isArray(activity?.scenarios)
@@ -795,14 +805,16 @@ export default function ActivityRunner({
 
           {rendererType === "video" && (
             <div className="space-y-3">
-              {playableVideoUrlOf(activity) ? (
+              {playableVideoUrl ? (
                 <video
                   className="w-full max-h-[62vh] rounded-xl border border-gray-200 bg-black object-contain"
                   controls
                   preload="metadata"
                   aria-label={title}
+                  onPlay={() => ambientSoundManager.suspendForVideo(videoSourceId)}
+                  onEnded={() => ambientSoundManager.resumeAfterVideo(videoSourceId)}
                 >
-                  <source src={playableVideoUrlOf(activity)} type="video/mp4" />
+                  <source src={playableVideoUrl} type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
               ) : (
