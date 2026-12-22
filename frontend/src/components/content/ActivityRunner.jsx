@@ -225,6 +225,24 @@ export default function ActivityRunner({
     return Boolean(ok);
   };
 
+  const handleVideoEnded = async () => {
+    ambientSoundManager.resumeAfterVideo(videoSourceId);
+    if (effectiveCompleted || isSubmitting || videoCheckQuestions.length > 0) {
+      return;
+    }
+    setValidationError("");
+    const submissionText = `Finished watching "${title}".`;
+    const ok = await onSubmit?.(submissionText, {
+      activitySubmission: true,
+      activityConfirmation: true,
+      activityResponse: submissionText,
+      completionEvidencePayload: { watched: true },
+    });
+    if (ok) {
+      setCompletedFeedback(`Great work! You've finished watching "${title}".`);
+    }
+  };
+
   const handleNativeSubmit = async (event) => {
     event?.preventDefault();
     if (!canSubmit) {
@@ -840,7 +858,7 @@ export default function ActivityRunner({
                     preload="metadata"
                     aria-label={title}
                     onPlay={() => ambientSoundManager.suspendForVideo(videoSourceId)}
-                    onEnded={() => ambientSoundManager.resumeAfterVideo(videoSourceId)}
+                    onEnded={handleVideoEnded}
                   >
                     <source src={playableVideoUrl} type="video/mp4" />
                     Your browser does not support the video tag.
@@ -862,7 +880,7 @@ export default function ActivityRunner({
                   )}
                 </div>
               )}
-              {videoCheckQuestions.length > 0 ? (
+              {videoCheckQuestions.length > 0 && (
                 <div className="space-y-4" aria-label="Video knowledge check">
                   {videoCheckQuestions.map((question, questionIndex) => (
                     <fieldset key={question.question_id || question.id || questionIndex} className="activity-popup-modal__tint-box rounded-xl p-3">
@@ -892,11 +910,7 @@ export default function ActivityRunner({
                     </fieldset>
                   ))}
                 </div>
-              ) : !effectiveCompleted ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
-                  Playback alone cannot complete this video. A server-authored knowledge check is not available yet.
-                </p>
-              ) : null}
+              )}
             </div>
             );
           })()}
@@ -1023,20 +1037,22 @@ export default function ActivityRunner({
                     {closeLabel}
                   </button>
                 )}
-                <button
-                  type="submit"
-                  disabled={!canSubmit}
-                  className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
-                >
-                  <Check size={14} />
-                  {isSubmitting
-                    ? "Saving..."
-                    : rendererType === "learning_content"
-                      ? "Mark as Read"
-                      : rendererType === "reflection_text"
-                        ? "Submit"
-                        : "Submit Activity"}
-                </button>
+                {!(rendererType === "video" && videoCheckQuestions.length === 0) && (
+                  <button
+                    type="submit"
+                    disabled={!canSubmit}
+                    className="activity-popup-modal__btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                  >
+                    <Check size={14} />
+                    {isSubmitting
+                      ? "Saving..."
+                      : rendererType === "learning_content"
+                        ? "Mark as Read"
+                        : rendererType === "reflection_text"
+                          ? "Submit"
+                          : "Submit Activity"}
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import {
   canSubmitActivityModal,
@@ -621,4 +622,13 @@ test("video and question-based reflection resources are detected, validated, and
     canSubmitActivityModal(questionReflection, { reflectionText: "In-group bias." }),
     true,
   );
+});
+
+test("ActivityRunner auto-completes video onEnded and hides Submit Activity button when no knowledge check exists", () => {
+  const runnerUrl = new URL("../components/content/ActivityRunner.jsx", import.meta.url);
+  const source = fs.readFileSync(runnerUrl, "utf8");
+  assert.match(source, /onEnded=\{handleVideoEnded\}/);
+  assert.match(source, /completionEvidencePayload:\s*\{\s*watched:\s*true\s*\}/);
+  assert.match(source, /!\(rendererType === "video" && videoCheckQuestions\.length === 0\)/);
+  assert.doesNotMatch(source, /Playback alone cannot complete this video/);
 });

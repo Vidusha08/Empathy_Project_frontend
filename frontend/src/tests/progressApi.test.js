@@ -360,3 +360,105 @@ test("content_read completion sends reading acknowledgement evidence", async () 
     payload: { acknowledged: true },
   });
 });
+
+test("video_watch completion sends watched evidence and rejects unwatched", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLocalStorage = globalThis.localStorage;
+  let capturedBody;
+  globalThis.localStorage = { getItem: () => null };
+  globalThis.fetch = async (_url, options) => {
+    capturedBody = JSON.parse(options.body);
+    return { ok: true, json: async () => ({ completed: true }) };
+  };
+
+  try {
+    await assert.rejects(
+      completeItem(
+        "skill_01",
+        "video_01_01",
+        "video",
+        "skills_page",
+        undefined,
+        undefined,
+        {
+          completionItem: {
+            item_id: "video_01_01",
+            type: "video",
+            completion_policy: "video_watch",
+          },
+          completionEvidencePayload: { watched: false },
+        },
+      ),
+      /Finish watching the video/,
+    );
+
+    await completeItem(
+      "skill_01",
+      "video_01_01",
+      "video",
+      "skills_page",
+      undefined,
+      undefined,
+      {
+        objectiveId: "obj_01_01",
+        completionItem: {
+          item_id: "video_01_01",
+          type: "video",
+          completion_policy: "video_watch",
+        },
+        completionEvidencePayload: { watched: true },
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalLocalStorage;
+  }
+
+  assert.deepEqual(capturedBody.completion_evidence, {
+    version: 1,
+    kind: "video_watch",
+    payload: { watched: true },
+  });
+});
+
+test("video_watch upgrades stale video_check policy when no questions exist and watched is true", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLocalStorage = globalThis.localStorage;
+  let capturedBody;
+  globalThis.localStorage = { getItem: () => null };
+  globalThis.fetch = async (_url, options) => {
+    capturedBody = JSON.parse(options.body);
+    return { ok: true, json: async () => ({ completed: true }) };
+  };
+
+  try {
+    await completeItem(
+      "skill_01",
+      "video_01_01",
+      "video",
+      "chatbot",
+      undefined,
+      undefined,
+      {
+        objectiveId: "obj_01_01",
+        completionItem: {
+          item_id: "video_01_01",
+          type: "video",
+          completion_policy: "video_check",
+        },
+        completionEvidencePayload: { watched: true },
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalLocalStorage;
+  }
+
+  assert.deepEqual(capturedBody.completion_evidence, {
+    version: 1,
+    kind: "video_watch",
+    payload: { watched: true },
+  });
+});
