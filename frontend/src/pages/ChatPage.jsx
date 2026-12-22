@@ -47,9 +47,9 @@ import {
   MessageSquare,
   MessageSquarePlus,
   Mic,
-  Paperclip,
   Send,
 } from "lucide-react";
+import { useVoiceInput } from "../hooks/useVoiceInput";
 import "./ChatPages.css";
 import ActivityPopupModal from "../components/chat/ActivityPopupModal";
 import SafetyGate from "../components/chat/SafetyGate";
@@ -74,23 +74,40 @@ const ts = () =>
 function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyleChange }) {
   const [text, setText] = useState("");
   const textareaRef = useRef(null);
+  const composerDisabled = isLoading || disabled;
+
+  const {
+    isRecording,
+    error: voiceError,
+    toggleRecording,
+    stopRecording,
+    clearError: clearVoiceError,
+  } = useVoiceInput({
+    value: text,
+    onTranscriptChange: setText,
+    disabled: composerDisabled,
+  });
+
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = text ? `${Math.min(ta.scrollHeight, 120)}px` : "auto";
+  }, [text]);
 
   const submit = () => {
-    if (!text.trim() || isLoading || disabled) return;
+    if (!text.trim() || composerDisabled) return;
+    if (isRecording) {
+      stopRecording();
+    }
+    clearVoiceError();
     onSend(text.trim(), answerStyle);
     setText("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
   };
 
   const handleInput = (e) => {
+    if (voiceError) clearVoiceError();
     setText(e.target.value);
-    const ta = textareaRef.current;
-    if (ta) {
-      ta.style.height = "auto";
-      ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`;
-    }
   };
 
   const handleKeyDown = (e) => {
@@ -110,13 +127,13 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
         onKeyDown={handleKeyDown}
         placeholder="Chat with EmpathyGuru..."
         rows={1}
-        disabled={isLoading || disabled}
+        disabled={composerDisabled}
         className="w-full resize-none outline-none text-sm font-normal sm:font-medium text-gray-900 placeholder-gray-500 bg-transparent leading-relaxed max-h-24 overflow-y-auto px-1 py-0"
         style={{ minHeight: 22 }}
         aria-label="Chat message"
       />
 
-      {/* Inside composer controls row: Short/Long selector on left, Attachment + Mic + Send on right */}
+      {/* Inside composer controls row: Short/Long selector on left, Mic + Send on right */}
       <div className="flex items-center justify-between pt-1 mt-0.5 border-t border-white/40">
         {/* Integrated Response Length Selector */}
         <div className="chat-response-style flex items-center gap-1.5" role="group" aria-label="Response style">
@@ -156,32 +173,41 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
           </div>
         </div>
 
-        {/* Action icons: Attachment, Microphone, and Send */}
-        <div className="flex items-center gap-1 shrink-0">
+        {/* Action icons: Microphone and Send */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isRecording && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-red-600 bg-red-50/90"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+              <span className="hidden xs:inline sm:inline">Listening...</span>
+            </span>
+          )}
           <button
             type="button"
-            className="chat-input-row__attach inline-flex items-center justify-center w-7 h-7 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-white/50 transition-colors"
-            aria-label="Attach file"
-            title="Attach file"
-          >
-            <Paperclip size={14} />
-          </button>
-          <button
-            type="button"
-            className="chat-input-row__mic inline-flex items-center justify-center w-7 h-7 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-white/50 transition-colors"
-            aria-label="Use microphone"
-            title="Use microphone"
+            onClick={toggleRecording}
+            disabled={composerDisabled}
+            className={`chat-input-row__mic inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors ${
+              isRecording
+                ? "chat-input-row__mic--recording text-red-600 bg-red-50 hover:bg-red-100 ring-2 ring-red-400/50 animate-pulse"
+                : "text-gray-500 hover:text-indigo-600 hover:bg-white/50"
+            } ${composerDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+            aria-label={isRecording ? "Stop recording" : "Use microphone"}
+            aria-pressed={isRecording}
+            title={isRecording ? "Stop recording" : "Use microphone"}
           >
             <Mic size={14} />
           </button>
           <button
             type="button"
             onClick={submit}
-            disabled={!text.trim() || isLoading || disabled}
+            disabled={!text.trim() || composerDisabled}
             aria-label="Send message"
             title="Send message"
             className={`chat-input-row__send inline-flex items-center justify-center w-7 h-7 rounded-lg transition-all ${
-              text.trim() && !isLoading && !disabled
+              text.trim() && !composerDisabled
                 ? "bg-gradient-to-r from-indigo-500 to-indigo-600 text-white hover:from-indigo-600 hover:to-indigo-700 shadow-xs active:scale-95 cursor-pointer"
                 : "bg-gray-200/50 text-gray-400 cursor-not-allowed"
             }`}
@@ -190,6 +216,15 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
           </button>
         </div>
       </div>
+
+      {voiceError && (
+        <p
+          role="alert"
+          className="mt-1 px-1 text-[11px] font-medium text-red-600 leading-snug"
+        >
+          {voiceError}
+        </p>
+      )}
     </div>
   );
 }
