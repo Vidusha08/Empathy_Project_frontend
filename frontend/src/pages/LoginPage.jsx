@@ -1,10 +1,13 @@
 // src/pages/LoginPage.jsx
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../hooks/useAuth";
+import LanguageSelector from "../components/common/LanguageSelector";
 import "./AuthPages.css";
 
 export default function LoginPage() {
+  const { t } = useTranslation();
   const location = useLocation();
   const { login, loading, error, setError } = useAuth();
 
@@ -17,12 +20,12 @@ export default function LoginPage() {
 
   const validate = () => {
     const e = {};
-    if (!formData.username.trim()) e.username = "Username is required";
+    if (!formData.username.trim()) e.username = t("auth.login.errUsernameRequired");
     else if (formData.username.trim().length < 3)
-      e.username = "Username must be at least 3 characters";
-    if (!formData.password) e.password = "Password is required";
+      e.username = t("auth.login.errUsernameLength");
+    if (!formData.password) e.password = t("auth.login.errPasswordRequired");
     else if (formData.password.length < 8)
-      e.password = "Password must be at least 8 characters";
+      e.password = t("auth.login.errPasswordLength");
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -42,7 +45,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page auth-page--login min-h-screen bg-linear-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+    <div className="auth-page auth-page--login relative min-h-screen bg-linear-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+      <div className="absolute top-4 right-4 z-10">
+        <LanguageSelector variant="light-on-dark" />
+      </div>
       <div className="w-full max-w-md">
 
         {/* Header */}
@@ -53,15 +59,15 @@ export default function LoginPage() {
                 d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
             </svg>
           </div>
-          <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-md">Empathy for Learning</h1>
-          <p className="text-indigo-100 text-base">Develop your emotional intelligence skills</p>
+          <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-md">{t("common.appFullTitle")}</h1>
+          <p className="text-indigo-100 text-base">{t("auth.login.subtitle")}</p>
         </div>
 
         {/* Card */}
         <div className="auth-card bg-white rounded-3xl shadow-2xl p-8">
           <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800">Welcome Back!</h2>
-            <p className="text-gray-500 mt-1 text-sm">Sign in to continue your journey</p>
+            <h2 className="text-2xl font-bold text-gray-800">{t("auth.login.welcomeBack")}</h2>
+            <p className="text-gray-500 mt-1 text-sm">{t("auth.login.signInPrompt")}</p>
           </div>
 
           {/* ✅ Success message after registration */}
@@ -117,7 +123,7 @@ export default function LoginPage() {
 
             {/* Username */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">User Name</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">{t("auth.login.usernameLabel")}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -126,7 +132,7 @@ export default function LoginPage() {
                   </svg>
                 </div>
                 <input type="text" name="username" value={formData.username} onChange={handleChange}
-                  placeholder="Enter your username"
+                  placeholder={t("auth.login.usernamePlaceholder")}
                   className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm ${
                     errors.username ? "border-red-400 bg-red-50" : "border-gray-200 hover:border-gray-300"
                   }`} />
@@ -136,7 +142,7 @@ export default function LoginPage() {
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">{t("auth.login.passwordLabel")}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,7 +151,7 @@ export default function LoginPage() {
                 </div>
                 <input type={showPassword ? "text" : "password"} name="password"
                   value={formData.password} onChange={handleChange}
-                  placeholder="Enter your password"
+                  placeholder={t("auth.login.passwordPlaceholder")}
                   className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm ${
                     errors.password ? "border-red-400 bg-red-50" : "border-gray-200 hover:border-gray-300"
                   }`} />
@@ -171,10 +177,10 @@ export default function LoginPage() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" name="rememberMe" checked={formData.rememberMe}
                   onChange={handleChange} className="w-4 h-4 text-indigo-600 rounded" />
-                <span className="text-sm text-gray-600">Remember me</span>
+                <span className="text-sm text-gray-600">{t("auth.login.rememberMe")}</span>
               </label>
               <button type="button" className="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
-                Forgot Password?
+                {t("auth.login.forgotPassword")}
               </button>
             </div>
 
@@ -187,11 +193,11 @@ export default function LoginPage() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
-                  Signing In...
+                  {t("auth.login.signingIn")}
                 </>
               ) : (
                 <>
-                  Sign In
+                  {t("auth.login.signIn")}
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                   </svg>
@@ -205,26 +211,26 @@ export default function LoginPage() {
               <div className="w-full border-t border-gray-200" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-white text-gray-400 font-medium">OR</span>
+              <span className="px-3 bg-white text-gray-400 font-medium">{t("common.or")}</span>
             </div>
           </div>
 
           <div className="text-center">
-            <p className="text-gray-500 text-sm mb-3">Don't have an account?</p>
+            <p className="text-gray-500 text-sm mb-3">{t("auth.login.noAccount")}</p>
             <Link to="/register"
               className="inline-flex items-center justify-center w-full py-3 px-6 border-2 border-indigo-600 text-indigo-600 font-semibold rounded-xl hover:bg-indigo-50 transition-all text-sm gap-2">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
               </svg>
-              Create New Account
+              {t("auth.login.createNewAccount")}
             </Link>
           </div>
         </div>
 
         <p className="text-center text-indigo-200 text-xs mt-6">
-          By logging in, you agree to our{" "}
-          <a href="#" className="underline hover:text-white font-medium">Terms</a> and{" "}
-          <a href="#" className="underline hover:text-white font-medium">Privacy Policy</a>
+          {t("auth.login.legalPrefix")}{" "}
+          <a href="#" className="underline hover:text-white font-medium">{t("common.terms")}</a> {t("common.and")}{" "}
+          <a href="#" className="underline hover:text-white font-medium">{t("common.privacyPolicy")}</a>
         </p>
       </div>
     </div>

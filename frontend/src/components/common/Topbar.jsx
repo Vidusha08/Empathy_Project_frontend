@@ -2,12 +2,14 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { getThemeConfig } from "../../theme/themeConfig";
 import { ambientSoundManager } from "../../theme/ambientSoundManager";
 import { getSkills } from "../../api/contentApi";
 import EditProfileModal from "./EditProfileModal";
+import LanguageSelector from "./LanguageSelector";
 import {
   BookOpen, Volume2, VolumeX, User, LogOut, ArrowRight, Settings,
 } from "lucide-react";
@@ -31,6 +33,7 @@ function useOnClickOutside(refs, handler) {
 }
 
 function ContentMenu() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [skills, setSkills] = useState([]);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -56,7 +59,8 @@ function ContentMenu() {
       <button
         ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
-        title="Content"
+        title={t("topbar.content")}
+        aria-label={t("topbar.content")}
         className={`app-topbar__action flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
           open
             ? "bg-[var(--app-accent-subtle)] text-[var(--app-accent)]"
@@ -73,8 +77,8 @@ function ContentMenu() {
           className="app-menu-popover w-72 rounded-2xl shadow-xl overflow-hidden z-[100]"
         >
           <div className="px-4 py-3 border-b border-[var(--app-border)]">
-            <p className="text-sm font-semibold">Skills Content</p>
-            <p className="text-xs text-[var(--app-text-muted)]">{skills.length} skills available</p>
+            <p className="text-sm font-semibold">{t("topbar.skillsContent")}</p>
+            <p className="text-xs text-[var(--app-text-muted)]">{t("topbar.skillsAvailable", { count: skills.length })}</p>
           </div>
           <ul className="max-h-64 overflow-y-auto divide-y divide-[var(--app-border-subtle)]">
             {skills.map((skill) => (
@@ -88,7 +92,7 @@ function ContentMenu() {
             onClick={() => { setOpen(false); navigate("/content"); }}
             className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[var(--app-accent)] hover:bg-[var(--app-accent-subtle)] transition-colors border-t border-[var(--app-border)]"
           >
-            Read more <ArrowRight size={14} />
+            {t("topbar.readMore")} <ArrowRight size={14} />
           </button>
         </div>,
         document.body
@@ -98,6 +102,7 @@ function ContentMenu() {
 }
 
 function SoundToggle() {
+  const { t } = useTranslation();
   const isMuted = useSettingsStore((state) => state.isMuted);
   const toggleMute = useSettingsStore((state) => state.toggleMute);
   const theme = useSettingsStore((state) => state.theme);
@@ -127,8 +132,8 @@ function SoundToggle() {
 
   const config = getThemeConfig(theme);
   const title = isMuted
-    ? `Unmute ambient sound (${config.soundLabel})`
-    : `Mute ambient sound (${config.soundLabel})`;
+    ? t("topbar.unmuteAmbient", { sound: config.soundLabel })
+    : t("topbar.muteAmbient", { sound: config.soundLabel });
 
   return (
     <button
@@ -148,6 +153,7 @@ function SoundToggle() {
 }
 
 function ProfileMenu({ displayName, user }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -200,13 +206,13 @@ function ProfileMenu({ displayName, user }) {
             onClick={() => { setOpen(false); setEditOpen(true); }}
             className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--app-text)] hover:bg-[var(--app-accent-subtle)] transition-colors"
           >
-            <Settings size={15} /> Edit profile
+            <Settings size={15} /> {t("topbar.editProfile")}
           </button>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
           >
-            <LogOut size={15} /> Logout
+            <LogOut size={15} /> {t("topbar.logout")}
           </button>
         </div>,
         document.body
@@ -222,6 +228,7 @@ function ProfileMenu({ displayName, user }) {
 }
 
 export default function Topbar() {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const username = getUsername(user);
   const location = useLocation();
@@ -231,18 +238,19 @@ export default function Topbar() {
     <div className="app-topbar px-6 py-4 flex-shrink-0 flex items-center justify-between gap-4">
       {!isDashboardPage && (
         <div>
-          <p className="text-xs mb-0.5 text-[var(--app-text-muted)]">Welcome,</p>
+          <p className="text-xs mb-0.5 text-[var(--app-text-muted)]">{t("common.welcomeComma")}</p>
           <p className="font-bold text-lg leading-tight text-[var(--app-text)]">
             {username ?? "—"}
           </p>
         </div>
       )}
 
-      {/* Action bar: Content · Sound · Profile */}
-      <div className="ml-auto flex items-center gap-1">
+      {/* Action bar: Language · Content · Sound · Profile */}
+      <div className="ml-auto flex items-center gap-2">
+        <LanguageSelector variant="topbar" />
         <ContentMenu />
         <SoundToggle />
-        <ProfileMenu displayName={username ?? "Guest"} user={user} />
+        <ProfileMenu displayName={username ?? t("common.guest")} user={user} />
       </div>
     </div>
   );
