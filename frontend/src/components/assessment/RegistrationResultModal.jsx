@@ -1,24 +1,17 @@
 // src/components/assessment/RegistrationResultModal.jsx
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { ModalShell, primaryBtn } from "./TestParts";
 
-const COPY = {
-  green: {
-    title: "Registration complete",
-    body: "Your registration is complete and this program looks like a good fit for you. Let's start learning.",
-  },
-  amber: {
-    title: "Thanks for being honest with us",
-    body: "Your registration is complete. You can use this program, but we recommend talking to a counselor as well. The chatbot teaches skills and is not a replacement for professional support.",
-  },
-};
-
 export default function RegistrationResultModal({ result }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
 
-  const copy = COPY[result?.tier] || COPY.green;
+  const tier = result?.tier === "amber" ? "amber" : "green";
+  const title = t(`assessment.result.${tier}Title`);
+  const body = t(`assessment.result.${tier}Body`);
 
   const handleContinue = () => {
     if (result?.access_token) {
@@ -32,16 +25,16 @@ export default function RegistrationResultModal({ result }) {
 
   return (
     <ModalShell
-      title={copy.title}
+      title={title}
       titleClassName="text-center"
       scrollKey="result"
       footer={
         <button type="button" className={`${primaryBtn} w-full`} onClick={handleContinue}>
-          Go to dashboard
+          {t("assessment.result.goToDashboard")}
         </button>
       }
     >
-      <p className="text-sm text-gray-600 leading-relaxed">{copy.body}</p>
+      <p className="text-sm text-gray-600 leading-relaxed">{body}</p>
     </ModalShell>
   );
 }

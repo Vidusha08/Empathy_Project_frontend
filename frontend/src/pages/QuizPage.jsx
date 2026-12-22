@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { getSkill } from "../api/contentApi";
 import progressApi from "../api/progressApi";
 import LoadingSpinner from "../components/common/LoadingSpinner";
@@ -26,6 +27,7 @@ const answerOf = (question) =>
   question?.answer ?? question?.correct_answer ?? question?.correctAnswer;
 
 function QuizPage() {
+  const { t } = useTranslation();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const skillId = searchParams.get("skill") || location.state?.skillId;
@@ -45,10 +47,10 @@ function QuizPage() {
       try {
         const skill = await getSkill(skillId);
         const item = filterQuizItem(findQuiz(skill, itemId));
-        if (!item) throw new Error("The requested quiz could not be found.");
+        if (!item) throw new Error(t("quiz.notFound"));
         if (!cancelled) setQuiz(item);
       } catch (loadError) {
-        if (!cancelled) setError(loadError.message || "Unable to load this quiz.");
+        if (!cancelled) setError(loadError.message || t("quiz.loadError"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -81,7 +83,7 @@ function QuizPage() {
     setError("");
 
     if (!skillId || !quizId) {
-      setError("This quiz is missing a stable skill or item ID.");
+      setError(t("quiz.missingIds"));
       return;
     }
 
@@ -122,7 +124,7 @@ function QuizPage() {
         missingCompletionItems: saved.missing_completion_items || [],
       });
     } catch (submitError) {
-      setError(submitError?.data?.error || submitError.message || "Unable to save quiz progress.");
+      setError(submitError?.data?.error || submitError.message || t("quiz.saveError"));
     } finally {
       setSubmitting(false);
     }
@@ -134,14 +136,14 @@ function QuizPage() {
     setError("");
   };
 
-  if (loading) return <main className="quiz-page quiz-page--state"><div className="quiz-skeleton" aria-label="Loading quiz" /><LoadingSpinner label="Loading quiz" /></main>;
-  if (error && !quiz) return <main className="quiz-page quiz-page--state"><p role="alert">{error}</p><Link to="/content">Back to content</Link></main>;
-  if (!quiz) return <main className="quiz-page quiz-page--state"><p role="alert">Quiz data is unavailable.</p><Link to="/content">Back to content</Link></main>;
+  if (loading) return <main className="quiz-page quiz-page--state"><div className="quiz-skeleton" aria-label={t("quiz.loading")} /><LoadingSpinner label={t("quiz.loading")} /></main>;
+  if (error && !quiz) return <main className="quiz-page quiz-page--state"><p role="alert">{error}</p><Link to="/content">{t("quiz.backToContent")}</Link></main>;
+  if (!quiz) return <main className="quiz-page quiz-page--state"><p role="alert">{t("quiz.unavailable")}</p><Link to="/content">{t("quiz.backToContent")}</Link></main>;
 
   return (
     <main className="quiz-page max-w-3xl mx-auto">
       <header className="quiz-page__header mb-6">
-        <Link to="/content" className="text-indigo-600">← Back to content</Link>
+        <Link to="/content" className="text-indigo-600">← {t("quiz.backToContent")}</Link>
         <h1 className="text-2xl font-bold mt-4">{quiz.title || "Quiz"}</h1>
         {quiz.description || quiz.content ? <p className="mt-2 text-gray-600">{quiz.description || quiz.content}</p> : null}
       </header>
@@ -150,37 +152,36 @@ function QuizPage() {
 
       {result && (
         <div className="quiz-result mt-6 rounded-xl border p-4" role="status">
-          <strong>Score: {result.score}% ({result.correct}/{result.total})</strong>
+          <strong>{t("quiz.scoreLabel", { score: result.score, correct: result.correct, total: result.total })}</strong>
           {result.completed
             ? result.skillCompleted || result.isSkillQuiz
               ? (
                 <div className="mt-1 text-green-700">
                   <p>
                     {result.skillCompleted
-                      ? "Skill quiz passed and saved! This skill is now completed."
-                      : "Skill quiz passed and saved! Your skill progress has been updated."}
+                      ? t("quiz.skillCompletedMsg")
+                      : t("quiz.skillUpdatedMsg")}
                   </p>
                 </div>
               )
               : result.objectiveCompleted
               ? (
                 <div className="mt-1 text-green-700">
-                  <p>{result.completedObjective?.title || "Learning objective"} completed. Both its activity and quiz are saved.</p>
+                  <p>{t("quiz.objectiveCompletedMsg", { title: result.completedObjective?.title || t("quiz.learningObjectiveFallback") })}</p>
                   {result.nextObjective?.title
-                    ? <p className="mt-1">Next objective: {result.nextObjective.title}.</p>
-                    : <p className="mt-1">There are no remaining objectives in this skill.</p>}
+                    ? <p className="mt-1">{t("quiz.nextObjectiveMsg", { title: result.nextObjective.title })}</p>
+                    : <p className="mt-1">{t("quiz.noRemainingObjectives")}</p>}
                 </div>
               )
               : (
                   <p className="mt-1 text-amber-700">
-                    Quiz passed and saved.{" "}
                     {missingActivity?.title
-                      ? `Complete the activity "${missingActivity.title}" to finish this objective.`
-                      : "Complete the objective's approved activity to finish this objective."}
+                      ? t("quiz.needActivityWithTitle", { title: missingActivity.title })
+                      : t("quiz.needActivityGeneric")}
                   </p>
                 )
             : result.score < passingScore
-              ? <p className="text-amber-700 mt-1">Your attempt was saved. You need at least {passingScore}% to pass this quiz.</p>
+              ? <p className="text-amber-700 mt-1">{t("quiz.attemptSavedNeedScore", { passing: passingScore })}</p>
               : null}
         </div>
       )}
@@ -207,20 +208,20 @@ function QuizPage() {
             </fieldset>
           ))}
           <button type="submit" disabled={submitting || questions.some((_, index) => answers[index] === undefined)} className="px-4 py-2 rounded-lg bg-indigo-600 text-white disabled:opacity-50">
-            {submitting ? "Saving..." : "Submit quiz"}
+            {submitting ? t("common.saving") : t("quiz.submitQuiz")}
           </button>
         </form>
       )}
 
       {questions.length === 0 && (
         <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800" role="status">
-          This curriculum quiz does not yet contain any questions, so it cannot be completed.
+          {t("quiz.noQuestions")}
         </p>
       )}
 
       {result && !result.completed && result.score < passingScore && (
         <button type="button" onClick={retry} className="mt-4 px-4 py-2 rounded-lg border">
-          Retry quiz
+          {t("quiz.retryQuiz")}
         </button>
       )}
     </main>
