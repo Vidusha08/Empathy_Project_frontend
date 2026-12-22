@@ -12,25 +12,27 @@ import {
   LayoutDashboardIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../store/settingsStore";
 import { getThemeConfig } from "../../theme/themeConfig";
 
 const navItems = [
-  { label: "Dashboard", icon: LayoutDashboardIcon, path: "/dashboard" },
-  { label: "Empathy Chat", icon: Sparkles, path: "/chat" },
-  { label: "Skill Progress", icon: BookOpen, path: "/content" },
-  { label: "Chat History", icon: History, path: "/history" },
-  { label: "Support", icon: LifeBuoy, path: "/support" },
-  { label: "Settings", icon: Settings, path: "/settings" },
+  { key: "nav.dashboard", icon: LayoutDashboardIcon, path: "/dashboard" },
+  { key: "nav.empathyChat", icon: Sparkles, path: "/chat" },
+  { key: "nav.skillProgress", icon: BookOpen, path: "/content" },
+  { key: "nav.chatHistory", icon: History, path: "/history" },
+  { key: "nav.support", icon: LifeBuoy, path: "/support" },
+  { key: "nav.settings", icon: Settings, path: "/settings" },
 ];
 
 export default function Sidebar() {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const theme = useSettingsStore((state) => state.theme);
   const themeConfig = getThemeConfig(theme);
 
-  const links = navItems.map(({ label, icon: Icon, path }) => (
+  const links = navItems.map(({ key, icon: Icon, path }) => (
     <NavLink
       key={path}
       to={path}
@@ -44,7 +46,7 @@ export default function Sidebar() {
       }
     >
       <Icon size={20} className="app-sidebar__icon flex-shrink-0" />
-      {!collapsed && <span className="app-sidebar__label text-sm font-medium">{label}</span>}
+      {!collapsed && <span className="app-sidebar__label text-sm font-medium">{t(key)}</span>}
     </NavLink>
   ));
 
@@ -53,7 +55,7 @@ export default function Sidebar() {
       <button
         type="button"
         className="sidebar-mobile-trigger"
-        aria-label="Open navigation"
+        aria-label={t("nav.openNavigation")}
         aria-expanded={mobileOpen}
         onClick={() => setMobileOpen(true)}
       >
@@ -63,7 +65,7 @@ export default function Sidebar() {
         <button
           type="button"
           className="sidebar-backdrop"
-          aria-label="Close navigation"
+          aria-label={t("nav.closeNavigation")}
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -97,7 +99,7 @@ export default function Sidebar() {
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="app-sidebar__collapse-btn absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full border border-white/20 flex items-center justify-center text-white/70 hover:text-white shadow-md z-10 transition-colors"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
         >
           {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
         </button>

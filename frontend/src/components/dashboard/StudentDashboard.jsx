@@ -1,6 +1,7 @@
 // src/components/dashboard/StudentDashboard.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
@@ -43,6 +44,7 @@ function StatCard({ icon: Icon, label, value, accent }) {
 }
 
 export default function StudentDashboard() {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const [progress, setProgress] = useState({});
@@ -51,8 +53,8 @@ export default function StudentDashboard() {
   const [loadError, setLoadError] = useState("");
 
   const username = useMemo(
-    () => user?.username || "there",
-    [user?.username]
+    () => user?.username || t("common.there"),
+    [user?.username, t]
   );
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export default function StudentDashboard() {
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err?.message || "Unable to load your live progress right now.");
+          setLoadError(err?.message || t("dashboard.student.loadError"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -101,9 +103,9 @@ export default function StudentDashboard() {
   const notStartedCount = barData.filter((s) => s.progress === 0).length;
 
   const pieData = [
-    { name: "Completed", value: completedCount, color: "#6E9887" },
-    { name: "In Progress", value: inProgressCount, color: "#D9A85E" },
-    { name: "Not Started", value: notStartedCount, color: "#E4DDD0" },
+    { name: t("common.completed"), value: completedCount, color: "#6E9887" },
+    { name: t("common.inProgress"), value: inProgressCount, color: "#D9A85E" },
+    { name: t("common.notStarted"), value: notStartedCount, color: "#E4DDD0" },
   ].filter((d) => d.value > 0);
 
   const overallPercent = overallProgress !== null
@@ -123,14 +125,14 @@ export default function StudentDashboard() {
           <div>
             {/*<p className="text-xs text-[#9B8E7E] font-medium mb-0.5">Welcome back</p>*/}
             <h1 className="text-2xl md:text-3xl font-bold text-[#3A342B]">
-              Hi, {username} 👋
+              {t("dashboard.student.greeting", { username })}
             </h1>
-            <p className="text-sm text-[#6B6255] mt-0.5">Let's keep building your empathy skills today.</p>
+            <p className="text-sm text-[#6B6255] mt-0.5">{t("dashboard.student.subtitle")}</p>
           </div>
           <div className="dashboard-card dashboard-progress-summary flex items-center gap-2.5 self-start">
             <Trophy size={18} className="text-[#D9A85E]" />
             <div>
-              <p className="text-[11px] text-[#9B8E7E] leading-tight">Overall progress</p>
+              <p className="text-[11px] text-[#9B8E7E] leading-tight">{t("dashboard.student.overallProgress")}</p>
               <p className="text-base font-bold text-[#3A342B] leading-tight">{overallPercent}%</p>
             </div>
           </div>
@@ -141,19 +143,19 @@ export default function StudentDashboard() {
           <div className="student-dashboard__quick-action student-dashboard__quick-action--chat dashboard-action dashboard-action--chat flex items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8B6FA8] bg-white/70 px-2.5 py-0.5 rounded-full mb-2">
-                <MessageSquare size={12} /> Chatbot
+                <MessageSquare size={12} /> {t("dashboard.student.chatbotBadge")}
               </span>
               <h3 className="text-base font-bold text-[#3A342B] mb-1" >
-                Talk to EmpathyGuru
+                {t("dashboard.student.talkTitle")}
               </h3>
               <p className="text-xs text-[#6B6255] mb-3">
-                Ask a question, explore a feeling, or continue where you left off.
+                {t("dashboard.student.talkDesc")}
               </p>
               <button
                 onClick={() => navigate("/chat")}
                 className="inline-flex items-center gap-1.5 bg-[#3A342B] text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-[#4A4437] transition-colors"
               >
-                Start chatting <ArrowRight size={14} />
+                {t("dashboard.student.startChatting")} <ArrowRight size={14} />
               </button>
             </div>
             <RabbitIdle onClick={() => navigate("/chat")} size={90} />
@@ -162,20 +164,20 @@ export default function StudentDashboard() {
           <div className="student-dashboard__quick-action student-dashboard__quick-action--content dashboard-action dashboard-action--content flex flex-col justify-between">
             <div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5C8A6B] bg-white/70 px-2.5 py-0.5 rounded-full mb-2">
-                <BookOpen size={12} /> Learn
+                <BookOpen size={12} /> {t("dashboard.student.learnBadge")}
               </span>
               <h3 className="text-base font-bold text-[#3A342B] mb-1" >
-                Explore the 8 Skills
+                {t("dashboard.student.exploreTitle")}
               </h3>
               <p className="text-xs text-[#6B6255] mb-3">
-                Browse each empathy skill, track objectives, and pick up where you paused.
+                {t("dashboard.student.exploreDesc")}
               </p>
             </div>
             <button
               onClick={() => navigate("/content")}
               className="inline-flex items-center gap-1.5 bg-white text-[#3A342B] text-xs font-semibold px-3.5 py-2 rounded-lg border-2 border-[#3A342B]/10 hover:border-[#3A342B]/30 transition-colors self-start"
             >
-              View content <ArrowRight size={14} />
+              {t("dashboard.student.viewContent")} <ArrowRight size={14} />
             </button>
           </div>
         </div>
@@ -183,16 +185,16 @@ export default function StudentDashboard() {
         {/* Stat cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
           {/*<StatCard icon={Flame} label="Day streak" value="—" accent="#D9765E" />*/}
-          <StatCard icon={Trophy} label="Skills completed" value={`${completedCount}/8`} accent="#6E9887" />
-          <StatCard icon={BookOpen} label="In progress" value={inProgressCount} accent="#D9A85E" />
-          <StatCard icon={Heart} label="Not started" value={notStartedCount} accent="#9B8E7E" />
+          <StatCard icon={Trophy} label={t("dashboard.student.skillsCompleted")} value={`${completedCount}/8`} accent="#6E9887" />
+          <StatCard icon={BookOpen} label={t("dashboard.student.inProgress")} value={inProgressCount} accent="#D9A85E" />
+          <StatCard icon={Heart} label={t("dashboard.student.notStarted")} value={notStartedCount} accent="#9B8E7E" />
       </div>
 
         {/* Charts */}
         <div className="grid lg:grid-cols-3 gap-4 mb-4">
           <div className="dashboard-card dashboard-chart lg:col-span-2">
             <h3 className="text-sm font-bold text-[#3A342B] mb-2" >
-              Progress by skill
+              {t("dashboard.student.progressBySkill")}
             </h3>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={barData} margin={{ top: 4, right: 8, left: -24, bottom: 0 }}>
@@ -214,7 +216,7 @@ export default function StudentDashboard() {
 
           <div className="dashboard-card dashboard-chart flex flex-col">
             <h3 className="text-sm font-bold text-[#3A342B] mb-2" >
-              Skill status
+              {t("dashboard.student.skillStatus")}
             </h3>
             <ResponsiveContainer width="100%" height={130}>
               <PieChart>
