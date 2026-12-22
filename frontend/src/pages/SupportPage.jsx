@@ -1,6 +1,7 @@
 // src/pages/SupportPage.jsx
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   BookOpen,
   Check,
@@ -31,7 +32,9 @@ const GUIDE_ICONS = {
 };
 
 export default function SupportPage() {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("all"); // "all" | "guide" | "questions"
+  const tips = t("support.tips", { returnObjects: true }) || CHAT_USAGE_TIPS;
   const [selectedSkillId, setSelectedSkillId] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
@@ -84,18 +87,17 @@ export default function SupportPage() {
           <div>
             <p className="support-header__eyebrow">
               <LifeBuoy size={13} />
-              Help &amp; Guidance
+              {t("support.eyebrow")}
             </p>
-            <h1 className="support-header__title">Support &amp; User Guide</h1>
+            <h1 className="support-header__title">{t("support.title")}</h1>
             <p className="support-header__subtitle">
-              Learn how to navigate EmpathyGuru and explore suggested questions across all 8 skills
-              for ideas on what you can ask in Empathy Chat.
+              {t("support.subtitle")}
             </p>
           </div>
           <div className="support-header__actions">
             <Link to="/chat" className="support-chat-btn">
               <MessageCircle size={16} />
-              Open Empathy Chat
+              {t("support.openChat")}
             </Link>
           </div>
         </header>
@@ -110,7 +112,7 @@ export default function SupportPage() {
             onClick={() => setActiveTab("all")}
           >
             <LifeBuoy size={15} />
-            Overview
+            {t("support.tabs.overview")}
           </button>
           <button
             type="button"
@@ -120,7 +122,7 @@ export default function SupportPage() {
             onClick={() => setActiveTab("guide")}
           >
             <BookOpen size={15} />
-            User Guide
+            {t("support.tabs.guide")}
           </button>
           <button
             type="button"
@@ -130,7 +132,7 @@ export default function SupportPage() {
             onClick={() => setActiveTab("questions")}
           >
             <HelpCircle size={15} />
-            Suggested Questions
+            {t("support.tabs.questions")}
           </button>
         </div>
 
@@ -143,25 +145,26 @@ export default function SupportPage() {
                   <BookOpen size={20} />
                 </span>
                 <div>
-                  <h2 id="support-guide-title">How to Use EmpathyGuru</h2>
-                  <p>A quick walkthrough of each section of the application.</p>
+                  <h2 id="support-guide-title">{t("support.guideTitle")}</h2>
+                  <p>{t("support.guideSubtitle")}</p>
                 </div>
               </div>
 
               <div className="support-guide-grid">
                 {USER_GUIDE_SECTIONS.map((section) => {
                   const Icon = GUIDE_ICONS[section.id] || BookOpen;
+                  const steps = t(`support.guideSections.${section.id}.steps`, { returnObjects: true }) || section.steps;
                   return (
                     <article key={section.id} className="support-guide-item">
                       <div className="support-guide-item__top">
                         <span className="support-guide-item__badge">
                           <Icon size={17} />
                         </span>
-                        <h3 className="support-guide-item__title">{section.title}</h3>
+                        <h3 className="support-guide-item__title">{t(`support.guideSections.${section.id}.title`, section.title)}</h3>
                       </div>
-                      <p className="support-guide-item__summary">{section.summary}</p>
+                      <p className="support-guide-item__summary">{t(`support.guideSections.${section.id}.summary`, section.summary)}</p>
                       <ul className="support-guide-item__list">
-                        {section.steps.map((step, index) => (
+                        {steps.map((step, index) => (
                           <li key={index}>{step}</li>
                         ))}
                       </ul>
@@ -177,13 +180,13 @@ export default function SupportPage() {
                   <Lightbulb size={20} />
                 </span>
                 <div>
-                  <h2 id="support-tips-title">Tips for Asking Questions in Chat</h2>
-                  <p>Get more helpful, personalized responses from EmpathyGuru.</p>
+                  <h2 id="support-tips-title">{t("support.tipsTitle")}</h2>
+                  <p>{t("support.tipsSubtitle")}</p>
                 </div>
               </div>
 
               <ul className="support-tips-list">
-                {CHAT_USAGE_TIPS.map((tip, index) => (
+                {tips.map((tip, index) => (
                   <li key={index} className="support-tip">
                     <Sparkles size={15} className="support-tip__dot" />
                     <span>{tip}</span>
@@ -202,10 +205,9 @@ export default function SupportPage() {
                 <HelpCircle size={20} />
               </span>
               <div>
-                <h2 id="support-questions-title">Suggested Questions to Ask in Chat</h2>
+                <h2 id="support-questions-title">{t("support.questionsTitle")}</h2>
                 <p>
-                  Browse example questions organised by skill and learning objective. Copy any
-                  question to try it in Empathy Chat.
+                  {t("support.questionsSubtitle")}
                 </p>
               </div>
             </div>
@@ -217,8 +219,8 @@ export default function SupportPage() {
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search suggested questions, skills, or topics..."
-                  aria-label="Search suggested questions"
+                  placeholder={t("support.searchPlaceholder")}
+                  aria-label={t("support.searchAria")}
                   className="support-search-input"
                 />
               </div>
@@ -229,7 +231,7 @@ export default function SupportPage() {
                   className={`support-skill-pill ${selectedSkillId === "all" ? "is-active" : ""}`}
                   onClick={() => setSelectedSkillId("all")}
                 >
-                  All 8 Skills
+                  {t("support.allSkills")}
                 </button>
                 {SUPPORT_SUGGESTED_QUESTIONS.map((skill) => (
                   <button
@@ -240,7 +242,7 @@ export default function SupportPage() {
                     }`}
                     onClick={() => setSelectedSkillId(skill.skillId)}
                   >
-                    Skill {skill.number}: {skill.title}
+                    {t("support.skillPrefix", { number: skill.number, title: skill.title })}
                   </button>
                 ))}
               </div>
@@ -248,8 +250,7 @@ export default function SupportPage() {
 
             {filteredSkills.length === 0 ? (
               <p className="support-empty">
-                No suggested questions match &ldquo;{searchQuery}&rdquo;. Try a different keyword or
-                select &ldquo;All 8 Skills&rdquo;.
+                {t("support.emptySearch", { query: searchQuery })}
               </p>
             ) : (
               <div className="support-skills-list">
@@ -262,11 +263,11 @@ export default function SupportPage() {
                     <article key={skill.skillId} className="support-skill-block">
                       <div className="support-skill-block__header">
                         <div className="support-skill-block__title-wrap">
-                          <span className="support-skill-block__num">Skill {skill.number}</span>
+                          <span className="support-skill-block__num">{t("support.skillBadge", { number: skill.number })}</span>
                           <h3 className="support-skill-block__title">{skill.title}</h3>
                         </div>
                         <span className="support-skill-block__count">
-                          {skill.objectives.length} objectives · {questionCount} questions
+                          {t("support.objectivesAndQuestions", { objectives: skill.objectives.length, questions: questionCount })}
                         </span>
                       </div>
 
@@ -288,11 +289,11 @@ export default function SupportPage() {
                                       type="button"
                                       className={`support-copy-btn ${isCopied ? "is-copied" : ""}`}
                                       onClick={() => handleCopyQuestion(question, key)}
-                                      title="Copy question"
-                                      aria-label={`Copy question: ${question}`}
+                                      title={t("support.copyQuestion")}
+                                      aria-label={`${t("support.copyQuestion")}: ${question}`}
                                     >
                                       {isCopied ? <Check size={13} /> : <Copy size={13} />}
-                                      <span>{isCopied ? "Copied" : "Copy"}</span>
+                                      <span>{isCopied ? t("common.copied") : t("common.copy")}</span>
                                     </button>
                                   </li>
                                 );
