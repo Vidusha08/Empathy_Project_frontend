@@ -283,7 +283,7 @@
 .skill8-activity-modal__body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 20px 24px;
+  padding: 0;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -317,7 +317,7 @@
   }
 
   .skill8-activity-modal__body {
-    padding: 16px;
+    padding: 0;
   }
 
   .skill8-activity-iframe {

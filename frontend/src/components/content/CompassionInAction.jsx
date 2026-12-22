@@ -40,6 +40,14 @@ export function Skill8HtmlActivityFrame({
     try {
       const doc = rootIframe.contentDocument;
       if (!doc?.documentElement) return;
+      const inPopup = Boolean(
+        rootIframe.closest?.(".activity-popup-modal, .skill8-activity-modal")
+      );
+      if (inPopup) {
+        doc.documentElement.dataset.inPopup = "true";
+      } else {
+        delete doc.documentElement.dataset.inPopup;
+      }
       const parentStyle = getComputedStyle(document.documentElement);
       const accent = parentStyle.getPropertyValue("--app-accent").trim();
       const accentHover = parentStyle.getPropertyValue("--app-accent-hover").trim();
