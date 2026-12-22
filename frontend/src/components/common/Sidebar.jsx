@@ -5,6 +5,7 @@ import {
   BookOpen,
   History,
   Settings,
+  LifeBuoy,
   Heart,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ const navItems = [
   { label: "Empathy Chat", icon: Sparkles, path: "/chat" },
   { label: "Skill Progress", icon: BookOpen, path: "/content" },
   { label: "Chat History", icon: History, path: "/history" },
+  { label: "Support", icon: LifeBuoy, path: "/support" },
   { label: "Settings", icon: Settings, path: "/settings" },
 ];
 

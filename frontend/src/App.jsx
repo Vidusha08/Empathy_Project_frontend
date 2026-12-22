@@ -12,6 +12,7 @@ import ActivityPreviewPage from "./pages/ActivityPreviewPage";
 import AssessmentPage from "./pages/AssessmentPage";
 import QuizPage from "./pages/QuizPage";
 import ChatHistoryPage from "./pages/ChatHistoryPage";
+import SupportPage from "./pages/SupportPage";
 import SettingsPage from "./pages/SettingsPage";
 import Layout from "./components/common/Layout";
 import PrivateRoute from "./components/common/PrivateRoute";
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="/study-guide" element={<StudyGuidePage />} />
             <Route path="/quiz" element={<QuizPage />} />
             <Route path="/history" element={<ChatHistoryPage />} />
+            <Route path="/support" element={<SupportPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="/assessment" element={<AssessmentPage />} />

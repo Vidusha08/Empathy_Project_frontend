@@ -729,8 +729,8 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
         );
       })}
 
-      {/* Key Concepts & Skill Overview */}
-      {!isSkill04 && (concepts.length > 0 || skillSummary || skillExamples.length > 0 || skillInstructions.length > 0 || skillResources.length > 0) && (
+      {/* Key Concepts & Skill Overview (hidden for all 8 skills) */}
+      {false && (concepts.length > 0 || skillSummary || skillExamples.length > 0 || skillInstructions.length > 0 || skillResources.length > 0) && (
         <section className="panel-block">
           <div className="panel-block__header">
             <h2>Key Concepts &amp; Overview</h2>

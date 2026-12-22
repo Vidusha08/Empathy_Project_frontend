@@ -1,12 +1,8 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, X } from "lucide-react";
+import { X } from "lucide-react";
 import { detectActivityRendererType } from "../../utils/embeddedActivityMeta";
-import {
-  buildActivityPreviewUrl,
-  getActivityId,
-  saveActivityPreviewSnapshot,
-} from "../../utils/activityPreview";
+import { getActivityId } from "../../utils/activityPreview";
 import ActivityRunner from "../content/ActivityRunner";
 import PreviewPopupHeader from "../content/PreviewPopupHeader";
 import "../../pages/ContentPage.css";
@@ -58,26 +54,6 @@ function ActivityPopupModalContent({
 
   const isLearningContent = rendererType === "learning_content";
 
-  const previewUrl = !isLearningContent && !isLoading && !loadError && activityId
-    ? buildActivityPreviewUrl(activity, { activityId })
-    : "";
-
-  const handleOpenInNewTab = () => {
-    if (!previewUrl) return;
-    saveActivityPreviewSnapshot(activityId, {
-      activity,
-      skillId: activity?.skill_id || activity?.chapter_id || "",
-      objectiveId: activity?.objective_id || "",
-      itemType: activity?.type || activity?.item_type || "",
-      isCompleted,
-      savedReflection,
-      quizScore,
-    });
-    if (typeof window !== "undefined" && typeof window.open === "function") {
-      window.open(previewUrl, "_blank", "noopener,noreferrer");
-    }
-  };
-
   const modalContent = (
     <div
       className="activity-popup-backdrop fixed inset-0 z-[1200] flex items-center justify-center bg-black/45 p-2 sm:p-4 lg:p-6 backdrop-blur-xs"
@@ -100,17 +76,6 @@ function ActivityPopupModalContent({
           className="activity-popup-modal__header"
           actions={
             <div className="flex items-center gap-1 shrink-0">
-              {previewUrl && (
-                <button
-                  type="button"
-                  onClick={handleOpenInNewTab}
-                  title="Open in New Tab"
-                  aria-label="Open in New Tab"
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-white/80 hover:text-emerald-700 transition-colors"
-                >
-                  <ExternalLink size={17} />
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => !isSubmitting && onClose?.()}
