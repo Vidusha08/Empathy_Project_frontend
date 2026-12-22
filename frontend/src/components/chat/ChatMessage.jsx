@@ -1,5 +1,6 @@
 //src/components/chat/chatMessage.jsx
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import {
   BookOpen,
   Check,
@@ -10,6 +11,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { normalizeMarkdownText } from "../../utils/markdownFormat";
 import {
   buildLearningContentBlocks,
   resolvePdfImageUrl,
@@ -229,7 +231,50 @@ export default function ChatMessage({
           assessmentPresentation?.detail
           && content.trim() === assessmentPresentation.detail.trim()
         ) && (
-          <div className="px-4 pt-4"><p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{content}</p></div>
+          <div className="px-4 pt-4 text-sm leading-relaxed text-gray-700">
+            <ReactMarkdown
+              components={{
+                h1: ({ children }) => (
+                  <h1 className="mt-3 mb-1.5 text-base font-semibold text-gray-900 first:mt-0">{children}</h1>
+                ),
+                h2: ({ children }) => (
+                  <h2 className="mt-3 mb-1.5 text-[15px] font-semibold text-gray-900 first:mt-0">{children}</h2>
+                ),
+                h3: ({ children }) => (
+                  <h3 className="mt-2.5 mb-1 text-sm font-semibold text-gray-900 first:mt-0">{children}</h3>
+                ),
+                h4: ({ children }) => (
+                  <h4 className="mt-2 mb-1 text-sm font-medium text-gray-900 first:mt-0">{children}</h4>
+                ),
+                p: ({ children }) => (
+                  <p className="mb-2 last:mb-0 whitespace-pre-line">{children}</p>
+                ),
+                ul: ({ children }) => (
+                  <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>
+                ),
+                ol: ({ children }) => (
+                  <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>
+                ),
+                li: ({ children }) => (
+                  <li className="leading-relaxed">{children}</li>
+                ),
+                strong: ({ children }) => (
+                  <strong className="font-semibold text-gray-900">{children}</strong>
+                ),
+                em: ({ children }) => (
+                  <em className="italic">{children}</em>
+                ),
+                blockquote: ({ children }) => (
+                  <blockquote className="my-2 border-l-2 border-indigo-300 pl-3 text-gray-600 italic">{children}</blockquote>
+                ),
+                code: ({ children }) => (
+                  <code className="rounded bg-gray-100 px-1 py-0.5 text-xs font-mono text-gray-800">{children}</code>
+                ),
+              }}
+            >
+              {normalizeMarkdownText(content)}
+            </ReactMarkdown>
+          </div>
         )}
         <div className="px-4 pb-4">
           {progressNotice && (() => {
