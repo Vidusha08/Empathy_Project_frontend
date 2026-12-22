@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/authStore";
 import { updateProfile } from "../../api/authApi";
 
@@ -15,6 +16,7 @@ const AGE_GROUPS = [
 ];
 
 export default function EditProfileModal({ user, onClose }) {
+  const { t } = useTranslation();
   const updateUser = useAuthStore((state) => state.updateUser);
   const fileInputRef = useRef(null);
   const isStudent = (user?.role || "student") === "student";
@@ -45,12 +47,12 @@ export default function EditProfileModal({ user, onClose }) {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setError("Choose an image file.");
+      setError(t("profile.errInvalidImage"));
       event.target.value = "";
       return;
     }
     if (file.size > MAX_IMAGE_SIZE) {
-      setError("Choose an image smaller than 1 MB.");
+      setError(t("profile.errImageTooLarge"));
       event.target.value = "";
       return;
     }
@@ -63,7 +65,7 @@ export default function EditProfileModal({ user, onClose }) {
         setSaved(false);
       }
     };
-    reader.onerror = () => setError("The image could not be read. Please try another file.");
+    reader.onerror = () => setError(t("profile.errImageRead"));
     reader.readAsDataURL(file);
   };
 
@@ -73,7 +75,7 @@ export default function EditProfileModal({ user, onClose }) {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
-      setError("Please provide a valid email address.");
+      setError(t("profile.errInvalidEmail"));
       return;
     }
 
@@ -100,7 +102,7 @@ export default function EditProfileModal({ user, onClose }) {
       if (serverUser.age_group) setAgeGroup(serverUser.age_group);
       setSaved(true);
     } catch (err) {
-      setError(err?.response?.data?.error || err?.message || "Could not save profile changes.");
+      setError(err?.response?.data?.error || err?.message || t("profile.errSaveFailed"));
     } finally {
       setSaving(false);
     }
@@ -127,13 +129,13 @@ export default function EditProfileModal({ user, onClose }) {
           }}
         >
           <div>
-            <h2 id="edit-profile-title" className="text-xl font-bold" style={{ color: "var(--app-text, #1f2937)" }}>Edit profile</h2>
-            <p className="mt-1 text-sm text-gray-500">Update your account details. Profile photo is stored locally on this device.</p>
+            <h2 id="edit-profile-title" className="text-xl font-bold" style={{ color: "var(--app-text, #1f2937)" }}>{t("profile.title")}</h2>
+            <p className="mt-1 text-sm text-gray-500">{t("profile.subtitle")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close edit profile"
+            aria-label={t("profile.closeLabel")}
             className="rounded-lg p-2 text-gray-500 hover:bg-white/80 hover:text-[var(--app-accent)] transition-colors"
           >
             <X size={20} />
@@ -160,21 +162,21 @@ export default function EditProfileModal({ user, onClose }) {
                 accept="image/*"
                 onChange={handleImageChange}
                 className="sr-only"
-                aria-label="Choose profile image"
+                aria-label={t("profile.chooseImageAria")}
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >
-                <Camera size={16} /> Change photo
+                <Camera size={16} /> {t("profile.changePhoto")}
               </button>
-              <p className="mt-1.5 text-xs text-gray-500">Local-only on this device (images up to 1 MB)</p>
+              <p className="mt-1.5 text-xs text-gray-500">{t("profile.photoHint")}</p>
             </div>
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-gray-700">Username</span>
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">{t("profile.username")}</span>
             <input
               type="text"
               value={username}
@@ -183,23 +185,23 @@ export default function EditProfileModal({ user, onClose }) {
               autoComplete="username"
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-500 outline-none cursor-not-allowed"
             />
-            <span className="mt-1 block text-xs text-gray-400">Username cannot be changed.</span>
+            <span className="mt-1 block text-xs text-gray-400">{t("profile.usernameReadonly")}</span>
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-gray-700">Name</span>
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">{t("profile.name")}</span>
             <input
               type="text"
               value={name}
               onChange={(event) => { setName(event.target.value); setSaved(false); }}
-              placeholder="Your display name"
+              placeholder={t("profile.namePlaceholder")}
               autoComplete="name"
               className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-gray-700">Email</span>
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">{t("profile.email")}</span>
             <input
               type="email"
               value={email}
@@ -213,25 +215,25 @@ export default function EditProfileModal({ user, onClose }) {
           {isStudent && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">Gender</span>
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">{t("profile.gender")}</span>
                 <select
                   value={gender}
                   onChange={(event) => { setGender(event.target.value); setSaved(false); }}
                   className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                 >
-                  {GENDERS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  {GENDERS.map((option) => <option key={option} value={option}>{t(`profile.genders.${option}`)}</option>)}
                 </select>
               </label>
 
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">Age group</span>
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">{t("profile.ageGroup")}</span>
                 <select
                   value={ageGroup}
                   onChange={(event) => { setAgeGroup(event.target.value); setSaved(false); }}
                   className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                 >
-                  <option value="">Select age group</option>
-                  {AGE_GROUPS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  <option value="">{t("profile.selectAgeGroup")}</option>
+                  {AGE_GROUPS.map((option) => <option key={option} value={option}>{t(`profile.ageGroups.${option}`)}</option>)}
                 </select>
               </label>
             </div>
@@ -240,7 +242,7 @@ export default function EditProfileModal({ user, onClose }) {
           {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
           {saved && (
             <p role="status" className="text-sm font-medium text-green-700">
-              Profile updated.
+              {t("profile.savedSuccess")}
             </p>
           )}
 
@@ -250,14 +252,14 @@ export default function EditProfileModal({ user, onClose }) {
               onClick={onClose}
               className="rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="primary-btn rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save profile"}
+              {saving ? t("common.saving") : t("profile.saveProfile")}
             </button>
           </div>
         </form>

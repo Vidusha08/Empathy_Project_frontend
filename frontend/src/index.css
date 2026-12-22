@@ -2,7 +2,7 @@
 @import "tailwindcss";
 
 :root {
-  --font-sans: "Inter", "Segoe UI", sans-serif;
+  --font-sans: "Inter", "Noto Sans Sinhala", "Noto Sans Tamil", "Iskoola Pota", "Nirmala UI", "Latha", "Segoe UI", sans-serif;
   --font-mono: ui-monospace, Consolas, monospace;
   --app-border: #e5e7eb;
   --app-muted: #697586;

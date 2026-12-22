@@ -1,5 +1,6 @@
 // src/components/dashboard/AdminDashboard.jsx
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, Clock, RefreshCw, ShieldAlert } from "lucide-react";
 import { getSafetyCases, resolveSafetyRestriction } from "../../api/chatApi";
 import { useAuthStore } from "../../store/authStore";
@@ -14,21 +15,22 @@ function formatDateTime(value) {
   }
 }
 
-function getResolutionBlocker(c) {
-  if (c.restriction_active) return "24-hour safety pause is still active.";
+function getResolutionBlocker(c, t) {
+  if (c.restriction_active) return t("dashboard.admin.blockerActive");
   if (c.screening_required || !c.screening_completed) {
-    return "Waiting for student to complete post-restriction screening.";
+    return t("dashboard.admin.blockerScreening");
   }
   if (c.last_screening_tier === "red") {
-    return "Latest screening outcome is high-risk (red) and cannot be auto-cleared.";
+    return t("dashboard.admin.blockerRed");
   }
   if (c.authorisation_status !== "pending") {
-    return `Status is "${c.authorisation_status}".`;
+    return t("dashboard.admin.blockerStatus", { status: c.authorisation_status });
   }
   return null;
 }
 
 export default function AdminDashboard() {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const [cases, setCases] = useState([]);
   const [contactsConfigured, setContactsConfigured] = useState(true);
@@ -47,11 +49,11 @@ export default function AdminDashboard() {
       setCases(Array.isArray(data?.cases) ? data.cases : []);
       setContactsConfigured(data?.counsellor_contacts_configured !== false);
     } catch (err) {
-      setError(err?.response?.data?.error || "Unable to load safety cases.");
+      setError(err?.response?.data?.error || t("dashboard.admin.loadError"));
     } finally {
       setLoading(false);
     }
-  }, [includeResolved]);
+  }, [includeResolved, t]);
 
   useEffect(() => {
     loadCases();
@@ -64,10 +66,10 @@ export default function AdminDashboard() {
     try {
       const notes = notesByStudent[studentId] || "";
       await resolveSafetyRestriction(studentId, notes);
-      setActionMessage(`Authorised resolution recorded for ${studentId}.`);
+      setActionMessage(t("dashboard.admin.resolveSuccess", { studentId }));
       await loadCases();
     } catch (err) {
-      setError(err?.response?.data?.error || "Could not authorise resolution.");
+      setError(err?.response?.data?.error || t("dashboard.admin.resolveError"));
     } finally {
       setResolvingId(null);
     }
@@ -77,10 +79,10 @@ export default function AdminDashboard() {
     <div className="admin-dashboard dashboard-page p-4 md:p-6 space-y-5">
       <header className="admin-dashboard__header dashboard-header flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="dashboard-eyebrow">Safety &amp; Support Administration</p>
-          <h1 className="text-2xl font-bold text-gray-800">Welcome back, {user?.username}</h1>
+          <p className="dashboard-eyebrow">{t("dashboard.admin.eyebrow")}</p>
+          <h1 className="text-2xl font-bold text-gray-800">{t("dashboard.admin.welcome", { username: user?.username })}</h1>
           <p className="dashboard-subtitle">
-            Review safety restrictions, screening outcomes, and authorise access restoration.
+            {t("dashboard.admin.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -91,7 +93,7 @@ export default function AdminDashboard() {
               onChange={(e) => setIncludeResolved(e.target.checked)}
               className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
-            Show resolved cases
+            {t("dashboard.admin.showResolved")}
           </label>
           <button
             type="button"
@@ -100,7 +102,7 @@ export default function AdminDashboard() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-            Refresh
+            {t("common.refresh")}
           </button>
         </div>
       </header>
@@ -109,7 +111,7 @@ export default function AdminDashboard() {
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex items-start gap-2.5" role="alert">
           <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-700" />
           <div>
-            <strong>Counsellor contacts not configured:</strong> Set <code>COUNSELLOR_CONTACTS_JSON</code> on the backend so students see approved counsellor contact details during safety responses.
+            <strong>{t("dashboard.admin.contactsMissingTitle")}</strong> {t("dashboard.admin.contactsMissingBody")}
           </div>
         </div>
       )}
@@ -128,15 +130,15 @@ export default function AdminDashboard() {
       )}
 
       {loading && cases.length === 0 ? (
-        <div className="dashboard-card p-6 text-sm text-gray-500">Loading safety cases...</div>
+        <div className="dashboard-card p-6 text-sm text-gray-500">{t("dashboard.admin.loadingCases")}</div>
       ) : cases.length === 0 ? (
         <div className="dashboard-card p-6 text-sm text-gray-600">
-          No active safety restrictions or pending reviews right now.
+          {t("dashboard.admin.emptyCases")}
         </div>
       ) : (
         <div className="space-y-4">
           {cases.map((c) => {
-            const blocker = getResolutionBlocker(c);
+            const blocker = getResolutionBlocker(c, t);
             return (
               <section
                 key={c.student_id}
@@ -151,9 +153,9 @@ export default function AdminDashboard() {
                       </h2>
                     </div>
                     <p className="text-xs text-gray-500 mt-1">
-                      Active red-flag count: <strong>{c.qualifying_event_count}</strong> ·
-                      Screening completed: <strong>{c.screening_completed ? "Yes" : "No"}</strong>
-                      {c.last_screening_tier ? ` (Tier: ${c.last_screening_tier})` : ""}
+                      {t("dashboard.admin.activeRedFlags")} <strong>{c.qualifying_event_count}</strong> ·
+                      {t("dashboard.admin.screeningCompleted")} <strong>{c.screening_completed ? t("common.yes") : t("common.no")}</strong>
+                      {c.last_screening_tier ? ` ${t("dashboard.admin.tierLabel", { tier: c.last_screening_tier })}` : ""}
                     </p>
                   </div>
 
@@ -170,35 +172,35 @@ export default function AdminDashboard() {
                   >
                     <Clock size={13} />
                     {c.restriction_active
-                      ? "24h Restriction Active"
+                      ? t("dashboard.admin.status24h")
                       : c.screening_required
-                      ? "Screening Required"
+                      ? t("dashboard.admin.statusScreening")
                       : c.authorisation_status === "pending"
-                      ? "Pending Authorisation"
+                      ? t("dashboard.admin.statusPending")
                       : c.authorisation_status === "approved"
-                      ? "Authorised & Resolved"
-                      : "Monitoring"}
+                      ? t("dashboard.admin.statusApproved")
+                      : t("dashboard.admin.statusMonitoring")}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-gray-50 rounded-xl p-3">
                   <div>
-                    <span className="text-gray-500 block">Restriction Started</span>
+                    <span className="text-gray-500 block">{t("dashboard.admin.restrictionStarted")}</span>
                     <span className="font-medium text-gray-800">{formatDateTime(c.restriction_started_at)}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500 block">Restriction Expires</span>
+                    <span className="text-gray-500 block">{t("dashboard.admin.restrictionExpires")}</span>
                     <span className="font-medium text-gray-800">{formatDateTime(c.restriction_expires_at)}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500 block">Resolved At</span>
+                    <span className="text-gray-500 block">{t("dashboard.admin.resolvedAt")}</span>
                     <span className="font-medium text-gray-800">{formatDateTime(c.resolved_at)}</span>
                   </div>
                 </div>
 
                 {c.incidents?.length > 0 && (
                   <div className="text-xs space-y-1">
-                    <p className="font-semibold text-gray-700">Incident Risk Summary</p>
+                    <p className="font-semibold text-gray-700">{t("dashboard.admin.incidentSummary")}</p>
                     <div className="flex flex-wrap gap-2">
                       {c.incidents.map((inc, idx) => (
                         <span
@@ -214,7 +216,7 @@ export default function AdminDashboard() {
 
                 {c.screening_outcomes?.length > 0 && (
                   <div className="text-xs space-y-1">
-                    <p className="font-semibold text-gray-700">Post-Restriction Screening Outcomes</p>
+                    <p className="font-semibold text-gray-700">{t("dashboard.admin.screeningOutcomes")}</p>
                     <div className="flex flex-wrap gap-2">
                       {c.screening_outcomes.map((out, idx) => (
                         <span
@@ -231,7 +233,7 @@ export default function AdminDashboard() {
                 {c.audit_history?.length > 0 && (
                   <details className="text-xs text-gray-600">
                     <summary className="cursor-pointer font-semibold text-gray-700">
-                      Safety Audit History ({c.audit_history.length})
+                      {t("dashboard.admin.auditHistory", { count: c.audit_history.length })}
                     </summary>
                     <ul className="mt-2 space-y-1 pl-4 list-disc">
                       {c.audit_history.map((entry, idx) => (
@@ -251,7 +253,7 @@ export default function AdminDashboard() {
                       onChange={(e) =>
                         setNotesByStudent((prev) => ({ ...prev, [c.student_id]: e.target.value }))
                       }
-                      placeholder="Authorisation notes (e.g., counsellor check-in completed)"
+                      placeholder={t("dashboard.admin.notesPlaceholder")}
                       disabled={!c.can_resolve || resolvingId === c.student_id}
                       className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-indigo-400 focus:outline-none disabled:bg-gray-50"
                     />
@@ -261,7 +263,7 @@ export default function AdminDashboard() {
                       onClick={() => handleResolve(c.student_id)}
                       className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                     >
-                      {resolvingId === c.student_id ? "Authorising..." : "Authorise & Restore Access"}
+                      {resolvingId === c.student_id ? t("dashboard.admin.authorising") : t("dashboard.admin.authoriseRestore")}
                     </button>
                   </div>
                 )}

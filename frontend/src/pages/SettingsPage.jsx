@@ -1,11 +1,14 @@
 // src/pages/SettingsPage.jsx
-import { Check, Moon, Palette, Sun, Volume2, VolumeX, Music } from "lucide-react";
+import { Check, Globe, Moon, Palette, Sun, Volume2, VolumeX, Music } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../store/settingsStore";
 import { THEME_CONFIGS, getThemeConfig } from "../theme/themeConfig";
 import { ambientSoundManager } from "../theme/ambientSoundManager";
+import LanguageSelector from "../components/common/LanguageSelector";
 import "./SettingsPage.css";
 
 export default function SettingsPage() {
+  const { t } = useTranslation();
   const colorMode = useSettingsStore((state) => state.colorMode);
   const theme = useSettingsStore((state) => state.theme);
   const isMuted = useSettingsStore((state) => state.isMuted);
@@ -37,18 +40,32 @@ export default function SettingsPage() {
   return (
     <div className="settings-page">
       <header className="settings-page__header">
-        <p className="settings-page__eyebrow">Personalize your space</p>
-        <h1>Settings</h1>
-        <p>Choose backgrounds, colours, and sounds that match your mood.</p>
+        <p className="settings-page__eyebrow">{t("settings.eyebrow")}</p>
+        <h1>{t("settings.title")}</h1>
+        <p>{t("settings.subtitle")}</p>
       </header>
+
+      {/* Interface Language */}
+      <section className="settings-card" aria-labelledby="language-title">
+        <div className="settings-card__heading">
+          <span className="settings-card__icon"><Globe size={20} /></span>
+          <div>
+            <h2 id="language-title">{t("language.title")}</h2>
+            <p>{t("language.subtitle")}</p>
+          </div>
+        </div>
+        <div className="settings-sound-row">
+          <LanguageSelector variant="pills" />
+        </div>
+      </section>
 
       {/* Complete Theme System Gallery */}
       <section className="settings-card" aria-labelledby="theme-gallery-title">
         <div className="settings-card__heading">
           <span className="settings-card__icon"><Palette size={20} /></span>
           <div>
-            <h2 id="theme-gallery-title">Theme Experience</h2>
-            <p>Pick a theme that helps you feel relaxed, focused, and comfortable.</p>
+            <h2 id="theme-gallery-title">{t("settings.themeTitle")}</h2>
+            <p>{t("settings.themeSubtitle")}</p>
           </div>
         </div>
 
@@ -73,7 +90,7 @@ export default function SettingsPage() {
                 >
                   <div className="settings-theme-card__preview-overlay" />
                   {isSelected && (
-                    <span className="settings-theme-card__badge" aria-label="Active theme">
+                    <span className="settings-theme-card__badge" aria-label={t("settings.activeTheme")}>
                       <Check size={16} strokeWidth={2.8} />
                     </span>
                   )}
@@ -85,8 +102,8 @@ export default function SettingsPage() {
                     <span
                       className="settings-theme-card__swatch"
                       style={{ backgroundColor: option.accentColor }}
-                      title={`Primary colour: ${option.accentColor}`}
-                      aria-label={`Primary colour: ${option.accentColor}`}
+                      title={t("settings.primaryColor", { color: option.accentColor })}
+                      aria-label={t("settings.primaryColor", { color: option.accentColor })}
                     />
                     <h3 className="settings-theme-card__name">{option.themeName}</h3>
                   </div>
@@ -111,8 +128,8 @@ export default function SettingsPage() {
             {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </span>
           <div>
-            <h2 id="sound-title">Ambient Sound Control</h2>
-            <p>Active audio: <strong>{activeThemeConfig.soundLabel}</strong></p>
+            <h2 id="sound-title">{t("settings.soundTitle")}</h2>
+            <p>{t("settings.activeAudio")} <strong>{activeThemeConfig.soundLabel}</strong></p>
           </div>
         </div>
         <div className="settings-sound-row">
@@ -123,7 +140,7 @@ export default function SettingsPage() {
             aria-pressed={!isMuted}
           >
             {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            <span>{isMuted ? "Sound Muted (Click to Unmute)" : "Sound Playing (Click to Mute)"}</span>
+            <span>{isMuted ? t("settings.soundMuted") : t("settings.soundPlaying")}</span>
             {!isMuted && <Check className="settings-choice__check" size={17} />}
           </button>
         </div>
