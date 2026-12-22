@@ -1,6 +1,7 @@
 //src/pages/ChatPage.jsx
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import ChatWindow from "../components/chat/ChatWindow";
 import useAuthStore from "../store/authStore";
 import useChatStore from "../store/chatStore";
@@ -72,6 +73,7 @@ const ts = () =>
 
 // Redesigned Slim Message Composer with integrated Short/Long controls
 function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyleChange }) {
+  const { t } = useTranslation();
   const [text, setText] = useState("");
   const textareaRef = useRef(null);
   const composerDisabled = isLoading || disabled;
@@ -125,12 +127,12 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
         value={text}
         onChange={handleInput}
         onKeyDown={handleKeyDown}
-        placeholder="Chat with EmpathyGuru..."
+        placeholder={t("chat.placeholderTutor")}
         rows={1}
         disabled={composerDisabled}
         className="w-full resize-none outline-none text-sm font-normal sm:font-medium text-gray-900 placeholder-gray-500 bg-transparent leading-relaxed max-h-24 overflow-y-auto px-1 py-0"
         style={{ minHeight: 22 }}
-        aria-label="Chat message"
+        aria-label={t("chat.yourMessage")}
       />
 
       {/* Inside composer controls row: Short/Long selector on left, Mic + Send on right */}
@@ -232,6 +234,7 @@ function ChatInputArea({ onSend, isLoading, disabled, answerStyle, onAnswerStyle
 // Main Page
 
 export default function ChatPage() {
+  const { t } = useTranslation();
   const [headerExpanded, setHeaderExpanded] = useState(true);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [suggestedQuestions, setSuggestedQuestions] = useState([]);
@@ -2354,11 +2357,11 @@ export default function ChatPage() {
                 onClick={handleNewChat}
                 data-testid="new-chat-button"
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--app-accent-subtle)] text-[var(--app-accent)] hover:opacity-90 border border-[var(--app-border)] transition-all cursor-pointer"
-                title="Start a new conversation"
-                aria-label="New Chat"
+                title={t("chat.startNewChat")}
+                aria-label={t("chat.newChat")}
               >
                 <MessageSquarePlus size={14} />
-                <span>New Chat</span>
+                <span>{t("chat.newChat")}</span>
               </button>
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, Heart, LoaderCircle, LogOut, MessageSquarePlus, Send, Sparkles, X } from "lucide-react";
 import { sendGeneralEmpathyMessage, getLearningRecommendations } from "../api/generalEmpathyApi";
 import { createConversation, getSafetyStatus, submitSafetyScreening } from "../api/chatApi";
@@ -14,35 +15,36 @@ const welcomeMessage = {
   content: "Hi, I’m here to listen. What’s on your mind today?",
 };
 
-function getErrorMessage(error) {
+function getErrorMessage(error, t) {
   const status = error.response?.status;
 
   if (status === 401) {
-    return "Your session may have expired. Please sign in again to continue.";
+    return t("chat.errors.sessionExpired");
   }
   if (status === 403) {
-    return "You don’t have access to this chat. Please check your account or contact support.";
+    return t("chat.errors.noAccess");
   }
   if (status === 423) {
     return (
       error.response?.data?.message ||
       error.response?.data?.error ||
-      "Chatbot access is temporarily restricted."
+      t("chat.errors.restricted")
     );
   }
   if (status === 429) {
-    return "The chat service is busy right now. Please try again shortly.";
+    return t("chat.errors.busy");
   }
   if (status >= 500 || error.message === "The chat service returned an empty response.") {
-    return "I’m having trouble preparing a reply right now. Please try again in a moment.";
+    return t("chat.errors.serverError");
   }
   if (!error.response) {
-    return "I can’t reach the chat service right now. Please check your connection and try again.";
+    return t("chat.errors.networkError");
   }
-  return "I couldn’t send that message. Please try again.";
+  return t("chat.errors.sendFailed");
 }
 
 export default function GeneralEmpathyChatPage() {
+  const { t } = useTranslation();
   const [conversationId, setConversationId] = useState(() => generateConversationId());
   const [messages, setMessages] = useState([welcomeMessage]);
   const [history, setHistory] = useState([]);
@@ -130,7 +132,7 @@ export default function GeneralEmpathyChatPage() {
       }
       setRecommendationError(
         error?.response?.data?.error ||
-          "Unable to load learning recommendations right now. Please try again."
+          t("chat.errors.recommendationsFailed")
       );
     } finally {
       setIsRecommending(false);
@@ -167,7 +169,7 @@ export default function GeneralEmpathyChatPage() {
       }
     } catch (error) {
       setScreeningError(
-        error?.response?.data?.error || "Could not refresh safety status. Please try again."
+        error?.response?.data?.error || t("chat.errors.refreshSafetyFailed")
       );
     } finally {
       setScreeningLoading(false);
@@ -186,7 +188,7 @@ export default function GeneralEmpathyChatPage() {
       }
     } catch (error) {
       setScreeningError(
-        error?.response?.data?.error || "The screening could not be saved. Please try again."
+        error?.response?.data?.error || t("chat.errors.screeningSaveFailed")
       );
     } finally {
       setScreeningLoading(false);
@@ -198,7 +200,7 @@ export default function GeneralEmpathyChatPage() {
     const message = draft.trim();
 
     if (!message) {
-      setErrorMessage("Write a message before sending.");
+      setErrorMessage(t("chat.errors.emptyMessage"));
       return;
     }
     if (requestInFlight.current) return;
@@ -282,7 +284,7 @@ export default function GeneralEmpathyChatPage() {
         return;
       }
 
-      setErrorMessage(getErrorMessage(error));
+      setErrorMessage(getErrorMessage(error, t));
     } finally {
       requestInFlight.current = false;
       setIsLoading(false);
@@ -296,9 +298,9 @@ export default function GeneralEmpathyChatPage() {
           <Heart size={21} />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Empathy Chat</h1>
+          <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{t("chat.title")}</h1>
           <p className="mt-1 text-sm text-gray-600">
-            A supportive space to talk things through.
+            {t("chat.subtitle")}
           </p>
         </div>
       </header>
@@ -310,8 +312,8 @@ export default function GeneralEmpathyChatPage() {
               <Sparkles size={18} />
             </div>
             <div>
-              <p className="text-sm font-semibold text-gray-800">General Empathy Support</p>
-              <p className="text-xs text-gray-500">Here to listen, without judgment</p>
+              <p className="text-sm font-semibold text-gray-800">{t("chat.generalSupport")}</p>
+              <p className="text-xs text-gray-500">{t("chat.hereToListen")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -322,7 +324,7 @@ export default function GeneralEmpathyChatPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
               <MessageSquarePlus size={13} />
-              <span>New Chat</span>
+              <span>{t("chat.newChat")}</span>
             </button>
             {hasUserMessages && !conversationFinished && (
               <button
@@ -332,7 +334,7 @@ export default function GeneralEmpathyChatPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               >
                 <LogOut size={13} className="text-gray-500" />
-                <span>End Conversation</span>
+                <span>{t("chat.endConversation")}</span>
               </button>
             )}
           </div>
@@ -367,7 +369,7 @@ export default function GeneralEmpathyChatPage() {
             <div className="flex justify-start" role="status" aria-label="Assistant is responding">
               <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-600">
                 <LoaderCircle size={16} className="animate-spin text-indigo-600" />
-                <span>Thinking…</span>
+                <span>{t("chat.thinking")}</span>
               </div>
             </div>
           )}
@@ -383,9 +385,9 @@ export default function GeneralEmpathyChatPage() {
               <AlertCircle size={17} className="mt-0.5 shrink-0" />
               <div>
                 <p>{errorMessage}</p>
-                {errorMessage.startsWith("Your session") && (
+                {errorMessage === t("chat.errors.sessionExpired") && (
                   <Link className="mt-1 inline-block font-semibold underline" to="/login">
-                    Sign in again
+                    {t("chat.signInAgain")}
                   </Link>
                 )}
               </div>
@@ -394,20 +396,20 @@ export default function GeneralEmpathyChatPage() {
 
           {conversationFinished ? (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3.5 text-xs text-gray-600">
-              <span>This conversation has finished. Thank you for sharing your thoughts today.</span>
+              <span>{t("chat.conversationFinished")}</span>
               <button
                 type="button"
                 onClick={handleRestartConversation}
                 className="rounded-lg bg-indigo-600 px-3.5 py-1.5 font-medium text-white shadow-sm transition hover:bg-indigo-700"
               >
-                Start New Chat
+                {t("chat.startNewChat")}
               </button>
             </div>
           ) : (
             <>
               <form onSubmit={handleSend} className="flex items-end gap-2">
                 <label htmlFor="general-empathy-message" className="sr-only">
-                  Your message
+                  {t("chat.yourMessage")}
                 </label>
                 <textarea
                   id="general-empathy-message"
@@ -422,7 +424,7 @@ export default function GeneralEmpathyChatPage() {
                       event.currentTarget.form?.requestSubmit();
                     }
                   }}
-                  placeholder="Share what’s on your mind…"
+                  placeholder={t("chat.placeholderGeneral")}
                   rows={2}
                   disabled={isLoading || isSafetyBlocked(safetyStatus)}
                   className="max-h-36 min-h-12 flex-1 resize-y rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-gray-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-gray-50"
@@ -430,14 +432,14 @@ export default function GeneralEmpathyChatPage() {
                 <button
                   type="submit"
                   disabled={isLoading || !draft.trim() || isSafetyBlocked(safetyStatus)}
-                  aria-label={isLoading ? "Sending message" : "Send message"}
+                  aria-label={isLoading ? t("chat.sendingMessage") : t("chat.sendMessage")}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-300"
                 >
                   {isLoading ? <LoaderCircle size={18} className="animate-spin" /> : <Send size={18} />}
                 </button>
               </form>
               <p className="mt-2 text-center text-xs text-gray-400">
-                Press Enter to send · Shift + Enter for a new line
+                {t("chat.sendHint")}
               </p>
             </>
           )}
@@ -458,7 +460,7 @@ export default function GeneralEmpathyChatPage() {
                   <Sparkles size={16} />
                 </div>
                 <h2 id="completion-modal-title" className="text-base font-semibold text-gray-900">
-                  {recommendations !== null ? "Learning Opportunities" : "End Conversation"}
+                  {recommendations !== null ? t("chat.modal.learningOpportunities") : t("chat.modal.endConversation")}
                 </h2>
               </div>
               <button
@@ -469,7 +471,7 @@ export default function GeneralEmpathyChatPage() {
                   setRecommendationError("");
                 }}
                 className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                aria-label="Close"
+                aria-label={t("common.close")}
               >
                 <X size={18} />
               </button>
@@ -478,15 +480,15 @@ export default function GeneralEmpathyChatPage() {
             {isRecommending ? (
               <div className="flex flex-col items-center justify-center py-8 text-center" role="status">
                 <LoaderCircle size={28} className="animate-spin text-indigo-600 mb-3" />
-                <p className="text-sm font-medium text-gray-800">Reviewing conversation themes…</p>
-                <p className="text-xs text-gray-500 mt-1">Finding relevant SEEK learning opportunities for you</p>
+                <p className="text-sm font-medium text-gray-800">{t("chat.modal.reviewingThemes")}</p>
+                <p className="text-xs text-gray-500 mt-1">{t("chat.modal.findingOpportunities")}</p>
               </div>
             ) : recommendations !== null ? (
               <div className="py-4 space-y-4">
                 {recommendations.length > 0 ? (
                   <>
                     <p className="text-xs text-gray-600">
-                      Based on what you shared, here are learning areas from the SEEK curriculum that connect with your conversation:
+                      {t("chat.modal.recommendationsIntro")}
                     </p>
                     <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                       {recommendations.map((rec) => (
@@ -511,9 +513,9 @@ export default function GeneralEmpathyChatPage() {
                   </>
                 ) : (
                   <div className="py-4 text-center">
-                    <p className="text-sm font-medium text-gray-800">No specific learning recommendations found.</p>
+                    <p className="text-sm font-medium text-gray-800">{t("chat.modal.noRecommendationsTitle")}</p>
                     <p className="mt-1 text-xs text-gray-500">
-                      Thank you for taking time to reflect and talk things through today.
+                      {t("chat.modal.noRecommendationsBody")}
                     </p>
                   </div>
                 )}
@@ -528,7 +530,7 @@ export default function GeneralEmpathyChatPage() {
                     }}
                     className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
                   >
-                    Finish conversation
+                    {t("chat.modal.finishConversation")}
                   </button>
                   <button
                     type="button"
@@ -538,14 +540,14 @@ export default function GeneralEmpathyChatPage() {
                     }}
                     className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
                   >
-                    Dismiss
+                    {t("chat.modal.dismiss")}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="py-5 space-y-4">
                 <p className="text-sm text-gray-700 leading-relaxed">
-                  Would you like to explore SEEK learning opportunities related to what you shared today, or finish this conversation?
+                  {t("chat.modal.endPrompt")}
                 </p>
 
                 {recommendationError && (
@@ -561,14 +563,14 @@ export default function GeneralEmpathyChatPage() {
                     onClick={handleFinishConversation}
                     className="w-full sm:w-auto rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
                   >
-                    Finish Conversation
+                    {t("chat.modal.finishConversation")}
                   </button>
                   <button
                     type="button"
                     onClick={handleExploreRecommendations}
                     className="w-full sm:w-auto rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   >
-                    Explore Learning Opportunities
+                    {t("chat.modal.exploreOpportunities")}
                   </button>
                 </div>
               </div>
