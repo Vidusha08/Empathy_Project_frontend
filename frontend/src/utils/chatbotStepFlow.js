@@ -341,6 +341,55 @@ export function findActiveFollowupConfirmMessage(messages = []) {
   return null;
 }
 
+export function findActivePersonalPracticeInviteMessage(messages = []) {
+  if (!Array.isArray(messages)) return null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (
+      msg
+      && msg.role === "assistant"
+      && msg.flowAction === "personal_practice_invite"
+      && !msg.flowHandled
+      && (msg.recommendedActivity || msg.step?.activity)
+    ) {
+      return msg;
+    }
+  }
+  return null;
+}
+
+/**
+ * Build the Step 3 Personal Practice preview payload shown when the student
+ * accepts the post-reading Personal Practice invitation.
+ */
+export function buildPersonalPracticePreview({
+  personalPractice,
+  objTitle = "Lesson Content",
+  completedItemIds = new Set(),
+} = {}) {
+  if (!personalPractice || typeof personalPractice !== "object") return null;
+  const practiceId = itemIdOf(personalPractice);
+  const completedSet = completedItemIds instanceof Set
+    ? completedItemIds
+    : new Set(Array.isArray(completedItemIds) ? completedItemIds : []);
+  const isPracticeReattempt = Boolean(practiceId && completedSet.has(practiceId));
+  const content = isPracticeReattempt
+    ? "You've already completed this Personal Practice before. You can revisit and submit it again below without changing your course progress."
+    : `Now that you've finished reading "${objTitle || "this lesson"}", try this Personal Practice for this objective.`;
+  const step = {
+    step: 3,
+    type: "activity",
+    content: personalPractice.content || personalPractice.question || personalPractice.instructions || "",
+    activity: personalPractice,
+  };
+  return {
+    practiceId,
+    isPracticeReattempt,
+    content,
+    step,
+  };
+}
+
 /**
  * Resolve the student's choice ("Yes, let's continue" / "Yes" / "Start it now" / "Let's do it"
  * vs "I'll do it later") on the Step 3 -> Step 4 confirmation prompt.

@@ -201,6 +201,21 @@ export default function ChatMessage({
     );
   }
 
+  const isSuppressedReflectionAck = assessmentPresentation?.outcome === "reflective_acknowledged"
+    && !progressNotice
+    && !step
+    && !visibleFlowAction
+    && !assessmentStatusLabel
+    && (
+      !content?.trim()
+      || (assessmentPresentation.detail && content.trim() === assessmentPresentation.detail.trim())
+      || content.includes("Thank you for reflecting thoughtfully on this concept.")
+    );
+
+  if (isSuppressedReflectionAck) {
+    return null;
+  }
+
   return (
     <div className="flex justify-start items-start gap-2 sm:gap-2.5 px-3 sm:px-4 py-2">
       <div
@@ -263,7 +278,7 @@ export default function ChatMessage({
               Checking your answer…
             </p>
           )}
-          {assessmentPresentation && (
+          {assessmentPresentation && assessmentPresentation.outcome !== "reflective_acknowledged" && (
             <div
               className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3"
               data-assessment-outcome={assessmentPresentation.outcome}
@@ -447,6 +462,35 @@ export default function ChatMessage({
               </div>
             );
           })()}
+
+          {visibleFlowAction === "personal_practice_invite" && (
+            <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Personal Practice invitation choices">
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                isChosen={selectedAnswer === "Yes"}
+                hasChosen={hasChosen}
+                variant="yes"
+                ariaLabel="Yes, try Personal Practice"
+                onClick={() => emit("Yes")}
+              >
+                <Check size={14} className="shrink-0" />
+                <span>Yes</span>
+              </ActionButton>
+              <span className="sr-only"> </span>
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                secondary
+                isChosen={selectedAnswer === "No"}
+                hasChosen={hasChosen}
+                variant="no"
+                ariaLabel="No, skip Personal Practice"
+                onClick={() => emit("No")}
+              >
+                <X size={14} className="shrink-0" />
+                <span>No</span>
+              </ActionButton>
+            </div>
+          )}
 
           {visibleFlowAction === "followup_confirm" && (
             <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Activity continuation choices">

@@ -23,8 +23,10 @@ import {
 } from "../utils/quickCheck";
 import { findVerifiedReflectionAssessment } from "../utils/reflectionAssessment";
 import {
+  buildPersonalPracticePreview,
   extractCompletedItemIds,
   findActiveFollowupConfirmMessage,
+  findActivePersonalPracticeInviteMessage,
   findMissingObjectiveActivityOrVideo,
   findObjectivePersonalPractice,
   getUnreadLearningContentItems,
@@ -210,6 +212,7 @@ export default function ChatPage() {
   const recommendedItemIdsRef = useRef(new Set());
   const activityCompletionInFlight = useRef(new Set());
   const pendingReflectionCompletions = useRef(new Map());
+  const handledFlowMessageIdsRef = useRef(new Set());
   const requestInFlight = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((state) => state.user);
@@ -252,10 +255,22 @@ export default function ChatPage() {
         const savedInteractions = Array.isArray(data.messages) ? data.messages : [];
         const restoredMessages = [];
         savedInteractions.forEach((item, index) => {
+          const isGenericReflectionAck = item.assessment_result?.outcome === "reflective_acknowledged"
+            && (
+              item.assessment_result?.objective_completion_eligible === false
+              || (typeof item.response === "string" && item.response.includes("Thank you for reflecting thoughtfully on this concept."))
+            );
+          const prevItem = index > 0 ? savedInteractions[index - 1] : null;
+          const isDuplicateReflectionFeedbackQuestion = Boolean(
+            prevItem?.assessment_result?.outcome === "reflective_acknowledged"
+            && typeof item.question === "string"
+            && typeof prevItem.question === "string"
+            && item.question.trim() === prevItem.question.replace(/^\s*Reflection:\s*/i, "").trim(),
+          );
           const itemTime = item.timestamp
             ? new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
             : ts();
-          if (item.question) {
+          if (item.question && !isDuplicateReflectionFeedbackQuestion) {
             restoredMessages.push({
               id: `restored-user-${index}-${Date.now()}`,
               role: "user",
@@ -263,7 +278,7 @@ export default function ChatPage() {
               timestamp: itemTime,
             });
           }
-          if (item.response) {
+          if (item.response && !isGenericReflectionAck) {
             const steps = Array.isArray(item.learning_steps)
               ? item.learning_steps
               : [];
@@ -324,6 +339,7 @@ export default function ChatPage() {
                   recommendedActivity: savedFlow.recommendedActivity ?? null,
                   followupActivity: savedFlow.followupActivity ?? baseMsg.followupActivity ?? null,
                   personalPracticeCompleted: Boolean(savedFlow.personalPracticeCompleted),
+                  isPracticeReattempt: Boolean(savedFlow.isPracticeReattempt),
                   progressItemId: savedFlow.recommendedActivity?.progress_item_id || savedFlow.recommendedActivity?.id || baseMsg.progressItemId,
                   progressObjectiveId: savedFlow.recommendedActivity?.progress_objective_id || savedFlow.recommendedActivity?.objective_id || baseMsg.progressObjectiveId,
                   progressItemType: savedFlow.recommendedActivity?.progress_item_type || savedFlow.recommendedActivity?.type || baseMsg.progressItemType,
@@ -788,6 +804,14 @@ export default function ChatPage() {
     }
 
     if (!assessmentSource) {
+      const activePracticeInvite = findActivePersonalPracticeInviteMessage(messages);
+      if (
+        activePracticeInvite
+        && (isPositiveFollowupConfirmation(question) || isPostponeFollowupResponse(question))
+      ) {
+        await handleFlowMessage(question, "personal_practice_invite", activePracticeInvite);
+        return null;
+      }
       const activeFollowupConfirm = findActiveFollowupConfirmMessage(messages);
       if (
         activeFollowupConfirm
@@ -872,6 +896,9 @@ export default function ChatPage() {
         }
       }
       setSuggestedQuestions(normalizeSuggestedQuestions(res.suggested_questions));
+      if (personalPracticeContext?.phase === "reflection_assess") {
+        return res;
+      }
       const isQuickCheckAssessment = isQuickCheckSubmission
         || res.assessment?.metadata?.submission_type === "quick_check"
         || res.assessment_submission_type === "quick_check";
@@ -947,6 +974,7 @@ export default function ChatPage() {
     if (
       !sourceMessage
       || sourceMessage.flowHandled
+      || handledFlowMessageIdsRef.current.has(sourceMessage.id)
       || requestInFlight.current
       || isLoading
     ) return;
@@ -1138,6 +1166,7 @@ export default function ChatPage() {
         });
         return;
       }
+      handledFlowMessageIdsRef.current.add(sourceMessage.id);
       markMessageHandled(sourceMessage.id);
       setSelectedAnswers((prev) => ({ ...prev, [sourceMessage.id]: text }));
     }
@@ -1161,6 +1190,79 @@ export default function ChatPage() {
     const flowSteps = sourceMessage.learningSteps || [];
     const nextIndex = (sourceMessage.flowIndex ?? -1) + 1;
     const nextStep = flowSteps[nextIndex];
+
+    if (action === "personal_practice_invite") {
+      if (conversationId) {
+        try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
+      }
+
+      if (!isPositiveFollowupConfirmation(text)) {
+        return true;
+      }
+
+      const personalPractice = sourceMessage.recommendedActivity
+        || sourceMessage.recommended_activity
+        || sourceMessage.step?.activity
+        || null;
+      if (!personalPractice) {
+        return true;
+      }
+
+      const objTitle = sourceMessage.learningObjective?.objective_title
+        || sourceMessage.learningObjective?.title
+        || "Lesson Content";
+      const preview = buildPersonalPracticePreview({
+        personalPractice,
+        objTitle,
+        completedItemIds: completedItemIdsRef.current,
+      });
+      if (!preview) {
+        return true;
+      }
+
+      if (preview.practiceId) {
+        recommendedItemIdsRef.current.add(preview.practiceId);
+      }
+
+      if (conversationId) {
+        try {
+          sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
+            flowAction: "activity",
+            flowIndex: sourceMessage.flowIndex ?? nextIndex,
+            step: preview.step,
+            content: preview.content,
+            skill: sourceMessage.skill,
+            learningObjective: sourceMessage.learningObjective,
+            recommendedActivity: personalPractice,
+            followupActivity: sourceMessage.followupActivity ?? null,
+            personalPracticeCompleted: preview.isPracticeReattempt,
+            isPracticeReattempt: preview.isPracticeReattempt,
+          }));
+        } catch {}
+      }
+
+      addMessage({
+        id: createId(),
+        role: "assistant",
+        content: preview.content,
+        timestamp: ts(),
+        skill: sourceMessage.skill,
+        step: preview.step,
+        flowAction: "activity",
+        flowIndex: sourceMessage.flowIndex ?? nextIndex,
+        learningSteps: flowSteps,
+        recommendedActivity: personalPractice,
+        followupActivity: sourceMessage.followupActivity ?? null,
+        personalPracticeCompleted: preview.isPracticeReattempt,
+        isPracticeReattempt: preview.isPracticeReattempt,
+        learningObjective: sourceMessage.learningObjective,
+        interactionId: sourceMessage.interactionId,
+        progressItemId: personalPractice.progress_item_id || personalPractice.id,
+        progressObjectiveId: personalPractice.progress_objective_id || completionObjectiveId,
+        progressItemType: personalPractice.progress_item_type || personalPractice.type,
+      });
+      return true;
+    }
 
     if (action === "followup_confirm") {
       const choiceResult = resolveFollowupChoice({
@@ -1910,22 +2012,6 @@ export default function ChatPage() {
         }
       }
 
-      const readingDetail = unreadItems.length > 0
-        ? "You've marked this lesson content as read and your reading progress has been saved."
-        : "This lesson content is already marked as read in your reading progress.";
-      addMessage({
-        id: createId(),
-        role: "assistant",
-        content: readingDetail,
-        timestamp: ts(),
-        progressNotice: {
-          variant: "step_complete",
-          eyebrow: "Reading Completed",
-          title: objTitle,
-          detail: readingDetail,
-        },
-      });
-
       if (conversationId) {
         try { sessionStorage.removeItem(`empathy_chat_flow_${conversationId}`); } catch {}
       }
@@ -1949,23 +2035,16 @@ export default function ChatPage() {
       if (personalPractice) {
         const practiceId = String(personalPractice.progress_item_id || personalPractice.id || "");
         const isPracticeReattempt = Boolean(practiceId && completedItemIdsRef.current.has(practiceId));
-        if (practiceId) recommendedItemIdsRef.current.add(practiceId);
-        const practicePromptContent = isPracticeReattempt
-          ? "You've already completed this Personal Practice before. You can revisit and submit it again below without changing your course progress."
-          : `Now that you've finished reading "${objTitle}", try this Personal Practice for this objective.`;
-        const practiceStep = {
-          step: 3,
-          type: "activity",
-          content: personalPractice.content || personalPractice.question || personalPractice.instructions || "",
-          activity: personalPractice,
-        };
+        const inviteContent = "Would you like to try a Personal Practice to apply what you've learned?";
+        const resolvedSkill = skillDetail ? { ...sourceMessage.skill, ...skillDetail } : sourceMessage.skill;
         if (conversationId) {
           try {
             sessionStorage.setItem(`empathy_chat_flow_${conversationId}`, JSON.stringify({
-              flowAction: "activity",
+              flowAction: "personal_practice_invite",
               flowIndex: nextIndex,
-              step: practiceStep,
-              content: practicePromptContent,
+              content: inviteContent,
+              skill: resolvedSkill,
+              learningObjective: sourceMessage.learningObjective,
               recommendedActivity: personalPractice,
               followupActivity: sourceMessage.followupActivity ?? null,
               personalPracticeCompleted: isPracticeReattempt,
@@ -1976,11 +2055,10 @@ export default function ChatPage() {
         addMessage({
           id: createId(),
           role: "assistant",
-          content: practicePromptContent,
+          content: inviteContent,
           timestamp: ts(),
-          skill: skillDetail ? { ...sourceMessage.skill, ...skillDetail } : sourceMessage.skill,
-          step: practiceStep,
-          flowAction: "activity",
+          skill: resolvedSkill,
+          flowAction: "personal_practice_invite",
           flowIndex: nextIndex,
           learningSteps: flowSteps,
           recommendedActivity: personalPractice,
