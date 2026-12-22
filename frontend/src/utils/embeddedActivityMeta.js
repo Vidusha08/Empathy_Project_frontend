@@ -623,7 +623,7 @@ export function getActivityButtonState(message, startedMessageIds = new Set()) {
   if (startedMessageIds instanceof Set ? startedMessageIds.has(message?.id) : Boolean(startedMessageIds?.[message?.id])) {
     return { label: isVideo ? "Resume Video" : "Resume Activity", status: "in_progress" };
   }
-  return { label: isVideo ? "Watch Video" : "Start Activity", status: "not_started" };
+  return { label: isVideo ? "Watch Video" : "Start", status: "not_started" };
 }
 
 export function canSubmitActivityModal(
