@@ -97,6 +97,12 @@ const completionEvidencePayload = (policy, item, submission, quizPayload) => {
   if (policy === 'content_read') {
     return { acknowledged: true };
   }
+  if (policy === 'video_watch') {
+    if (data.watched !== true) {
+      throw new Error('Finish watching the video to complete this item.');
+    }
+    return { watched: true };
+  }
   if (policy === 'multiple_choice' || policy === 'video_check' || policy === 'content_check') {
     const answers = policy === 'multiple_choice'
       ? answersFor(item, data)
@@ -203,7 +209,16 @@ const completeItem = async (
   if (!completionItem?.completion_policy) {
     throw new Error('The server has not assigned a completion evidence policy to this item.');
   }
-  const policy = completionItem.completion_policy;
+  const hasVideoCheckQuestions = Array.isArray(completionItem?.completion_check?.questions)
+    ? completionItem.completion_check.questions.length > 0
+    : Array.isArray(completionItem?.questions) && completionItem.questions.length > 0;
+  const policy = (
+    completionItem.completion_policy === 'video_check'
+    && !hasVideoCheckQuestions
+    && completionOptions?.completionEvidencePayload?.watched === true
+  )
+    ? 'video_watch'
+    : completionItem.completion_policy;
   const evidence = policy === 'reflection_receipt'
     ? null
     : {
