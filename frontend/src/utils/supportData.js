@@ -52,7 +52,7 @@ export const USER_GUIDE_SECTIONS = [
 ];
 
 export const CHAT_USAGE_TIPS = [
-  "Ask in plain, everyday language — you do not need technical terms to get a clear answer.",
+  "Ask in plain, everyday language you do not need technical terms to get a clear answer.",
   "Share a real study, friendship, or workplace situation to explore how a skill applies to it.",
   "Click Copy on any suggested question below and paste it into Empathy Chat to start a guided conversation.",
   "Ask follow-up questions like \"Can you give me a simple example?\" or \"How can I practise this today?\"",

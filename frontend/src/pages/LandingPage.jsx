@@ -68,15 +68,15 @@ const DEFAULT_PHOTO = "/assets/contributors/developer.jpg";
  
 // TODO: replace the names and roles below with the real team details.
 const TEAM = [
-  { name: "Contributor name", role: "Developer", photo: DEFAULT_PHOTO },
-  { name: "Contributor name", role: "Developer", photo: DEFAULT_PHOTO },
+  { name: "Contributors", role: "group photo", photo: DEFAULT_PHOTO },
+  /*{ name: "Contributor name", role: "Developer", photo: DEFAULT_PHOTO },
   { name: "Contributor name", role: "Project role", photo: DEFAULT_PHOTO },
   { name: "Contributor name", role: "Developer", photo: DEFAULT_PHOTO },
   { name: "Contributor name", role: "Project role", photo: DEFAULT_PHOTO },
   { name: "Supporter name", role: "Supporter role", photo: DEFAULT_PHOTO },
   { name: "Supporter name", role: "Supporter role", photo: DEFAULT_PHOTO },
   { name: "Supporter name", role: "Supporter role", photo: DEFAULT_PHOTO },
-  { name: "Supporter name", role: "Supporter role", photo: DEFAULT_PHOTO },
+  { name: "Supporter name", role: "Supporter role", photo: DEFAULT_PHOTO },*/
 ];
  
 const initials = (name) =>
@@ -324,7 +324,10 @@ export default function LandingPage() {
           <div className="mt-8">
             <h3 className="text-2xl font-bold text-indigo-700" style={SERIF}>Acknowledgements</h3>
             <p className="mt-3 text-gray-600 leading-relaxed">
-              We sincerely thank UNESCO for its valuable support and contribution to this initiative. We also extend our heartfelt appreciation to all project contributors, researchers, academic advisors, and team members whose dedication, collaboration, and efforts making EmpathyGuru possible.
+              We sincerely thank the UNESCO New Delhi Office for its financial support and the UNESCO Mahatma Gandhi Institute of Education for Peace and Sustainable Development (MGIEP) for sharing PDF-based learning materials from their SEEK Course, which served as valuable resources in the development of this chat-based learning platform.
+            </p>
+            <p className="mt-3 text-gray-600 leading-relaxed">
+              We also extend our heartfelt appreciation to all project contributors, including resource persons, developers, researchers, and administrators, whose dedication, collaboration, and valuable contributions have made EmpathyGuru possible.
             </p>
           </div>
  
