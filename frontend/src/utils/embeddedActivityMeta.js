@@ -609,13 +609,21 @@ export function getGuidedPracticeValidation(activity, checkedSteps = {}, respons
 }
 
 export function getActivityButtonState(message, startedMessageIds = new Set()) {
+  const activity = message?.recommendedActivity || message?.step?.activity || null;
+  const isVideo = Boolean(
+    activity && (
+      String(activity.type || "").toLowerCase() === "video"
+      || String(message?.progressItemType || "").toLowerCase() === "video"
+      || detectActivityRendererType(activity) === "video"
+    )
+  );
   if (message?.flowHandled) {
-    return { label: "Review Activity", status: "completed" };
+    return { label: isVideo ? "Review Video" : "Review Activity", status: "completed" };
   }
   if (startedMessageIds instanceof Set ? startedMessageIds.has(message?.id) : Boolean(startedMessageIds?.[message?.id])) {
-    return { label: "Resume Activity", status: "in_progress" };
+    return { label: isVideo ? "Resume Video" : "Resume Activity", status: "in_progress" };
   }
-  return { label: "Start Activity", status: "not_started" };
+  return { label: isVideo ? "Watch Video" : "Start", status: "not_started" };
 }
 
 export function canSubmitActivityModal(
