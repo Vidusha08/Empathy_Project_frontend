@@ -552,7 +552,7 @@ test("activity button transitions Not Started -> Resume -> Review and reopening 
   const msg = { id: "msg-1", flowHandled: false };
 
   assert.deepEqual(getActivityButtonState(msg, started), {
-    label: "Start Activity",
+    label: "Start",
     status: "not_started",
   });
 

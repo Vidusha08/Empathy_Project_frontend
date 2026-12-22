@@ -3,7 +3,6 @@ import { NavLink } from "react-router-dom";
 import {
   Sparkles,
   BookOpen,
-  FileText,
   History,
   Settings,
   Heart,
@@ -19,7 +18,6 @@ const navItems = [
   { label: "Dashboard", icon: LayoutDashboardIcon, path: "/dashboard" },
   { label: "Empathy Chat", icon: Sparkles, path: "/chat" },
   { label: "Skill Progress", icon: BookOpen, path: "/content" },
-  { label: "Study Guide", icon: FileText, path: "/study-guide" },
   { label: "Chat History", icon: History, path: "/history" },
   { label: "Settings", icon: Settings, path: "/settings" },
 ];

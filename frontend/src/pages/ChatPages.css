@@ -231,7 +231,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
 }
 
-.chat-input-row__attach,
 .chat-input-row__mic {
   display: inline-flex;
   align-items: center;
@@ -243,10 +242,14 @@
   transition: all 150ms ease;
 }
 
-.chat-input-row__attach:hover,
-.chat-input-row__mic:hover {
+.chat-input-row__mic:hover:not(:disabled):not(.chat-input-row__mic--recording) {
   color: var(--app-accent) !important;
   background: var(--app-accent-subtle) !important;
+}
+
+.chat-input-row__mic--recording {
+  color: #dc2626 !important;
+  background: rgba(239, 68, 68, 0.14) !important;
 }
 
 .chat-page textarea {

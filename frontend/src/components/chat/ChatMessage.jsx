@@ -1,6 +1,8 @@
 //src/components/chat/chatMessage.jsx
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import {
+  BookOpen,
   Check,
   CheckCircle2,
   Clock,
@@ -9,6 +11,11 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { normalizeMarkdownText } from "../../utils/markdownFormat";
+import {
+  buildLearningContentBlocks,
+  resolvePdfImageUrl,
+} from "../../utils/learningContentImages";
 import {
   getActivityButtonState,
   getPersonalPracticeSubtype,
@@ -162,6 +169,9 @@ export default function ChatMessage({
     assessmentStatus,
     duplicateSubmission,
     progressNotice,
+    learningContent,
+    learningObjective,
+    contentAlreadyRead,
   } = message;
   const isUser = role === "user";
   const visibleFlowAction = flowAction;
@@ -193,6 +203,21 @@ export default function ChatMessage({
     );
   }
 
+  const isSuppressedReflectionAck = assessmentPresentation?.outcome === "reflective_acknowledged"
+    && !progressNotice
+    && !step
+    && !visibleFlowAction
+    && !assessmentStatusLabel
+    && (
+      !content?.trim()
+      || (assessmentPresentation.detail && content.trim() === assessmentPresentation.detail.trim())
+      || content.includes("Thank you for reflecting thoughtfully on this concept.")
+    );
+
+  if (isSuppressedReflectionAck) {
+    return null;
+  }
+
   return (
     <div className="flex justify-start items-start gap-2 sm:gap-2.5 px-3 sm:px-4 py-2">
       <div
@@ -206,7 +231,50 @@ export default function ChatMessage({
           assessmentPresentation?.detail
           && content.trim() === assessmentPresentation.detail.trim()
         ) && (
-          <div className="px-4 pt-4"><p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{content}</p></div>
+          <div className="px-4 pt-4 text-sm leading-relaxed text-gray-700">
+            <ReactMarkdown
+              components={{
+                h1: ({ children }) => (
+                  <h1 className="mt-3 mb-1.5 text-base font-semibold text-gray-900 first:mt-0">{children}</h1>
+                ),
+                h2: ({ children }) => (
+                  <h2 className="mt-3 mb-1.5 text-[15px] font-semibold text-gray-900 first:mt-0">{children}</h2>
+                ),
+                h3: ({ children }) => (
+                  <h3 className="mt-2.5 mb-1 text-sm font-semibold text-gray-900 first:mt-0">{children}</h3>
+                ),
+                h4: ({ children }) => (
+                  <h4 className="mt-2 mb-1 text-sm font-medium text-gray-900 first:mt-0">{children}</h4>
+                ),
+                p: ({ children }) => (
+                  <p className="mb-2 last:mb-0 whitespace-pre-line">{children}</p>
+                ),
+                ul: ({ children }) => (
+                  <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>
+                ),
+                ol: ({ children }) => (
+                  <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>
+                ),
+                li: ({ children }) => (
+                  <li className="leading-relaxed">{children}</li>
+                ),
+                strong: ({ children }) => (
+                  <strong className="font-semibold text-gray-900">{children}</strong>
+                ),
+                em: ({ children }) => (
+                  <em className="italic">{children}</em>
+                ),
+                blockquote: ({ children }) => (
+                  <blockquote className="my-2 border-l-2 border-indigo-300 pl-3 text-gray-600 italic">{children}</blockquote>
+                ),
+                code: ({ children }) => (
+                  <code className="rounded bg-gray-100 px-1 py-0.5 text-xs font-mono text-gray-800">{children}</code>
+                ),
+              }}
+            >
+              {normalizeMarkdownText(content)}
+            </ReactMarkdown>
+          </div>
         )}
         <div className="px-4 pb-4">
           {progressNotice && (() => {
@@ -255,7 +323,7 @@ export default function ChatMessage({
               Checking your answer…
             </p>
           )}
-          {assessmentPresentation && (
+          {assessmentPresentation && assessmentPresentation.outcome !== "reflective_acknowledged" && (
             <div
               className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3"
               data-assessment-outcome={assessmentPresentation.outcome}
@@ -283,7 +351,7 @@ export default function ChatMessage({
           )}
           <StepContent step={step} skill={skill} />
 
-          {visibleFlowAction === "learn" && <p className="mt-4 text-sm font-medium text-gray-800">Does this answer your question so far? Choose Yes to explore the learning objective, or No to ask for clarification.</p>}
+          {visibleFlowAction === "learn" && <p className="mt-4 text-sm font-medium text-gray-800">Would you like to read the lesson content for this skill and objective? Choose Yes to preview the lesson content, or No to ask for clarification.</p>}
           {visibleFlowAction === "understanding" && <p className="mt-4 text-sm font-medium text-gray-800">Does this explanation make sense so far? Choose Yes to continue, or No to ask for clarification.</p>}
           {(visibleFlowAction === "learn" || visibleFlowAction === "understanding") && (
             <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Confirmation choices">
@@ -306,6 +374,161 @@ export default function ChatMessage({
                 hasChosen={hasChosen}
                 variant="no"
                 ariaLabel="No, ask for clarification"
+                onClick={() => emit("No")}
+              >
+                <X size={14} className="shrink-0" />
+                <span>No</span>
+              </ActionButton>
+            </div>
+          )}
+
+          {visibleFlowAction === "content_preview" && (() => {
+            const skillTitle = (skill?.skill_title || skill?.title || "").replace(/^Skill\s*\d+\s*:\s*/i, "").trim();
+            const objectiveTitle = learningObjective?.objective_title || learningObjective?.title || "";
+            const items = Array.isArray(learningContent) ? learningContent : [];
+            const isRead = Boolean(contentAlreadyRead || flowHandled || hasChosen);
+            return (
+              <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white">
+                      <BookOpen size={17} className="text-indigo-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-indigo-600">
+                        {skillTitle || "Lesson Content"}
+                      </p>
+                      <h3 className="mt-1 text-sm font-semibold text-gray-900">
+                        {objectiveTitle || "Learning Objective"}
+                      </h3>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      isRead
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-indigo-100 text-indigo-700"
+                    }`}
+                  >
+                    {isRead ? "Read ✓" : "Lesson Content"}
+                  </span>
+                </div>
+
+                {items.length > 0 ? (
+                  <div className="mt-4 space-y-3">
+                    {items.map((item, idx) => (
+                      <div
+                        key={item.item_id || idx}
+                        className="rounded-lg border border-indigo-100/80 bg-white/90 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {item.title && (
+                            <h4 className="text-sm font-semibold text-gray-900">{item.title}</h4>
+                          )}
+                          {item.category && (
+                            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                              {item.category}
+                            </span>
+                          )}
+                        </div>
+                        {Array.isArray(item.sections) && item.sections.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {item.sections.map((sec, sIdx) => (
+                              <div key={sIdx} className="rounded-lg bg-gray-50/80 p-3 space-y-1">
+                                {sec.heading && (
+                                  <h5 className="text-xs font-semibold text-gray-900">{sec.heading}</h5>
+                                )}
+                                {sec.content && (
+                                  <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                                    {sec.content}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {buildLearningContentBlocks(item).map((block) => (
+                              block.type === "paragraph" ? (
+                                <p key={block.key} className="whitespace-pre-line text-sm leading-6 text-gray-700">
+                                  {block.text}
+                                </p>
+                              ) : (
+                                <div key={block.key} className="space-y-2">
+                                  {block.images.map((img, imgIdx) => {
+                                    const src = resolvePdfImageUrl(img.imageUrl);
+                                    if (!src) return null;
+                                    return (
+                                      <figure key={`${block.key}-${img.imageId || imgIdx}`} className="rounded-lg border border-gray-100 bg-gray-50 p-2">
+                                        <img
+                                          src={src}
+                                          alt={img.alt || img.caption || item.title || "Lesson illustration"}
+                                          loading="lazy"
+                                          className="max-h-64 w-full rounded object-contain"
+                                        />
+                                        {img.caption && (
+                                          <figcaption className="mt-1 text-xs text-gray-500">{img.caption}</figcaption>
+                                        )}
+                                      </figure>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-gray-600">
+                    No additional lesson text is available for this objective.
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <ActionButton
+                    disabled={flowHandled || hasChosen || isLoading}
+                    isChosen={isRead}
+                    variant="yes"
+                    ariaLabel="Mark as Read"
+                    onClick={() => emit(contentAlreadyRead ? "Continue" : "I've finished reading")}
+                  >
+                    <Check size={14} className="shrink-0" />
+                    <span>
+                      {flowHandled || hasChosen
+                        ? "Marked as Read ✓"
+                        : contentAlreadyRead
+                          ? "Already Read · Continue"
+                          : "Mark as Read"}
+                    </span>
+                  </ActionButton>
+                </div>
+              </div>
+            );
+          })()}
+
+          {visibleFlowAction === "personal_practice_invite" && (
+            <div className="chat-choice-group mt-4 flex flex-wrap items-center gap-3" role="group" aria-label="Personal Practice invitation choices">
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                isChosen={selectedAnswer === "Yes"}
+                hasChosen={hasChosen}
+                variant="yes"
+                ariaLabel="Yes, try Personal Practice"
+                onClick={() => emit("Yes")}
+              >
+                <Check size={14} className="shrink-0" />
+                <span>Yes</span>
+              </ActionButton>
+              <span className="sr-only"> </span>
+              <ActionButton
+                disabled={flowHandled || hasChosen || isLoading}
+                secondary
+                isChosen={selectedAnswer === "No"}
+                hasChosen={hasChosen}
+                variant="no"
+                ariaLabel="No, skip Personal Practice"
                 onClick={() => emit("No")}
               >
                 <X size={14} className="shrink-0" />
@@ -342,15 +565,28 @@ export default function ChatMessage({
             </div>
           )}
 
-          {visibleFlowAction === "activity" && (
-            <p className="mt-4 text-sm font-medium text-gray-800">
-              {hasApprovedActivity
-                ? flowHandled || hasChosen
-                  ? "Activity completed. You can review or try it again anytime."
-                  : "Open the activity to read the scenario and complete this step."
-                : "Think about the prompt and share a short reflection."}
-            </p>
-          )}
+          {visibleFlowAction === "activity" && (() => {
+            const targetActivity = message?.recommendedActivity || step?.activity || null;
+            const isVideoItem = Boolean(
+              targetActivity && (
+                String(targetActivity.type || "").toLowerCase() === "video"
+                || String(message?.progressItemType || "").toLowerCase() === "video"
+              )
+            );
+            return (
+              <p className="mt-4 text-sm font-medium text-gray-800">
+                {hasApprovedActivity
+                  ? isVideoItem
+                    ? flowHandled || hasChosen
+                      ? "Video completed. You can review or watch it again anytime."
+                      : "Open the video to watch and complete this step."
+                    : flowHandled || hasChosen
+                      ? "Activity completed. You can review or try it again anytime."
+                      : "Open the activity to read the scenario and complete this step."
+                  : "Think about the prompt and share a short reflection."}
+              </p>
+            );
+          })()}
           {visibleFlowAction === "activity" && hasApprovedActivity && (() => {
             const btnState = getActivityButtonState(
               { ...message, flowHandled: Boolean(flowHandled || hasChosen) },
