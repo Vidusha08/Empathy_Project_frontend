@@ -1,5 +1,6 @@
 //pages/ContentPage.jsx
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronRight, ExternalLink, MessageCircle } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getSkill, getSkills } from "../api/contentApi";
@@ -128,30 +129,31 @@ const normalizeConcepts = (rawConcepts, definitions = []) => {
     .filter(Boolean);
 };
 
-const progressStatusOf = (percentage) => {
+const progressStatusOf = (percentage, t) => {
   const value = Number(percentage) || 0;
-  if (value <= 0) return "Not Started";
-  if (value < 50) return "Exploring";
-  if (value < 100) return "Developing";
-  return "Completed";
+  if (value <= 0) return t ? t("common.notStarted") : "Not Started";
+  if (value < 50) return t ? t("common.exploring") : "Exploring";
+  if (value < 100) return t ? t("common.developing") : "Developing";
+  return t ? t("common.completed") : "Completed";
 };
 
 function SkillList({ skills, progressBySkill, onSelect }) {
-  return <section className="content-skills" aria-label="Learning skills">
+  const { t } = useTranslation();
+  return <section className="content-skills" aria-label={t("content.learningSkillsAria")}>
     {skills.map((skill, index) => {
       const skillId = idOf(skill);
       const progress = Math.round(Number(progressBySkill[skillId]?.skill?.progress ?? progressBySkill[skillId]?.progress ?? 0) || 0);
-      const statusLabel = progressStatusOf(progress);
+      const statusLabel = progressStatusOf(progress, t);
       return <button className="skill-card" type="button" key={keyOf(skill, index, "skill")} onClick={() => onSelect(skillId)}>
         <span className="skill-card__number">{String(index + 1).padStart(2, "0")}</span>
         <span className="skill-card__body">
           <span className="skill-card__title">{titleOf(skill)}</span>
           <span className="skill-card__description">{descriptionOf(skill)}</span>
-          <div className="progress-bar" style={{ marginTop: "8px" }} aria-label={`${progress}% complete`}>
+          <div className="progress-bar" style={{ marginTop: "8px" }} aria-label={t("common.percentCompleteLower", { percent: progress })}>
             <span style={{ width: `${progress}%` }} />
           </div>
           <span className="skill-card__footer">
-            <span>{progress}% Complete · {statusLabel}</span>
+            <span>{t("common.percentComplete", { percent: progress })} · {statusLabel}</span>
             <ChevronRight size={18} />
           </span>
         </span>
@@ -161,19 +163,21 @@ function SkillList({ skills, progressBySkill, onSelect }) {
 }
 
 function ChatbotLink({ skillId }) {
+  const { t } = useTranslation();
   const chatPath = skillId ? `/chat?skill=${encodeURIComponent(skillId)}` : "/chat";
-  return <Link to={chatPath} className="content-chatbot-link" aria-label="Open AI chatbot" title="Ask the AI chatbot">
+  return <Link to={chatPath} className="content-chatbot-link" aria-label={t("content.openChatbotAria")} title={t("content.openChatbotTitle")}>
     <MessageCircle size={19} aria-hidden="true" />
-    <span>Ask AI</span>
+    <span>{t("content.askAi")}</span>
   </Link>;
 }
 
 function BackToSkillsButton({ onClick }) {
+  const { t } = useTranslation();
   return (
     <div className="content-back-bar">
-      <button type="button" className="content-back" onClick={onClick} aria-label="Back to Skills">
+      <button type="button" className="content-back" onClick={onClick} aria-label={t("content.backToSkills")}>
         <ArrowLeft size={16} strokeWidth={2.25} aria-hidden="true" />
-        <span>Back to Skills</span>
+        <span>{t("content.backToSkills")}</span>
       </button>
     </div>
   );

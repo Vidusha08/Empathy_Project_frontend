@@ -1,4 +1,5 @@
 import { BookOpen, CheckCircle2, Clock, Play } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   detectActivityRendererType,
   getStandardizedPreviewHeaderInfo,
@@ -20,6 +21,7 @@ export default function PreviewPopupHeader({
   className = "",
   actions = null,
 }) {
+  const { t } = useTranslation();
   const rendererType = detectActivityRendererType(activity);
   const isLearningContent = rendererType === "learning_content";
   const {
@@ -56,7 +58,7 @@ export default function PreviewPopupHeader({
             {isCompleted && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                 <CheckCircle2 size={11} />
-                Completed
+                {t("common.completed")}
               </span>
             )}
           </div>

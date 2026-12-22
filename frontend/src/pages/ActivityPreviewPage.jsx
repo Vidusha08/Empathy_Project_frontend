@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
+import LanguageSelector from "../components/common/LanguageSelector";
 import { getSkill, getSkills } from "../api/contentApi";
 import progressApi from "../api/progressApi";
 import ActivityRunner from "../components/content/ActivityRunner";
@@ -17,6 +19,7 @@ import {
 } from "../utils/embeddedActivityMeta";
 
 export default function ActivityPreviewPage() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -42,7 +45,7 @@ export default function ActivityPreviewPage() {
 
     async function loadActivity() {
       if (!activityId) {
-        setLoadError("No activity ID was provided for this preview.");
+        setLoadError(t("content.missingActivityId"));
         setIsLoading(false);
         return;
       }
@@ -136,7 +139,7 @@ export default function ActivityPreviewPage() {
         }
 
         if (!currentActivity) {
-          setLoadError("Unable to load this activity. Please return to the learning page and try again.");
+          setLoadError(t("content.loadActivityError"));
           setIsLoading(false);
           return;
         }
@@ -190,7 +193,7 @@ export default function ActivityPreviewPage() {
     }
 
     if (!targetSkillId) {
-      setSubmitError("This activity is missing its skill identifier and cannot be saved from this tab.");
+      setSubmitError(t("content.missingSkillId"));
       return false;
     }
 
@@ -271,7 +274,7 @@ export default function ActivityPreviewPage() {
 
       return true;
     } catch (submitErr) {
-      setSubmitError(submitErr?.data?.error || submitErr?.message || "Unable to save your progress.");
+      setSubmitError(submitErr?.data?.error || submitErr?.message || t("content.saveProgressError"));
       return false;
     } finally {
       setIsSubmitting(false);
@@ -292,9 +295,12 @@ export default function ActivityPreviewPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors"
           >
             <ArrowLeft size={14} />
-            Back to Skills
+            {t("content.backToSkills")}
           </button>
-          <span className="text-xs font-medium text-gray-500">Empathy Guru Activity Preview</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-gray-500 hidden sm:inline">{t("content.activityPreviewTitle")}</span>
+            <LanguageSelector variant="public" />
+          </div>
         </div>
 
         <div className="flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
@@ -314,8 +320,8 @@ export default function ActivityPreviewPage() {
               isCompleted={isCompleted}
               isSubmitting={isSubmitting}
               submitError={submitError}
-              continueLabel="Done"
-              closeLabel="Back to Skills"
+              continueLabel={t("common.done")}
+              closeLabel={t("content.backToSkills")}
               savedReflection={savedReflection}
               quizScore={quizScore}
               onSubmit={handleSubmit}

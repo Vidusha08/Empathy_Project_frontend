@@ -1,5 +1,6 @@
 // src/components/assessment/TestParts.jsx
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { CRISIS_RESOURCES } from "../../utils/screeningData";
 import "./Assessment.css";
 
@@ -18,7 +19,9 @@ export const Choice = ({ selected, onClick, children }) => (
   </button>
 );
 
-export const Question = ({ number, text, options, value, onChange, invalid, stacked = false }) => (
+export const Question = ({ number, text, options, value, onChange, invalid, stacked = false }) => {
+  const { t } = useTranslation();
+  return (
   <div className={`assessment-question rounded-2xl border-2 p-4 transition-colors ${invalid ? "border-red-300 bg-red-50" : "border-gray-100"}`}>
     <p className="text-sm font-semibold text-gray-800 mb-3">
       {number != null && <span className="assessment-question__num mr-1.5">{number}.</span>}
@@ -31,13 +34,16 @@ export const Question = ({ number, text, options, value, onChange, invalid, stac
         </Choice>
       ))}
     </div>
-    {invalid && <p className="text-red-500 text-xs mt-2">⚠ Please choose an answer</p>}
+    {invalid && <p className="text-red-500 text-xs mt-2">⚠ {t("assessment.chooseAnswer")}</p>}
   </div>
-);
+  );
+};
 
-export const CrisisPanel = () => (
+export const CrisisPanel = () => {
+  const { t } = useTranslation();
+  return (
   <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 p-5 text-left">
-    <p className="text-sm font-semibold text-rose-800 mb-3">Please reach out to someone right now</p>
+    <p className="text-sm font-semibold text-rose-800 mb-3">{t("assessment.crisisHeading")}</p>
     <ul className="space-y-2">
       {CRISIS_RESOURCES.map((r) => (
         <li key={r.name} className="flex items-center justify-between gap-3 text-sm">
@@ -49,10 +55,11 @@ export const CrisisPanel = () => (
       ))}
     </ul>
     <p className="text-xs text-gray-600 mt-3">
-      If you are in immediate danger, call emergency services or go to the nearest hospital. You can also tell someone you trust to stay with you.
+      {t("assessment.crisisFooter")}
     </p>
   </div>
-);
+  );
+};
 
 /**
  * Popup frame: gradient header, scrollable body, fixed footer.

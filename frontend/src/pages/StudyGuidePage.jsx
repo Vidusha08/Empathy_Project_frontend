@@ -1,5 +1,6 @@
 // src/pages/StudyGuidePage.jsx
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   BookOpen,
   CheckCircle2,
@@ -112,6 +113,7 @@ function buildChapterSections(nodes, searchQuery, activeFilter) {
 }
 
 export default function StudyGuidePage() {
+  const { t } = useTranslation();
   const [guide, setGuide] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -139,7 +141,7 @@ export default function StudyGuidePage() {
         if (!active) return;
         setError(
           err?.response?.data?.error ||
-            "Could not load the PDF study guide. Please make sure the backend server is running."
+            t("studyGuide.loadError")
         );
       } finally {
         if (active) setLoading(false);
@@ -184,7 +186,7 @@ export default function StudyGuidePage() {
   if (loading) {
     return (
       <div className="study-guide-page">
-        <div className="study-guide-empty">Loading SEEK Learning Study Guide...</div>
+        <div className="study-guide-empty">{t("studyGuide.loading")}</div>
       </div>
     );
   }
@@ -203,12 +205,11 @@ export default function StudyGuidePage() {
         <div>
           <span className="study-guide-header__eyebrow">
             <BookOpen size={14} />
-            SEEK Learning PDF · {totalPdfPages} Pages
+            {t("studyGuide.eyebrow", { pages: totalPdfPages })}
           </span>
-          <h1 className="study-guide-header__title">Student PDF Study Guide</h1>
+          <h1 className="study-guide-header__title">{t("studyGuide.title")}</h1>
           <p className="study-guide-header__subtitle">
-            Read the complete SEEK Learning curriculum broken down into clear chapters,
-            learning objectives, examples, and guided practices—or switch to the original PDF anytime.
+            {t("studyGuide.subtitle")}
           </p>
         </div>
 
@@ -222,7 +223,7 @@ export default function StudyGuidePage() {
               onClick={() => setViewMode("study")}
             >
               <BookOpen size={16} />
-              Easy Study View
+              {t("studyGuide.easyStudyView")}
             </button>
             <button
               type="button"
@@ -232,7 +233,7 @@ export default function StudyGuidePage() {
               onClick={() => setViewMode("pdf")}
             >
               <FileText size={16} />
-              Original PDF
+              {t("studyGuide.originalPdf")}
             </button>
           </div>
 
@@ -242,7 +243,7 @@ export default function StudyGuidePage() {
               className="study-guide-chat-btn"
             >
               <MessageCircle size={16} />
-              Ask AI Tutor
+              {t("studyGuide.askAiTutor")}
             </Link>
           )}
         </div>
@@ -254,8 +255,8 @@ export default function StudyGuidePage() {
           const isActive = activeChapter?.skill_id === chapter.skill_id;
           const pageLabel =
             chapter.page_start && chapter.page_end
-              ? `Pages ${chapter.page_start}–${chapter.page_end}`
-              : "PDF Section";
+              ? t("studyGuide.pagesRange", { start: chapter.page_start, end: chapter.page_end })
+              : t("studyGuide.pdfSection");
           return (
             <button
               key={chapter.skill_id}
@@ -264,7 +265,7 @@ export default function StudyGuidePage() {
               className={`study-guide-chapter-tab ${isActive ? "is-active" : ""}`}
             >
               <span className="study-guide-chapter-tab__meta">
-                <span>Chapter {idx + 1}</span>
+                <span>{t("studyGuide.chapterLabel", { number: idx + 1 })}</span>
                 <span>{pageLabel}</span>
               </span>
               <span className="study-guide-chapter-tab__title">{chapter.title}</span>
@@ -277,8 +278,7 @@ export default function StudyGuidePage() {
         <section className="study-guide-pdf-panel" aria-label="Original PDF Viewer">
           <div className="study-guide-pdf-bar">
             <span>
-              Viewing <strong>{guide?.pdf_filename || "New SEEK_Learning.pdf"}</strong> (Page{" "}
-              {clampedPdfPage} of {totalPdfPages})
+              {t("studyGuide.viewingPdf", { filename: guide?.pdf_filename || "New SEEK_Learning.pdf", page: clampedPdfPage, total: totalPdfPages })}
             </span>
             <a
               href={pdfViewerUrl}
@@ -287,7 +287,7 @@ export default function StudyGuidePage() {
               className="study-guide-chat-btn"
             >
               <ExternalLink size={15} />
-              Open PDF in New Tab
+              {t("studyGuide.openPdfNewTab")}
             </a>
           </div>
           {guide?.pdf_available ? (
@@ -299,7 +299,7 @@ export default function StudyGuidePage() {
             />
           ) : (
             <div className="study-guide-empty">
-              The original PDF file could not be found on the server.
+              {t("studyGuide.pdfNotFound")}
             </div>
           )}
         </section>
@@ -313,9 +313,9 @@ export default function StudyGuidePage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search concepts, examples, or keywords in this chapter..."
+                placeholder={t("studyGuide.searchPlaceholder")}
                 className="study-guide-search__input"
-                aria-label="Search chapter content"
+                aria-label={t("studyGuide.searchAria")}
               />
             </div>
 
@@ -329,7 +329,7 @@ export default function StudyGuidePage() {
                     activeFilter === option.id ? "is-active" : ""
                   }`}
                 >
-                  {option.label}
+                  {t(`studyGuide.filters.${option.id}`, option.label)}
                 </button>
               ))}
             </div>
@@ -340,7 +340,7 @@ export default function StudyGuidePage() {
             <section className="study-guide-objectives" aria-label="What you will learn">
               <h2 className="study-guide-objectives__title">
                 <CheckCircle2 size={20} />
-                What You Will Learn in {activeChapter?.title}
+                {t("studyGuide.whatYouWillLearn", { title: activeChapter?.title })}
               </h2>
               <ul className="study-guide-objectives__list">
                 {objectives.map((obj) => (
@@ -353,7 +353,7 @@ export default function StudyGuidePage() {
           {/* Topic Sections */}
           {sections.length === 0 ? (
             <div className="study-guide-empty">
-              No matching sections found in this chapter. Try clearing your search or switching the filter.
+              {t("studyGuide.emptySections")}
             </div>
           ) : (
             <div className="study-guide-sections">
@@ -366,10 +366,10 @@ export default function StudyGuidePage() {
                         type="button"
                         onClick={() => handleOpenPdfAtPage(section.page)}
                         className="study-guide-page-btn"
-                        title={`Open original PDF at page ${section.page}`}
+                        title={t("studyGuide.pdfPageTitle", { page: section.page })}
                       >
                         <FileText size={13} />
-                        PDF Page {section.page}
+                        {t("studyGuide.pdfPage", { page: section.page })}
                       </button>
                     )}
                   </header>
@@ -419,7 +419,7 @@ export default function StudyGuidePage() {
                 onClick={() => handleSelectChapter(chapters[activeIndex - 1])}
               >
                 <ChevronLeft size={17} />
-                Previous Chapter
+                {t("studyGuide.previousChapter")}
               </button>
               <button
                 type="button"
@@ -427,7 +427,7 @@ export default function StudyGuidePage() {
                 disabled={activeIndex < 0 || activeIndex >= chapters.length - 1}
                 onClick={() => handleSelectChapter(chapters[activeIndex + 1])}
               >
-                Next Chapter
+                {t("studyGuide.nextChapter")}
                 <ChevronRight size={17} />
               </button>
             </div>

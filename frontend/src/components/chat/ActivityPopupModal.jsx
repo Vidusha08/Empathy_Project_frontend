@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { detectActivityRendererType } from "../../utils/embeddedActivityMeta";
 import { getActivityId } from "../../utils/activityPreview";
@@ -22,13 +23,15 @@ function ActivityPopupModalContent({
   isCompleted = false,
   isSubmitting = false,
   submitError = "",
-  continueLabel = "Continue",
+  continueLabel,
   savedReflection = "",
   quizScore = null,
   onSubmit,
   onInterruptToChat,
   onClose,
 }) {
+  const { t } = useTranslation();
+  const resolvedContinueLabel = continueLabel || t("common.continue");
   const activityId = getActivityId(activity);
   const rendererType = detectActivityRendererType(activity);
 
@@ -80,7 +83,7 @@ function ActivityPopupModalContent({
                 type="button"
                 onClick={() => !isSubmitting && onClose?.()}
                 disabled={isSubmitting}
-                aria-label={isLearningContent ? "Close content" : "Close activity"}
+                aria-label={isLearningContent ? t("content.closeContent") : t("content.closeActivity")}
                 className="rounded-lg p-1.5 text-gray-400 hover:bg-white/80 hover:text-gray-700 transition-colors disabled:opacity-50"
               >
                 <X size={18} />
@@ -101,7 +104,7 @@ function ActivityPopupModalContent({
             isCompleted={isCompleted}
             isSubmitting={isSubmitting}
             submitError={submitError}
-            continueLabel={continueLabel}
+            continueLabel={resolvedContinueLabel}
             savedReflection={savedReflection}
             quizScore={quizScore}
             onSubmit={onSubmit}

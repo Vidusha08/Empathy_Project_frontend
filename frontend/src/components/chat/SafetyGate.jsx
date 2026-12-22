@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ASQ_ITEMS,
   ASQ_NOW_TEXT,
@@ -22,6 +23,7 @@ const initialAnswers = {
 };
 
 function ContactList({ contacts, urgentGuidance }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
       {urgentGuidance && (
@@ -31,7 +33,7 @@ function ContactList({ contacts, urgentGuidance }) {
       )}
       {contacts?.length ? (
         <div className="assessment-modal__tint-box rounded-2xl p-4">
-          <p className="assessment-modal__tint-heading font-semibold text-sm mb-2">Approved counsellor support</p>
+          <p className="assessment-modal__tint-heading font-semibold text-sm mb-2">{t("safety.approvedCounsellor")}</p>
           {contacts.map((contact) => (
             <p key={`${contact.name}-${contact.contact}`} className="text-sm text-gray-800">
               {contact.name}: {contact.contact}
@@ -40,7 +42,7 @@ function ContactList({ contacts, urgentGuidance }) {
         </div>
       ) : (
         <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-600">
-          Approved local counsellor contacts have not been configured yet. Please use the crisis support resources below or reach out to a trusted adult or local emergency service.
+          {t("safety.noContactsConfigured")}
         </div>
       )}
     </div>
@@ -48,6 +50,7 @@ function ContactList({ contacts, urgentGuidance }) {
 }
 
 export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, loading, error }) {
+  const { t } = useTranslation();
   const [answers, setAnswers] = useState(initialAnswers);
   const [showErrors, setShowErrors] = useState(false);
   const phqTotal = useMemo(
@@ -73,18 +76,18 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
   if (mode === "restricted") {
     return (
       <ModalShell
-        title="Taking a supportive pause"
-        subtitle="Your wellbeing comes first — this pause is here to help you connect with real-world support."
+        title={t("safety.restrictedTitle")}
+        subtitle={t("safety.restrictedSubtitle")}
         scrollKey="restricted"
       >
         <p className="text-gray-700 leading-relaxed">
-          {status?.message || "Because we noticed messages showing significant distress, normal chatbot access is paused for 24 hours so you can focus on real-world support."}
+          {status?.message || t("safety.restrictedDefaultMsg")}
         </p>
         <div className="assessment-modal__tint-box rounded-2xl p-4 text-sm text-gray-700 space-y-1">
-          <p className="assessment-modal__tint-heading font-medium">What happens next</p>
+          <p className="assessment-modal__tint-heading font-medium">{t("safety.whatHappensNext")}</p>
           {status?.restriction_expires_at && (
             <p>
-              After 24 hours ({new Date(status.restriction_expires_at).toLocaleString()}), you will be asked to complete a brief wellbeing check-in, followed by an authorised counsellor or admin review before chat resumes.
+              {t("safety.restrictedNextMsg", { date: new Date(status.restriction_expires_at).toLocaleString() })}
             </p>
           )}
         </div>
@@ -97,8 +100,8 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
   if (mode === "pending_authorisation") {
     return (
       <ModalShell
-        title="Wellbeing check-in received"
-        subtitle="Thank you for completing the check-in. An authorised reviewer will restore your access."
+        title={t("safety.pendingTitle")}
+        subtitle={t("safety.pendingSubtitle")}
         scrollKey="pending-authorisation"
         footer={onRefreshStatus ? (
           <button
@@ -107,12 +110,12 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
             disabled={loading}
             onClick={onRefreshStatus}
           >
-            {loading ? "Checking..." : "Check approval status"}
+            {loading ? t("safety.checking") : t("safety.checkApproval")}
           </button>
         ) : null}
       >
         <p className="text-gray-700 leading-relaxed">
-          {status?.message || "Your screening assessment is complete and recorded. Normal chat remains paused until an authorised counsellor or administrator reviews and approves access restoration."}
+          {status?.message || t("safety.pendingDefaultMsg")}
         </p>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <ContactList contacts={status?.counsellor_contacts} urgentGuidance={status?.urgent_guidance} />
@@ -123,8 +126,8 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
 
   return (
     <ModalShell
-      title="Screening required"
-      subtitle="Complete this safety screening before chat access can be restored."
+      title={t("safety.screeningTitle")}
+      subtitle={t("safety.screeningSubtitle")}
       scrollKey="screening"
       footer={(
         <button
@@ -139,12 +142,12 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
             onSubmit(answers);
           }}
         >
-          {loading ? "Saving..." : "Submit screening"}
+          {loading ? t("common.saving") : t("safety.submitScreening")}
         </button>
       )}
     >
       <p className="text-sm text-gray-600">
-        This is not a diagnosis. Answer honestly so the system can verify whether access may be restored.
+        {t("safety.screeningDisclaimer")}
       </p>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="space-y-3">
