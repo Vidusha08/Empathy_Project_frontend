@@ -193,3 +193,8 @@ export async function getConversation(conversationId) {
   const { data } = await api.get(`/api/conversations/${encodeURIComponent(conversationId)}`);
   return data;
 }
+
+export async function deleteConversation(conversationId) {
+  const { data } = await api.delete(`/api/conversations/${encodeURIComponent(conversationId)}`);
+  return data;
+}
