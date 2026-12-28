@@ -184,10 +184,13 @@
     },
     "register": {
       "title": "Create Your Account",
-      "subtitle": "Join Empathy for Learning today",
+      "subtitle": "Join EmpathyGuru today",
       "usernameLabel": "Username",
       "usernamePlaceholder": "e.g. jane_doe22",
       "usernameHint": "This is what you'll use to log in.",
+      "usernameChecking": "Checking availability...",
+      "usernameAvailable": "Username is available",
+      "usernameTaken": "Username is already taken",
       "emailLabel": "Email",
       "emailPlaceholder": "you@example.com",
       "passwordLabel": "Password",
@@ -212,6 +215,68 @@
       "errPasswordSymbol": "Must include a symbol (e.g. !@#$%^&*)",
       "errPasswordMatch": "Passwords do not match",
       "errTerms": "You must agree to the terms"
+    }
+  },
+  "legal": {
+    "privacy": {
+      "title": "Privacy Policy",
+      "subtitle": "How EmpathyGuru handles and protects your information",
+      "points": [
+        {
+          "heading": "Account Details",
+          "body": "We collect only your username, email address, and optional gender to create your EmpathyGuru student account and assign a student ID."
+        },
+        {
+          "heading": "Pre-Registration Wellbeing Screening",
+          "body": "Before creating an account, you complete a short wellbeing screening. If the screening shows you need counsellor support, registration stops and none of your details are saved."
+        },
+        {
+          "heading": "Empathy Learning & Assessments",
+          "body": "Your pre-skill and post-skill assessments, quiz attempts, activity reflections, and progress across the 8 empathy skills are stored to guide your learning journey."
+        },
+        {
+          "heading": "AI Tutor & Chat History",
+          "body": "Your conversations with the EmpathyGuru AI tutor are stored securely so you can review past chats and continue where you left off."
+        },
+        {
+          "heading": "Safety Monitoring & Support",
+          "body": "If our safety system detects signs of severe distress in chat, an authorised administrator or counsellor may review the safety case to support your wellbeing and restore access after a check-in."
+        },
+        {
+          "heading": "Device Preferences & Data Protection",
+          "body": "Your language, theme, ambient sound preferences, and optional profile photo stay locally on your device. We never sell your personal data or share it for marketing."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "subtitle": "Guidelines for using EmpathyGuru",
+      "points": [
+        {
+          "heading": "Educational & Research Platform",
+          "body": "EmpathyGuru (Empathy for Learning) is an AI-assisted educational platform for practising 8 core empathy and emotional regulation skills. It is not a medical, diagnostic, or professional counselling service."
+        },
+        {
+          "heading": "Screening & Registration Requirement",
+          "body": "New student accounts require completing the initial wellbeing screening and pre-skill assessment. Students needing immediate care are directed to professional counsellors instead of registering."
+        },
+        {
+          "heading": "Account Security",
+          "body": "Choose a unique username, provide accurate details, and keep your password private. You are responsible for activity under your account."
+        },
+        {
+          "heading": "Safety Pause & Access Restoration",
+          "body": "To protect student wellbeing, severe distress signals in chat may trigger a temporary 24-hour safety pause, display counsellor contact details, and require a follow-up screening and administrator approval before access is restored."
+        },
+        {
+          "heading": "Responsible & Respectful Use",
+          "body": "Use EmpathyGuru honestly for learning and self-reflection. Do not submit harmful content, misuse the AI tutor, or attempt to bypass safety checks or assessments."
+        },
+        {
+          "heading": "AI Limitations & Updates",
+          "body": "AI tutor responses are generated to support learning and may occasionally be imperfect. Platform lessons, features, and these terms may be updated as the system improves."
+        }
+      ]
     }
   },
   "dashboard": {
@@ -513,6 +578,213 @@
       "amberTitle": "Thanks for being honest with us",
       "amberBody": "Your registration is complete. You can use this program, but we recommend talking to a counselor as well. The chatbot teaches skills and is not a replacement for professional support.",
       "goToDashboard": "Go to dashboard"
+    },
+    "screening": {
+      "title": "A few quick questions",
+      "subtitle": "Part 1 of 2 · Step {{step}} of {{total}}",
+      "back": "Back",
+      "next": "Next",
+      "continue": "Continue",
+      "cancelRegistration": "Cancel registration",
+      "intro": {
+        "heading": "Before you start learning",
+        "description": "These questions help us make sure this program is the right fit for you. This is not a diagnosis. It takes about 3 minutes.",
+        "bullet1": "Your answers are stored separately from your account details.",
+        "bullet2": "A counselor may see your results if your answers suggest you need extra support.",
+        "bullet3": "There are no right or wrong answers. Honest answers help us support you better.",
+        "consent": "I understand this is a screening and not a diagnosis, and I agree to my answers being stored and reviewed by program counselors.",
+        "consentError": "Please agree to continue"
+      },
+      "steps": {
+        "phq9": {
+          "title": "Mood",
+          "sub": "Over the past 2 weeks, how often have you experienced the following?"
+        },
+        "gad7": {
+          "title": "Worry and tension",
+          "sub": "Over the past 2 weeks, how often have you been bothered by the following?"
+        },
+        "asq": {
+          "title": "Safety",
+          "sub": "These questions are about thoughts of harming yourself. Please answer honestly."
+        },
+        "context": {
+          "title": "A little context"
+        }
+      },
+      "frequency": {
+        "0": "Not at all",
+        "1": "Several days",
+        "2": "More than half the days",
+        "3": "Nearly every day"
+      },
+      "functionOptions": {
+        "0": "Not difficult",
+        "1": "Somewhat difficult",
+        "2": "Very difficult",
+        "3": "Extremely difficult"
+      },
+      "phq9": {
+        "0": "Less interest or pleasure in doing things you usually enjoy",
+        "1": "Feeling down, depressed, or hopeless",
+        "2": "Trouble falling or staying asleep, or sleeping too much",
+        "3": "Feeling tired or having less energy",
+        "4": "Poor appetite or overeating",
+        "5": "Feeling bad about yourself, or that you are a failure or have let yourself or your family down",
+        "6": "Difficulty enjoying activities that usually bring you happiness, such as reading or watching television.",
+        "7": "Moving or speaking so slowly that others noticed, or being so fidgety or restless that you move around a lot more than usual",
+        "8": "Thoughts that you would be better off dead, or of hurting yourself in some way"
+      },
+      "phq9Function": "How difficult have these problems made it to do your work, take care of things at home, or get along with people?",
+      "gad7": {
+        "0": "Feeling nervous, anxious, or on edge",
+        "1": "Not being able to stop or control worrying",
+        "2": "Worrying too much about various aspects of your life",
+        "3": "Trouble relaxing",
+        "4": "Being so restless that it's hard to sit still",
+        "5": "Becoming easily annoyed or irritable",
+        "6": "Feeling afraid, as if something awful might happen"
+      },
+      "asq": {
+        "0": "In the past few weeks, have you wished you had never been born?",
+        "1": "In the past few weeks, have you felt that you or your family would be better off if you were no longer alive?",
+        "2": "In the past week, have you been having thoughts about harming yourself?",
+        "3": "Have you ever tried to harm yourself?"
+      },
+      "asqNow": "Are you having thoughts of killing yourself right now?",
+      "context": {
+        "in_care": {
+          "text": "Are you currently seeing a counselor, therapist, or doctor for your mental health?",
+          "options": {
+            "yes": "Yes",
+            "no": "No"
+          }
+        },
+        "recent_crisis": {
+          "text": "In the past month, have you experienced a major loss, trauma, or crisis?",
+          "options": {
+            "yes": "Yes",
+            "no": "No",
+            "prefer_not": "Prefer not to say"
+          }
+        },
+        "substance_coping": {
+          "text": "Do you use alcohol or other substances to cope?",
+          "options": {
+            "never": "Never",
+            "sometimes": "Sometimes",
+            "often": "Often"
+          }
+        }
+      },
+      "support": {
+        "title": "Support is available for you",
+        "bodyTop": "Thank you for answering honestly. Based on your responses, we recognize that you may benefit from additional psychological support. Therefore, we recommend speaking with your student counsellor before proceeding with this learning programme. You don't have to go through this alone. Support is available, and reaching out is an important step. Please consider contacting one of the following support services.",
+        "bodyBottom": "This is not a diagnosis or a judgement. It's about making sure you get the right kind of support. Your answers have not been saved and no account has been created."
+      },
+      "crisisResources": {
+        "0": "National Mental Health Helpline",
+        "1": "Sumithrayo (emotional support)",
+        "2": "Emergency ambulance (Suwa Seriya)",
+        "3": "Police emergency"
+      }
+    },
+    "preSkill": {
+      "title": "Pre-skill assessment",
+      "subtitleIntro": "Part 2 of 2",
+      "subtitlePage": "Part 2 of 2 · Page {{page}} of {{total}}",
+      "pleaseNote": "Please note",
+      "note": "This assessment is only for our research purposes. Please answer on your own, using your own knowledge. There are no marks shown and no one is judging your answers.",
+      "introDescription": "There are {{count}} multiple-choice questions about empathy skills. Choose the one answer you think is best for each question. It takes about 2 minutes.",
+      "back": "Back",
+      "cancelRegistration": "Cancel registration",
+      "start": "Start",
+      "next": "Next",
+      "finish": "Finish",
+      "questions": {
+        "conf": {
+          "text": "How confident and knowledgeable are you about empathy skills, such as understanding your own feelings, caring for yourself, and showing care for others?",
+          "options": {
+            "1": "1 – Not at all confident or knowledgeable",
+            "2": "2 – Slightly confident and knowledgeable",
+            "3": "3 – Moderately confident and knowledgeable",
+            "4": "4 – Very confident and knowledgeable",
+            "5": "5 – Extremely confident and knowledgeable"
+          }
+        },
+        "q03": {
+          "text": "Which of these is an example of a grounding practice?",
+          "options": {
+            "a": "Replaying the argument over and over in your mind",
+            "b": "Pushing unpleasant thoughts away by force",
+            "c": "Planning what you will say to win the next argument",
+            "d": "Noticing five things you can see, hear or feel right now"
+          }
+        },
+        "q04": {
+          "text": "What does ethical mindfulness involve?",
+          "options": {
+            "a": "Focusing only on reaching your own goals",
+            "b": "Noticing your thoughts and actions with awareness of how they affect yourself and others",
+            "c": "Avoiding all difficult emotions",
+            "d": "Following rules without thinking about them"
+          }
+        },
+        "q09": {
+          "text": "Which is an example of recognising a body signal of emotion?",
+          "options": {
+            "a": "Noticing a tight chest and realising you may be feeling anxious",
+            "b": "Deciding that you never feel anything in your body",
+            "c": "Believing emotions only happen in the mind",
+            "d": "Ignoring a headache because you are busy"
+          }
+        },
+        "q10": {
+          "text": "You failed a test you studied hard for. Which inner response is most self-compassionate?",
+          "options": {
+            "a": "\"I'm stupid and I'll never get this.\"",
+            "b": "\"I shouldn't care about this at all.\"",
+            "c": "\"This is painful, and many people struggle sometimes. What can I learn, and what do I need right now?\"",
+            "d": "\"I'll pretend it never happened.\""
+          }
+        },
+        "q14": {
+          "text": "A new student from a different background is sitting alone. What is the most impartial response?",
+          "options": {
+            "a": "Ignore them and assume they will adjust",
+            "b": "Include them only if other popular students do",
+            "c": "Judge them by your first impression",
+            "d": "Include them as you would anyone, regardless of background"
+          }
+        },
+        "q16": {
+          "text": "How can practising gratitude help us?",
+          "options": {
+            "a": "By helping us compare ourselves with others",
+            "b": "By helping us ignore our problems",
+            "c": "By creating a duty to repay everyone who helps us",
+            "d": "By turning our attention to what is good and supportive, which can improve wellbeing and relationships"
+          }
+        },
+        "q17": {
+          "text": "A friend tells you their pet has died. Which response best shows empathic concern?",
+          "options": {
+            "a": "\"It's just a pet.\"",
+            "b": "\"At least you can get a new one.\"",
+            "c": "\"I'm so sorry. That sounds really painful. I'm here if you want to talk.\"",
+            "d": "Quickly change the subject to something cheerful"
+          }
+        },
+        "q19": {
+          "text": "Which best describes compassion?",
+          "options": {
+            "a": "Noticing suffering, wishing to relieve it, and taking helpful action where possible",
+            "b": "Feeling sorry for someone from a distance",
+            "c": "Solving other people's problems for them without asking",
+            "d": "Avoiding people who are in pain"
+          }
+        }
+      }
     }
   },
   "safety": {

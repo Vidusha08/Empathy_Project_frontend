@@ -1,5 +1,6 @@
 // src/components/assessment/RegistrationPreSkillModal.jsx
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { PRE_SKILL_NOTE, PRE_SKILL_QUESTIONS, QUESTIONS_PER_PAGE } from "../../utils/assessmentData";
 import { Question, ModalShell, primaryBtn, ghostBtn, plainBtn } from "./TestParts";
 
@@ -12,6 +13,7 @@ const TOTAL_PAGES = Math.ceil(PRE_SKILL_QUESTIONS.length / QUESTIONS_PER_PAGE);
  *  onCancel()        – back to the registration form
  */
 export default function RegistrationPreSkillModal({ onSubmit, submitting, error, onCancel }) {
+  const { t } = useTranslation();
   const [page, setPage] = useState(-1); // -1 = intro / note screen
   const [answers, setAnswers] = useState({});
   const [showErrors, setShowErrors] = useState(false);
@@ -34,8 +36,12 @@ export default function RegistrationPreSkillModal({ onSubmit, submitting, error,
 
   return (
     <ModalShell
-      title="Pre-skill assessment"
-      subtitle={page < 0 ? "Part 2 of 2" : `Part 2 of 2 · Page ${page + 1} of ${TOTAL_PAGES}`}
+      title={t("assessment.preSkill.title")}
+      subtitle={
+        page < 0
+          ? t("assessment.preSkill.subtitleIntro")
+          : t("assessment.preSkill.subtitlePage", { page: page + 1, total: TOTAL_PAGES })
+      }
       progress={page < 0 ? 0 : ((page + 1) / TOTAL_PAGES) * 100}
       scrollKey={page}
       footer={
@@ -46,10 +52,20 @@ export default function RegistrationPreSkillModal({ onSubmit, submitting, error,
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={back} disabled={page < 0 || submitting} className={ghostBtn}>Back</button>
-            <button type="button" onClick={onCancel} disabled={submitting} className={plainBtn}>Cancel registration</button>
+            <button type="button" onClick={back} disabled={page < 0 || submitting} className={ghostBtn}>
+              {t("assessment.preSkill.back")}
+            </button>
+            <button type="button" onClick={onCancel} disabled={submitting} className={plainBtn}>
+              {t("assessment.preSkill.cancelRegistration")}
+            </button>
             <button type="button" onClick={next} disabled={submitting} className={primaryBtn}>
-              {submitting ? "Saving..." : page < 0 ? "Start" : isLast ? "Finish" : "Next"}
+              {submitting
+                ? t("common.saving")
+                : page < 0
+                  ? t("assessment.preSkill.start")
+                  : isLast
+                    ? t("assessment.preSkill.finish")
+                    : t("assessment.preSkill.next")}
             </button>
           </div>
         </div>
@@ -62,11 +78,11 @@ export default function RegistrationPreSkillModal({ onSubmit, submitting, error,
       {page < 0 ? (
         <div className="space-y-4">
           <div className="rounded-xl border-2 border-indigo-100 bg-indigo-50/50 p-4">
-            <p className="text-sm font-semibold text-indigo-800 mb-1">Please note</p>
-            <p className="text-sm text-gray-700 leading-relaxed">{PRE_SKILL_NOTE}</p>
+            <p className="text-sm font-semibold text-indigo-800 mb-1">{t("assessment.preSkill.pleaseNote")}</p>
+            <p className="text-sm text-gray-700 leading-relaxed">{t("assessment.preSkill.note", PRE_SKILL_NOTE)}</p>
           </div>
           <p className="text-sm text-gray-600 leading-relaxed">
-            There are {PRE_SKILL_QUESTIONS.length} multiple-choice questions about empathy skills. Choose the one answer you think is best for each question. It takes about 2 minutes.
+            {t("assessment.preSkill.introDescription", { count: PRE_SKILL_QUESTIONS.length })}
           </p>
         </div>
       ) : (
@@ -76,8 +92,11 @@ export default function RegistrationPreSkillModal({ onSubmit, submitting, error,
               key={q.id}
               stacked
               number={page * QUESTIONS_PER_PAGE + i + 1}
-              text={q.text}
-              options={q.options.map((o) => ({ value: o.id, label: o.label }))}
+              text={t(`assessment.preSkill.questions.${q.id}.text`, q.text)}
+              options={q.options.map((o) => ({
+                value: o.id,
+                label: t(`assessment.preSkill.questions.${q.id}.options.${o.id}`, o.label),
+              }))}
               value={answers[q.id] ?? null}
               onChange={(v) => setAnswers((p) => ({ ...p, [q.id]: v }))}
               invalid={showErrors && !answers[q.id]}

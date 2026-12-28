@@ -53,6 +53,18 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
   const { t } = useTranslation();
   const [answers, setAnswers] = useState(initialAnswers);
   const [showErrors, setShowErrors] = useState(false);
+  const frequencyOptions = FREQUENCY_OPTIONS.map((o) => ({
+    ...o,
+    label: t(`assessment.screening.frequency.${o.value}`, o.label),
+  }));
+  const functionOptions = FUNCTION_OPTIONS.map((o) => ({
+    ...o,
+    label: t(`assessment.screening.functionOptions.${o.value}`, o.label),
+  }));
+  const yesNoOptions = YES_NO.map((o) => ({
+    ...o,
+    label: t(o.value ? "common.yes" : "common.no", o.label),
+  }));
   const phqTotal = useMemo(
     () => answers.phq9.reduce((total, value) => total + (value ?? 0), 0),
     [answers.phq9],
@@ -152,34 +164,41 @@ export default function SafetyGate({ mode, status, onSubmit, onRefreshStatus, lo
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="space-y-3">
         {PHQ9_ITEMS.map((text, index) => (
-          <Question key={text} number={index + 1} text={text} options={FREQUENCY_OPTIONS}
+          <Question key={text} number={index + 1} text={t(`assessment.screening.phq9.${index}`, text)} options={frequencyOptions}
             value={answers.phq9[index]} onChange={(value) => setItem("phq9", index, value)}
             invalid={showErrors && answers.phq9[index] === null} />
         ))}
         {phqTotal > 0 && (
-          <Question text={PHQ9_FUNCTION_TEXT} options={FUNCTION_OPTIONS}
+          <Question text={t("assessment.screening.phq9Function", PHQ9_FUNCTION_TEXT)} options={functionOptions}
             value={answers.functional} onChange={(value) => setField("functional", value)}
             invalid={showErrors && answers.functional === null} />
         )}
         {GAD7_ITEMS.map((text, index) => (
-          <Question key={text} number={index + 1} text={text} options={FREQUENCY_OPTIONS}
+          <Question key={text} number={index + 1} text={t(`assessment.screening.gad7.${index}`, text)} options={frequencyOptions}
             value={answers.gad7[index]} onChange={(value) => setItem("gad7", index, value)}
             invalid={showErrors && answers.gad7[index] === null} />
         ))}
         {ASQ_ITEMS.map((text, index) => (
-          <Question key={text} number={index + 1} text={text} options={YES_NO}
+          <Question key={text} number={index + 1} text={t(`assessment.screening.asq.${index}`, text)} options={yesNoOptions}
             value={answers.asq[index]} onChange={(value) => setItem("asq", index, value)}
             invalid={showErrors && answers.asq[index] === null} />
         ))}
         {anyAsqYes && (
-          <Question text={ASQ_NOW_TEXT} options={YES_NO} value={answers.asqNow}
+          <Question text={t("assessment.screening.asqNow", ASQ_NOW_TEXT)} options={yesNoOptions} value={answers.asqNow}
             onChange={(value) => setField("asqNow", value)}
             invalid={showErrors && answers.asqNow === null} />
         )}
         {CONTEXT_ITEMS.map((item) => (
-          <Question key={item.id} text={item.text} options={item.options}
+          <Question
+            key={item.id}
+            text={t(`assessment.screening.context.${item.id}.text`, item.text)}
+            options={item.options.map((o) => ({
+              value: o.value,
+              label: t(`assessment.screening.context.${item.id}.options.${o.value}`, o.label),
+            }))}
             value={answers.context[item.id] ?? null}
-            onChange={(value) => setContext(item.id, value)} />
+            onChange={(value) => setContext(item.id, value)}
+          />
         ))}
       </div>
       <ContactList contacts={status?.counsellor_contacts} urgentGuidance={status?.urgent_guidance} />

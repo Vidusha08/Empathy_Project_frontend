@@ -37,7 +37,7 @@ export function useAuth() {
         useChatStore.getState().setStudentId(student.student_id);
       }
 
-      navigate("/dashboard");
+      navigate("/chat");
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {

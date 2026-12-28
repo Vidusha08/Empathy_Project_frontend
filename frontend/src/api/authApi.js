@@ -26,6 +26,16 @@ export const registerUser = async (formData) => {
   return response.data;
 };
 
+// Check username availability while typing in signup form
+export const checkUsernameAvailability = async (username, { signal } = {}) => {
+  const response = await api.get(ENDPOINTS.CHECK_USERNAME, {
+    params: { username },
+    signal,
+    skipAuthRedirect: true,
+  });
+  return response.data;
+};
+
 // NEW: Step 1 of sign-up. Checks the details and duplicates, saves nothing.
 // Resolves with { valid: true }; rejects with 400/409 + { error } otherwise.
 export const validateRegistration = async (formData) => {

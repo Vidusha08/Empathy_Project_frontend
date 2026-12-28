@@ -3,6 +3,7 @@ export const ENDPOINTS = {
   // Auth
   LOGIN:              '/api/auth/login',
   REGISTER:           '/api/auth/register',
+  CHECK_USERNAME:     '/api/auth/check-username',
   REGISTER_VALIDATE:  '/api/auth/register/validate',   // NEW: checks details, saves nothing
   REGISTER_COMPLETE:  '/api/auth/register/complete',   // NEW: registration + both tests, saved together
   LOGOUT:             '/api/auth/logout',
