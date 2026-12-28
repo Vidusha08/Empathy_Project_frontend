@@ -30,11 +30,19 @@ function getAccessToken() {
   return localStorage.getItem("token") ?? null;
 }
 
-// Request interceptor: attach Bearer token
+// Request interceptor: attach Bearer token and active UI language
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  try {
+    const lang = localStorage.getItem("app-language");
+    if (lang && ["en", "si", "ta"].includes(lang)) {
+      config.headers["Accept-Language"] = lang;
+    }
+  } catch {
+    // Ignore storage access errors
   }
   return config;
 });

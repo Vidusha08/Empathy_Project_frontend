@@ -1285,6 +1285,7 @@ const EMPTY_MODAL_STATE = {
 };
 
 const ContentPage = () => {
+  const { i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -1320,7 +1321,7 @@ const ContentPage = () => {
     }
   };
 
-  useEffect(() => { void Promise.resolve().then(() => loadSkills()); }, []);
+  useEffect(() => { void Promise.resolve().then(() => loadSkills()); }, [i18n.language]);
 
   useEffect(() => {
     if (!selectedSkillId) {
@@ -1358,7 +1359,7 @@ const ContentPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedSkillId]);
+  }, [selectedSkillId, i18n.language]);
 
   useEffect(() => {
     if (!selectedSkillId) {
