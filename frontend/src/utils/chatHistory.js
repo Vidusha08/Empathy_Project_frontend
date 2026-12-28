@@ -1,21 +1,25 @@
+import { stripInternalPromptMarkers } from "./markdownFormat.js";
+
 export function displayResponse(response, fallback = "") {
-  if (typeof response === "string") return response;
+  if (typeof response === "string") return stripInternalPromptMarkers(response);
   if (Array.isArray(response)) {
-    return response
-      .map((step) =>
-        typeof step === "string"
-          ? step
-          : step?.content || step?.text || JSON.stringify(step)
-      )
-      .join("\n\n");
+    return stripInternalPromptMarkers(
+      response
+        .map((step) =>
+          typeof step === "string"
+            ? step
+            : step?.content || step?.text || JSON.stringify(step)
+        )
+        .join("\n\n")
+    );
   }
   if (response && typeof response === "object") {
-    return (
+    const raw =
       response.content ||
       response.text ||
       response.message ||
-      JSON.stringify(response, null, 2)
-    );
+      JSON.stringify(response, null, 2);
+    return typeof raw === "string" ? stripInternalPromptMarkers(raw) : raw;
   }
   return fallback;
 }
