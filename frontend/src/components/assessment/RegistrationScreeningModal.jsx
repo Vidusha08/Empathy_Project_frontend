@@ -1,5 +1,6 @@
 // src/components/assessment/RegistrationScreeningModal.jsx
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   FREQUENCY_OPTIONS, FUNCTION_OPTIONS, PHQ9_ITEMS, PHQ9_FUNCTION_TEXT,
   GAD7_ITEMS, ASQ_ITEMS, ASQ_NOW_TEXT, YES_NO, CONTEXT_ITEMS,
@@ -9,13 +10,6 @@ import { Question, CrisisPanel, ModalShell, primaryBtn, ghostBtn, plainBtn } fro
 
 const STEPS = ["intro", "phq9", "gad7", "asq", "context"];
 
-const STEP_INFO = {
-  phq9: { title: "Mood", sub: "Over the past 2 weeks, how often have you experienced the following?" },
-  gad7: { title: "Worry and tension", sub: "Over the past 2 weeks, how often have you been bothered by the following?" },
-  asq: { title: "Safety", sub: "These questions are about thoughts of harming yourself. Please answer honestly." },
-  context: { title: "A little context" /*, sub: "These are optional. Skip any you'd rather not answer." */},
-};
-
 /**
  * Props
  *  onComplete(answers) – suitable: go on to the pre-skill popup
@@ -24,6 +18,7 @@ const STEP_INFO = {
  *  onCancel()          – back to the registration form
  */
 export default function RegistrationScreeningModal({ onComplete, onNotSuitable, onCancel }) {
+  const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [consent, setConsent] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -36,6 +31,37 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
     asqNow: null,
     context: {},
   });
+
+  const frequencyOptions = FREQUENCY_OPTIONS.map((o) => ({
+    ...o,
+    label: t(`assessment.screening.frequency.${o.value}`, o.label),
+  }));
+  const functionOptions = FUNCTION_OPTIONS.map((o) => ({
+    ...o,
+    label: t(`assessment.screening.functionOptions.${o.value}`, o.label),
+  }));
+  const yesNoOptions = YES_NO.map((o) => ({
+    ...o,
+    label: t(o.value ? "common.yes" : "common.no", o.label),
+  }));
+
+  const stepInfo = {
+    phq9: {
+      title: t("assessment.screening.steps.phq9.title"),
+      sub: t("assessment.screening.steps.phq9.sub"),
+    },
+    gad7: {
+      title: t("assessment.screening.steps.gad7.title"),
+      sub: t("assessment.screening.steps.gad7.sub"),
+    },
+    asq: {
+      title: t("assessment.screening.steps.asq.title"),
+      sub: t("assessment.screening.steps.asq.sub"),
+    },
+    context: {
+      title: t("assessment.screening.steps.context.title"),
+    },
+  };
 
   const setItem = (key, index, value) =>
     setAnswers((p) => ({ ...p, [key]: p[key].map((v, i) => (i === index ? value : v)) }));
@@ -89,85 +115,81 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
   if (supportView) {
     return (
       <ModalShell
-        title="Support is available for you"
+        title={t("assessment.screening.support.title")}
         scrollKey="support"
         footer={
           <button type="button" onClick={onNotSuitable} className={`${primaryBtn} w-full`}>
-            Close
+            {t("common.close")}
           </button>
         }
       >
         <p className="text-sm text-gray-600 leading-relaxed">
-          Thank you for answering honestly.Based on your responses, we recognize that you may benefit from additional psychological support. 
-          Therefore, we recommend speaking with your student counsellor before proceeding with this learning programme.
-          You don't have to go through this alone. Support is available, and reaching out is an important step. 
-          Please consider contacting one of the following support services.
+          {t("assessment.screening.support.bodyTop")}
         </p>
         <CrisisPanel />
         <p className="text-sm text-gray-600 leading-relaxed">
-          This is not a diagnosis or a judgement. It's about making sure you get the right kind of support.
-          Your answers have not been saved and no account has been created.
+          {t("assessment.screening.support.bodyBottom")}
         </p>
       </ModalShell>
     );
   }
 
-  const lastLabel = key === "context" ? "Continue" : "Next";
+  const lastLabel = key === "context" ? t("assessment.screening.continue") : t("assessment.screening.next");
 
   return (
     <ModalShell
-      title="A few quick questions"
-      subtitle={`Part 1 of 2 · Step ${step + 1} of ${steps.length}`}
+      title={t("assessment.screening.title")}
+      subtitle={t("assessment.screening.subtitle", { step: step + 1, total: steps.length })}
       progress={(step / (steps.length - 1)) * 100}
       scrollKey={step}
       footer={
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={back} disabled={step === 0} className={ghostBtn}>Back</button>
-          <button type="button" onClick={onCancel} className={plainBtn}>Cancel registration</button>
+          <button type="button" onClick={back} disabled={step === 0} className={ghostBtn}>{t("assessment.screening.back")}</button>
+          <button type="button" onClick={onCancel} className={plainBtn}>{t("assessment.screening.cancelRegistration")}</button>
           <button type="button" onClick={next} className={primaryBtn}>{lastLabel}</button>
         </div>
       }
     >
       {key === "intro" && (
         <div className="space-y-5">
-          <h3 className="text-lg font-bold text-gray-800">Before you start learning</h3>
+          <h3 className="text-lg font-bold text-gray-800">{t("assessment.screening.intro.heading")}</h3>
           <p className="text-sm text-gray-600 leading-relaxed">
-            These questions help us make sure this program is the right fit for you. This is not a diagnosis. It takes about 3 minutes.
+            {t("assessment.screening.intro.description")}
           </p>
           <ul className="text-sm text-gray-600 space-y-1.5 list-disc pl-5">
-            <li>Your answers are stored separately from your account details.</li>
-            <li>A counselor may see your results if your answers suggest you need extra support.</li>
-            <li>There are no right or wrong answers. Honest answers help us support you better.</li>
+            <li>{t("assessment.screening.intro.bullet1")}</li>
+            <li>{t("assessment.screening.intro.bullet2")}</li>
+            <li>{t("assessment.screening.intro.bullet3")}</li>
           </ul>
           <div className={`rounded-xl p-4 border-2 ${showErrors && !consent ? "border-red-300 bg-red-50" : "border-indigo-100 bg-indigo-50/50"}`}>
             <label className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}
                 className="w-5 h-5 mt-0.5 text-indigo-600 border-2 border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 shrink-0" />
               <span className="text-sm text-gray-700 leading-relaxed">
-                I understand this is a screening and not a diagnosis, and I agree to my answers being stored and reviewed by program counselors.
+                {t("assessment.screening.intro.consent")}
               </span>
             </label>
-            {showErrors && !consent && <p className="text-red-500 text-xs mt-2">⚠ Please agree to continue</p>}
+            {showErrors && !consent && <p className="text-red-500 text-xs mt-2">⚠ {t("assessment.screening.intro.consentError")}</p>}
           </div>
         </div>
       )}
 
       {key !== "intro" && (
         <div>
-          <h3 className="text-lg font-bold text-gray-800">{STEP_INFO[key].title}</h3>
-          <p className="text-sm text-gray-500 mt-1">{STEP_INFO[key].sub}</p>
+          <h3 className="text-lg font-bold text-gray-800">{stepInfo[key].title}</h3>
+          {stepInfo[key].sub && <p className="text-sm text-gray-500 mt-1">{stepInfo[key].sub}</p>}
         </div>
       )}
 
       {key === "phq9" && (
         <div className="space-y-3">
           {PHQ9_ITEMS.map((text, i) => (
-            <Question key={i} number={i + 1} text={text} options={FREQUENCY_OPTIONS}
+            <Question key={i} number={i + 1} text={t(`assessment.screening.phq9.${i}`, text)} options={frequencyOptions}
               value={answers.phq9[i]} onChange={(v) => setItem("phq9", i, v)}
               invalid={showErrors && answers.phq9[i] === null} />
           ))}
           {phqTotal > 0 && (
-            <Question text={PHQ9_FUNCTION_TEXT} options={FUNCTION_OPTIONS}
+            <Question text={t("assessment.screening.phq9Function", PHQ9_FUNCTION_TEXT)} options={functionOptions}
               value={answers.functional} onChange={(v) => setField("functional", v)}
               invalid={showErrors && answers.functional === null} />
           )}
@@ -177,7 +199,7 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
       {key === "gad7" && (
         <div className="space-y-3">
           {GAD7_ITEMS.map((text, i) => (
-            <Question key={i} number={i + 1} text={text} options={FREQUENCY_OPTIONS}
+            <Question key={i} number={i + 1} text={t(`assessment.screening.gad7.${i}`, text)} options={frequencyOptions}
               value={answers.gad7[i]} onChange={(v) => setItem("gad7", i, v)}
               invalid={showErrors && answers.gad7[i] === null} />
           ))}
@@ -187,12 +209,12 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
       {key === "asq" && (
         <div className="space-y-3">
           {ASQ_ITEMS.map((text, i) => (
-            <Question key={i} number={i + 1} text={text} options={YES_NO}
+            <Question key={i} number={i + 1} text={t(`assessment.screening.asq.${i}`, text)} options={yesNoOptions}
               value={answers.asq[i]} onChange={(v) => setItem("asq", i, v)}
               invalid={showErrors && answers.asq[i] === null} />
           ))}
           {anyAsqYes && (
-            <Question text={ASQ_NOW_TEXT} options={YES_NO}
+            <Question text={t("assessment.screening.asqNow", ASQ_NOW_TEXT)} options={yesNoOptions}
               value={answers.asqNow} onChange={(v) => setField("asqNow", v)}
               invalid={showErrors && answers.asqNow === null} />
           )}
@@ -202,9 +224,16 @@ export default function RegistrationScreeningModal({ onComplete, onNotSuitable, 
       {key === "context" && (
         <div className="space-y-3">
           {CONTEXT_ITEMS.map((q) => (
-            <Question key={q.id} text={q.text} options={q.options}
+            <Question
+              key={q.id}
+              text={t(`assessment.screening.context.${q.id}.text`, q.text)}
+              options={q.options.map((o) => ({
+                value: o.value,
+                label: t(`assessment.screening.context.${q.id}.options.${o.value}`, o.label),
+              }))}
               value={answers.context[q.id] ?? null}
-              onChange={(v) => setContext(q.id, answers.context[q.id] === v ? null : v)} />
+              onChange={(v) => setContext(q.id, answers.context[q.id] === v ? null : v)}
+            />
           ))}
         </div>
       )}

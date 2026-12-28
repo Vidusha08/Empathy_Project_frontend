@@ -1,12 +1,14 @@
 // src/pages/RegistrationPage.jsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../hooks/useAuth";
+import { checkUsernameAvailability } from "../api/authApi";
 import LanguageSelector from "../components/common/LanguageSelector";
 import RegistrationScreeningModal from "../components/assessment/RegistrationScreeningModal";
 import RegistrationPreSkillModal from "../components/assessment/RegistrationPreSkillModal";
 import RegistrationResultModal from "../components/assessment/RegistrationResultModal";
+import LegalModal from "../components/common/LegalModal";
 import "./AuthPages.css";
 
 const InputError = ({ msg }) =>
@@ -51,21 +53,64 @@ export default function RegistrationPage() {
     gender: "Prefer not to say", agreeToTerms: false,
   });
   const [errors, setErrors] = useState({});
+  const [usernameStatus, setUsernameStatus] = useState("idle"); // idle | checking | available | taken
   const [showPw, setShowPw] = useState(false);
   const [showCpw, setShowCpw] = useState(false);
 
   // "form" -> "screening" -> "preskill" -> "result"
   const [stage, setStage] = useState("form");
+
+  useEffect(() => {
+    const username = formData.username;
+    if (!USERNAME_PATTERN.test(username)) {
+      setUsernameStatus("idle");
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setUsernameStatus("checking");
+
+    const timer = setTimeout(async () => {
+      try {
+        const data = await checkUsernameAvailability(username, {
+          signal: controller.signal,
+        });
+        if (!cancelled) {
+          setUsernameStatus(data?.available ? "available" : "taken");
+        }
+      } catch (err) {
+        if (
+          cancelled ||
+          err?.code === "ERR_CANCELED" ||
+          err?.name === "CanceledError" ||
+          err?.name === "AbortError"
+        ) {
+          return;
+        }
+        setUsernameStatus("idle");
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [formData.username]);
   const [screeningAnswers, setScreeningAnswers] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [result, setResult] = useState(null);
+  const [legalModal, setLegalModal] = useState(null); // "privacy" | "terms" | null
 
   const validate = () => {
     const e = {};
 
     if (!USERNAME_PATTERN.test(formData.username))
       e.username = t("auth.register.errUsernamePattern");
+    else if (usernameStatus === "taken")
+      e.username = t("auth.register.usernameTaken");
 
     if (!formData.email.trim())
       e.email = t("auth.register.errEmailRequired");
@@ -219,6 +264,12 @@ export default function RegistrationPage() {
               </div>
               {errors.username ? (
                 <InputError msg={errors.username} />
+              ) : usernameStatus === "checking" ? (
+                <p className="text-xs text-gray-500 mt-1">{t("auth.register.usernameChecking")}</p>
+              ) : usernameStatus === "available" ? (
+                <p className="text-xs text-green-600 mt-1 font-medium">✓ {t("auth.register.usernameAvailable")}</p>
+              ) : usernameStatus === "taken" ? (
+                <p className="text-xs text-red-500 mt-1 font-medium">⚠ {t("auth.register.usernameTaken")}</p>
               ) : (
                 <p className="text-xs text-gray-400 mt-1">{t("auth.register.usernameHint")}</p>
               )}
@@ -317,9 +368,29 @@ export default function RegistrationPage() {
                   className="w-5 h-5 mt-0.5 text-indigo-600 border-2 border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 cursor-pointer shrink-0" />
                 <span className="text-sm text-gray-700 leading-relaxed">
                   {t("auth.register.agreePrefix")}{" "}
-                  <a href="#" className="text-indigo-600 hover:text-indigo-800 underline font-semibold">{t("common.privacyPolicy")}</a>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setLegalModal("privacy");
+                    }}
+                    className="text-indigo-600 hover:text-indigo-800 underline font-semibold cursor-pointer"
+                  >
+                    {t("common.privacyPolicy")}
+                  </button>
                   {" "}{t("common.and")}{" "}
-                  <a href="#" className="text-indigo-600 hover:text-indigo-800 underline font-semibold">{t("common.termsOfService")}</a>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setLegalModal("terms");
+                    }}
+                    className="text-indigo-600 hover:text-indigo-800 underline font-semibold cursor-pointer"
+                  >
+                    {t("common.termsOfService")}
+                  </button>
                   {" "}<span className="text-red-500">*</span>
                 </span>
               </label>
@@ -381,6 +452,10 @@ export default function RegistrationPage() {
 
       {/*{stage === "result" && <RegistrationResultModal tier={result?.tier} />}*/}
       {stage === "result" && <RegistrationResultModal result={result} />}
+
+      {legalModal && (
+        <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />
+      )}
     </div>
   );
 }
