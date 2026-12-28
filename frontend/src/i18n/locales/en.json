@@ -577,7 +577,75 @@
       "greenBody": "Your registration is complete and this program looks like a good fit for you. Let's start learning.",
       "amberTitle": "Thanks for being honest with us",
       "amberBody": "Your registration is complete. You can use this program, but we recommend talking to a counselor as well. The chatbot teaches skills and is not a replacement for professional support.",
-      "goToDashboard": "Go to dashboard"
+      "goToDashboard": "Start learning"
+    },
+    "guide": {
+      "badge": "Quick Guide",
+      "title": "How EmpathyGuru Works",
+      "stepCounter": "Step {{current}} of {{total}}",
+      "skip": "Skip",
+      "closeLabel": "Close guide",
+      "back": "Back",
+      "next": "Next",
+      "startChatting": "Start chatting",
+      "zoomHint": "Click image to enlarge",
+      "closeZoom": "Close preview",
+      "steps": {
+        "dashboard": {
+          "tag": "Dashboard",
+          "title": "Your Personal Learning Hub",
+          "description": "See your empathy journey at a glance — track overall progress, completed skills, and jump straight into learning or chatting anytime.",
+          "highlight1": "Track overall progress and completion across all 8 skills",
+          "highlight2": "Quick buttons to open Empathy Chat or browse content",
+          "highlight3": "Visual charts show where you are growing strongest",
+          "imageAlt": "EmpathyGuru Dashboard showing overall progress, quick actions, and skill charts"
+        },
+        "chat": {
+          "tag": "Empathy Chat",
+          "title": "Learn Through Guided Conversations",
+          "description": "Ask questions in your own words, share how you feel, or use voice input. EmpathyGuru walks you through concepts, activities, and quick checks step by step.",
+          "highlight1": "Switch between Short and Long response styles anytime",
+          "highlight2": "Tap the microphone icon to speak your message",
+          "highlight3": "Start a New Chat or follow interactive popups and reflections",
+          "imageAlt": "EmpathyGuru Empathy Chat showing a guided conversation with Short and Long toggles"
+        },
+        "skills": {
+          "tag": "Skill Progress",
+          "title": "Explore All 8 Empathy Skills",
+          "description": "Follow a structured learning path across 8 core empathy skills, from calming the body and mind to active compassion.",
+          "highlight1": "View every skill's objectives, lessons, and activities",
+          "highlight2": "Watch your progress bar fill as you complete items",
+          "highlight3": "Pick up right where you paused on any skill",
+          "imageAlt": "EmpathyGuru Skill Progress page listing the 8 empathy skills"
+        },
+        "history": {
+          "tag": "Chat History",
+          "title": "Revisit Past Conversations",
+          "description": "Every learning chat is saved for you. Search past topics, reopen any conversation to continue learning, or delete chats you no longer need.",
+          "highlight1": "Quickly search across your saved conversations",
+          "highlight2": "Click Reopen to continue right where you left off",
+          "highlight3": "Manage and organize your conversation history easily",
+          "imageAlt": "EmpathyGuru Chat History page showing saved conversations with search and Reopen buttons"
+        },
+        "support": {
+          "tag": "Support & Guide",
+          "title": "Help & Question Ideas Anytime",
+          "description": "Unsure what to ask or how a feature works? Visit Support & User Guide for an overview, step-by-step help, and suggested questions for every skill.",
+          "highlight1": "Review the Overview and full User Guide anytime",
+          "highlight2": "Browse Suggested Questions across all 8 skills",
+          "highlight3": "Jump straight into Empathy Chat with one click",
+          "imageAlt": "EmpathyGuru Support and User Guide page showing Overview, User Guide, and Suggested Questions tabs"
+        },
+        "settings": {
+          "tag": "Settings",
+          "title": "Make Your Space Calm & Yours",
+          "description": "Switch the interface between English, සිංහල, and தமிழ் anytime, and choose a relaxing theme with matching colours and gentle ambient sounds.",
+          "highlight1": "Choose your preferred language: English, සිංහල, or தமிழ்",
+          "highlight2": "Pick from calming visual themes and matching accents",
+          "highlight3": "Mute or unmute ambient background sound from the top bar",
+          "imageAlt": "EmpathyGuru Settings page showing language selection and theme options"
+        }
+      }
     },
     "screening": {
       "title": "A few quick questions",
