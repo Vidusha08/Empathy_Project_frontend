@@ -50,6 +50,25 @@ html[data-in-popup="true"] .act-shell {
   padding-right: 12px;
 }
 
+html[data-in-popup="true"] .act-header {
+  padding: 16px 24px;
+}
+
+html[data-in-popup="true"] .act-meta-row,
+html[data-in-popup="true"] .act-group-subtitle,
+html[data-in-popup="true"] .act-title {
+  display: none;
+}
+
+html[data-in-popup="true"] .act-instructions {
+  font-weight: 700;
+  color: var(--act-text);
+}
+
+html[data-in-popup="true"] .act-header:not(:has(.act-instructions)) {
+  display: none;
+}
+
 .act-card {
   background: var(--act-surface);
   border: 1px solid var(--act-border);

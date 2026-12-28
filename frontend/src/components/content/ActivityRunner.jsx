@@ -707,7 +707,7 @@ export default function ActivityRunner({
             </div>
           )}
 
-          {instructions && rendererType !== "learning_content" && (
+          {instructions && rendererType !== "learning_content" && rendererType !== "video" && (
             <p className="whitespace-pre-line text-sm leading-6 text-gray-700">
               {instructions}
             </p>

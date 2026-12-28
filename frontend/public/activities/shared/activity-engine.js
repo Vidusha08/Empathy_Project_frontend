@@ -1541,6 +1541,18 @@
   }
 
   function boot() {
+    try {
+      if (
+        window.frameElement
+        && window.frameElement.closest
+        && window.frameElement.closest(".activity-popup-modal, .skill8-activity-modal")
+      ) {
+        document.documentElement.dataset.inPopup = "true";
+      }
+    } catch (_e) {
+      // Cross-origin frame
+    }
+
     var raw = window.ACTIVITY_CONFIG;
     var root = document.getElementById("activity-root");
     if (!root) return;
