@@ -45,9 +45,9 @@ export const CrisisPanel = () => {
   <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 p-5 text-left">
     <p className="text-sm font-semibold text-rose-800 mb-3">{t("assessment.crisisHeading")}</p>
     <ul className="space-y-2">
-      {CRISIS_RESOURCES.map((r) => (
+      {CRISIS_RESOURCES.map((r, i) => (
         <li key={r.name} className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-gray-700">{r.name}</span>
+          <span className="text-gray-700">{t(`assessment.screening.crisisResources.${i}`, r.name)}</span>
           <a href={`tel:${r.contact.replace(/\s/g, "")}`} className="font-bold text-rose-700 hover:underline whitespace-nowrap">
             {r.contact}
           </a>

@@ -17,7 +17,7 @@ export default function RegistrationResultModal({ result }) {
     if (result?.access_token) {
       localStorage.setItem("token", result.access_token);
       setAuth(result.student, result.access_token);
-      navigate("/dashboard", { replace: true });
+      navigate("/chat", { replace: true });
     } else {
       navigate("/login", { replace: true });
     }
