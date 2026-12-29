@@ -23,6 +23,11 @@ export const SKILL_INTRODUCTION_VIDEOS = {
   },
   skill_04: {
     filename: "Skill 4.mp4",
+    variants: {
+      en: { filename: "Skill 04/skill_4_English.mp4", label: "English" },
+      si: { filename: "Skill 04/skill_4_Sinhala.mp4", label: "සිංහල (Sinhala)" },
+      ta: { filename: "Skill 04/skill_4_Tamil.mp4", label: "தமிழ் (Tamil)" },
+    },
     title: "Introduction Video",
     description: "Watch this introduction before beginning the learning objectives.",
   },
@@ -59,18 +64,43 @@ export function normalizeIntroSkillId(skillId) {
   return raw;
 }
 
-export function getIntroductionVideoForSkill(skillId) {
+export function normalizeIntroVideoLanguage(language) {
+  if (language === null || language === undefined) return "";
+  const raw = String(language).trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "en" || raw.startsWith("en-") || raw.startsWith("en_") || raw === "english") return "en";
+  if (raw === "si" || raw.startsWith("si-") || raw.startsWith("si_") || raw === "sinhala") return "si";
+  if (raw === "ta" || raw.startsWith("ta-") || raw.startsWith("ta_") || raw === "tamil") return "ta";
+  return raw;
+}
+
+export function getIntroductionVideoForSkill(skillId, language) {
   const normalizedId = normalizeIntroSkillId(skillId);
   if (!normalizedId) return null;
 
   const entry = SKILL_INTRODUCTION_VIDEOS[normalizedId];
   if (!entry || !entry.filename) return null;
 
+  const normalizedLang = normalizeIntroVideoLanguage(language);
+  const variant = normalizedLang && entry.variants ? entry.variants[normalizedLang] : null;
+  const activeFilename = variant?.filename || entry.filename;
+
+  const variants = entry.variants
+    ? Object.entries(entry.variants).map(([code, item]) => ({
+        code,
+        label: item.label || code.toUpperCase(),
+        filename: item.filename,
+        src: encodeURI(`${INTRODUCTION_VIDEOS_BASE_PATH}/${item.filename}`),
+      }))
+    : null;
+
   return {
     skillId: normalizedId,
-    filename: entry.filename,
-    src: encodeURI(`${INTRODUCTION_VIDEOS_BASE_PATH}/${entry.filename}`),
+    language: variant ? normalizedLang : null,
+    filename: activeFilename,
+    src: encodeURI(`${INTRODUCTION_VIDEOS_BASE_PATH}/${activeFilename}`),
     title: entry.title || "Introduction Video",
     description: entry.description || "",
+    ...(variants ? { variants } : {}),
   };
 }
