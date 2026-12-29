@@ -30,7 +30,10 @@ import {
   resolveEntityId as idOf,
 } from "../utils/embeddedActivityMeta";
 import { filterContentPageSkill } from "../utils/contentPageFilter";
-import { getIntroductionVideoForSkill } from "../utils/introductionVideos";
+import {
+  getIntroductionVideoForSkill,
+  normalizeIntroVideoLanguage,
+} from "../utils/introductionVideos";
 import { ambientSoundManager } from "../theme/ambientSoundManager";
 import "./ContentPage.css";
 
@@ -190,7 +193,9 @@ const SKILL_3_VIDEO_ACTIVITY_ID = "Video-Based_Activity_03_01";
 const SKILL_6_VIDEO_ID = "video_06_01";
 
 function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOpenActivity, completingId }) {
+  const { i18n } = useTranslation();
   const [expandedConcept, setExpandedConcept] = useState(null);
+  const [introVideoLang, setIntroVideoLang] = useState(() => normalizeIntroVideoLanguage(i18n?.language) || "en");
   const skill = detail?.skill || detail;
   const skillId = idOf(skill) || "skill_08";
   const isSkill08 = skillId === "skill_08";
@@ -198,7 +203,15 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
   const isSkill03 = skillId === "skill_03";
   const isSkill01 = skillId === "skill_01";
   const isSkill04 = skillId === "skill_04";
-  const introVideo = getIntroductionVideoForSkill(skillId);
+
+  useEffect(() => {
+    const appLang = normalizeIntroVideoLanguage(i18n?.language);
+    if (appLang) {
+      setIntroVideoLang(appLang);
+    }
+  }, [i18n?.language, skillId]);
+
+  const introVideo = getIntroductionVideoForSkill(skillId, introVideoLang);
   const introVideoSourceId = introVideo?.src ? `intro-video:${skillId}:${introVideo.src}` : null;
 
   useEffect(() => {
@@ -351,6 +364,24 @@ function Skill8Detail({ detail, progress, justCompletedVideoId, onComplete, onOp
                 <p className="intro-video-section__description">{introVideo.description}</p>
               )}
             </div>
+            {introVideo.variants && introVideo.variants.length > 1 && (
+              <div className="intro-video-lang-tabs" role="group" aria-label="Introduction video language">
+                {introVideo.variants.map((variant) => {
+                  const isActive = (introVideo.language || "en") === variant.code;
+                  return (
+                    <button
+                      key={variant.code}
+                      type="button"
+                      className={`intro-video-lang-tab${isActive ? " is-active" : ""}`}
+                      aria-pressed={isActive}
+                      onClick={() => setIntroVideoLang(variant.code)}
+                    >
+                      {variant.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="intro-video-player-wrap">
             <video

@@ -7,6 +7,7 @@ import {
   SKILL_INTRODUCTION_VIDEOS,
   getIntroductionVideoForSkill,
   normalizeIntroSkillId,
+  normalizeIntroVideoLanguage,
 } from "../utils/introductionVideos.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -58,4 +59,28 @@ test("ContentPage renders Introduction Video section conditionally before object
   assert.ok(introIndex !== -1, "Expected conditional introVideo section in ContentPage.jsx");
   assert.ok(objectivesIndex !== -1, "Expected objectives.map in ContentPage.jsx");
   assert.ok(introIndex < objectivesIndex, "Expected Introduction Video section before Objective 1");
+  assert.ok(source.includes("introVideo.variants"), "Expected language variant selector for introduction videos");
+});
+
+test("Skill 04 resolves English, Sinhala, and Tamil introduction video variants", () => {
+  assert.equal(normalizeIntroVideoLanguage("en-US"), "en");
+  assert.equal(normalizeIntroVideoLanguage("si-LK"), "si");
+  assert.equal(normalizeIntroVideoLanguage("ta"), "ta");
+
+  const expected = {
+    en: "Skill 04/skill_4_English.mp4",
+    si: "Skill 04/skill_4_Sinhala.mp4",
+    ta: "Skill 04/skill_4_Tamil.mp4",
+  };
+
+  for (const [lang, relPath] of Object.entries(expected)) {
+    const intro = getIntroductionVideoForSkill("skill_04", lang);
+    assert.ok(intro, `Expected Skill 04 video for ${lang}`);
+    assert.equal(intro.language, lang);
+    assert.equal(intro.filename, relPath);
+    assert.equal(intro.src, encodeURI(`/Videos/Introduction Videos/${relPath}`));
+    assert.equal(intro.variants?.length, 3);
+    const fullPath = path.join(introVideosDir, relPath);
+    assert.equal(fs.existsSync(fullPath), true, `Expected video file to exist at ${fullPath}`);
+  }
 });
